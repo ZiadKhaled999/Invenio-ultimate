@@ -11,8 +11,10 @@ import { useSearch } from './hooks/useSearch.js';
 import { useProfileCollections } from './hooks/useProfileCollections.js';
 import { fetchDetails, fetchStreams, fetchCollectionDetails } from './lib/api.js';
 import { ProfileGate } from './components/ProfileGate.js';
+import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { filterForAudience } from './lib/maturity.js';
+import { getSettings, contentLanguagesToISO, subscribeToSettings } from './lib/settings.js';
 import {
   getActiveProfile,
   getAudience,
@@ -50,14 +52,28 @@ export function App() {
   // Profile States — the active profile owns every piece of user data below.
   const [activeProfile, setActiveProfileState] = useState<Profile | null>(null);
   const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [settingsVersion, setSettingsVersion] = useState(0);
+
+  // Subscribe to settings changes to refresh content languages
+  useEffect(() => {
+    const unsubscribe = subscribeToSettings(() => {
+      setSettingsVersion(v => v + 1);
+    });
+    return unsubscribe;
+  }, []);
 
   // Everything the signed-in user sees is gated by this profile's maturity.
   const audience = getAudience(activeProfile);
 
+  const settings = getSettings();
+  const contentLanguagesISO = contentLanguagesToISO(settings.contentLanguages);
+
   const { items, loading, loadingMore, hasMore, loadMore } = useSearch(
     searchQuery,
     selectedCategory,
-    audience
+    audience,
+    contentLanguagesISO
   );
   const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
 
@@ -246,6 +262,7 @@ export function App() {
         activeProfile={activeProfile}
         audience={audience}
         onOpenProfileSelector={() => setShowProfileSelector(true)}
+        onOpenSettings={() => setShowSettings(true)}
       >
         {isSearchOpen ? (
           <SearchRoute
@@ -334,6 +351,12 @@ export function App() {
           onSelectProfile={handleSelectProfile}
           onClose={() => setShowProfileSelector(false)}
           dismissible
+        />
+      )}
+
+      {showSettings && (
+        <PlatformSettingsScreen
+          onClose={() => setShowSettings(false)}
         />
       )}
     </>

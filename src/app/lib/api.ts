@@ -17,9 +17,13 @@ export async function fetchSearch(
   provider = 'all',
   page = 1,
   category = 'all',
-  audience: MaturityAudience = 'mature'
+  audience: MaturityAudience = 'mature',
+  languages: string[] = []
 ): Promise<SearchResponse> {
   const params = new URLSearchParams({ q: query, provider, page: page.toString(), category, audience });
+  if (languages.length > 0) {
+    params.set('languages', languages.join(','));
+  }
   const res = await fetch(`/api/search?${params.toString()}`, { signal: timeoutSignal() });
   if (!res.ok) throw new Error('Search failed');
   return res.json();

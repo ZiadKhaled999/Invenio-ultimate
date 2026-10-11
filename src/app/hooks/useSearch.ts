@@ -28,7 +28,8 @@ function seededShuffle<T>(array: T[], seed: number): T[] {
 export function useSearch(
   query: string,
   selectedGenre = 'all',
-  audience: MaturityAudience = 'mature'
+  audience: MaturityAudience = 'mature',
+  languages: string[] = []
 ) {
   const [allItems, setAllItems] = useState<MediaItem[]>([]);
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -76,9 +77,9 @@ export function useSearch(
     setItems([]);
     setPage(1);
     setHasMore(true);
-  }, [query, selectedGenre, audience]);
+  }, [query, selectedGenre, audience, languages]);
 
-  // Initial load effect
+// Initial load effect
   useEffect(() => {
     let isCancelled = false;
 
@@ -86,7 +87,7 @@ export function useSearch(
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchSearch(query, selectedGenre, 1, 'all', audience);
+        const res = await fetchSearch(query, selectedGenre, 1, 'all', audience, languages);
         if (!isCancelled) {
           // Filter again locally so a kids profile never sees a mature title.
           const fetched = filterForAudience(res.items || [], audience);
@@ -116,7 +117,7 @@ export function useSearch(
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [query, selectedGenre, audience]);
+  }, [query, selectedGenre, audience, languages]);
 
   // Real-time pagination loader triggers on scroll matches
   const loadMore = useCallback(async () => {
@@ -125,7 +126,7 @@ export function useSearch(
     const nextPage = page + 1;
 
     try {
-      const res = await fetchSearch(query, selectedGenre, nextPage, 'all', audience);
+      const res = await fetchSearch(query, selectedGenre, nextPage, 'all', audience, languages);
       const newItems = filterForAudience(res.items || [], audience);
       if (newItems.length === 0) {
         setHasMore(false);
@@ -142,7 +143,7 @@ export function useSearch(
     } finally {
       setLoadingMore(false);
     }
-  }, [page, loading, loadingMore, hasMore, query, selectedGenre, audience]);
+  }, [page, loading, loadingMore, hasMore, query, selectedGenre, audience, languages]);
 
   // Dynamic filtering and seeded bucket shuffling of currently loaded items
   useEffect(() => {

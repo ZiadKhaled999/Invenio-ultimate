@@ -1,5 +1,5 @@
 import type { MediaProvider } from './types.js';
-import type { MediaItem, MediaDetails, StreamInfo } from '../../shared/types.js';
+import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
 import { buildVidSrcStreamList } from './vidsrc.js';
 
@@ -33,7 +33,7 @@ export class CircleFtpProvider implements MediaProvider {
   public readonly displayName = 'CircleFTP (FTP API)';
   public readonly enabled = true;
 
-  async search(query: string, _page?: number, _type?: string): Promise<MediaItem[]> {
+  async search(query: string, _page?: number, _type?: string, _audience?: MaturityAudience, _languages?: string[]): Promise<MediaItem[]> {
     const q = query.trim();
     if (!q) return this.getTrending();
 

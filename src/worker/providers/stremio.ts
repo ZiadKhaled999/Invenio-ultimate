@@ -1,5 +1,5 @@
 import type { MediaProvider } from './types.js';
-import type { MediaItem, MediaDetails, StreamInfo } from '../../shared/types.js';
+import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
 import { buildVidSrcStreamList } from './vidsrc.js';
 
@@ -15,7 +15,7 @@ export class StremioProvider implements MediaProvider {
     return process.env.STREMIO_ADDON_URL || 'https://v3-cinemeta.strem.io';
   }
 
-  async search(query: string, _page?: number, _type?: string): Promise<MediaItem[]> {
+  async search(query: string, _page?: number, _type?: string, _audience?: MaturityAudience, _languages?: string[]): Promise<MediaItem[]> {
     const q = query.trim();
     if (!q) return this.getTrending();
 

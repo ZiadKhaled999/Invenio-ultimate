@@ -1,5 +1,5 @@
 import type { MediaProvider } from './types.js';
-import type { MediaItem, MediaDetails, StreamInfo } from '../../shared/types.js';
+import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
 import { parseHtml } from '../lib/parse.js';
 import { buildVidSrcStreamList } from './vidsrc.js';
@@ -20,7 +20,7 @@ export class FourKHDHubProvider implements MediaProvider {
   public readonly displayName = '4KHDHub (4K Scraper)';
   public readonly enabled = true;
 
-  async search(query: string, _page?: number, _type?: string): Promise<MediaItem[]> {
+  async search(query: string, _page?: number, _type?: string, _audience?: MaturityAudience, _languages?: string[]): Promise<MediaItem[]> {
     const q = query.trim();
     if (!q) return this.getTrending();
 

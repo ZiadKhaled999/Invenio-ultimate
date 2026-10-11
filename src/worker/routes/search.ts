@@ -12,6 +12,8 @@ export function registerSearchRoute(app: Express): void {
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
       const audience: MaturityAudience =
         req.query.audience === 'kids' || req.query.kids === '1' ? 'kids' : 'mature';
+      const languagesParam = req.query.languages as string | undefined;
+      const languages = languagesParam ? languagesParam.split(',').filter(Boolean) : [];
       const reqUrl = req.originalUrl || req.url;
 
       const response = await cachedResponse(reqUrl, 300, async () => {
@@ -21,9 +23,9 @@ export function registerSearchRoute(app: Express): void {
 
         // Map frontend categories and genres to search types
         if (
-          providerName === 'movie' || 
-          providerName === 'series' || 
-          providerName === 'kdrama' || 
+          providerName === 'movie' ||
+          providerName === 'series' ||
+          providerName === 'kdrama' ||
           providerName.startsWith('genre-') ||
           !getProvider(providerName)
         ) {
@@ -35,18 +37,18 @@ export function registerSearchRoute(app: Express): void {
           // Direct fast TMDB search with page and type support
           const tmdbProvider = getProvider('tmdb');
           if (tmdbProvider) {
-            items = await tmdbProvider.search(q, page, typeFilter, audience).catch(() => []);
+            items = await tmdbProvider.search(q, page, typeFilter, audience, languages).catch(() => []);
           } else {
             // Fallback if TMDB is not found
             const results = await Promise.all(
-              enabledProviders().map((p) => p.search(q, page, typeFilter, audience).catch(() => []))
+              enabledProviders().map((p) => p.search(q, page, typeFilter, audience, languages).catch(() => []))
             );
             items = results.flat();
           }
         } else {
           const p = getProvider(effectiveProvider);
           if (p) {
-            items = await p.search(q, page, typeFilter, audience).catch(() => []);
+            items = await p.search(q, page, typeFilter, audience, languages).catch(() => []);
           }
         }
 

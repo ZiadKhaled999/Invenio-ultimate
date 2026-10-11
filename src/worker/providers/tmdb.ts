@@ -80,10 +80,13 @@ export class TMDBProvider implements MediaProvider {
     return `https://image.tmdb.org/t/p/${size}${path}`;
   }
 
-  async search(query: string, page = 1, type = 'all', audience: MaturityAudience = 'mature'): Promise<MediaItem[]> {
+  async search(query: string, page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = []): Promise<MediaItem[]> {
     const key = this.apiKey;
     const q = query.trim();
     const isKids = audience === 'kids';
+
+    // Build language filter for TMDB - use first language for with_original_language
+    const languageFilter = languages.length > 0 ? languages[0] : '';
 
     if (type === 'collections') {
       const topIds = [1241, 86311, 10, 119, 9485, 404609, 558216, 328, 295, 87359, 2344, 10108, 2150, 114511];
@@ -142,6 +145,10 @@ export class TMDBProvider implements MediaProvider {
           isTvEndpoint = true;
         }
 
+        if (languageFilter) {
+          endpoint = appendParams(endpoint, { with_original_language: languageFilter });
+        }
+
         if (isKids) {
           endpoint = appendParams(endpoint, isTvEndpoint ? tmdbKidsTvParams() : tmdbKidsParams());
         }
@@ -179,7 +186,7 @@ export class TMDBProvider implements MediaProvider {
       }
     }
 
-    const trending = await this.getTrending(page, type, audience);
+    const trending = await this.getTrending(page, type, audience, languages);
     return trending.filter(i => i.title.toLowerCase().includes(q.toLowerCase()));
   }
 
@@ -612,10 +619,11 @@ export class TMDBProvider implements MediaProvider {
     return buildVidSrcStreamList(rawId, isTv ? 'tv' : 'movie', season, episode, extractedHlsUrl, this.name);
   }
 
-  async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature'): Promise<MediaItem[]> {
+  async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = []): Promise<MediaItem[]> {
     const key = this.apiKey;
     const cleanType = type.replace(/^genre-/, '').toLowerCase();
     const isKids = audience === 'kids';
+    const languageFilter = languages.length > 0 ? languages[0] : '';
 
     if (key) {
       try {
@@ -655,7 +663,7 @@ export class TMDBProvider implements MediaProvider {
           endpoint = `https://api.themoviedb.org/3/trending/movie/week?api_key=${key}&page=${page}`;
         } else if (cleanType === 'most-liked') {
           endpoint = `https://api.themoviedb.org/3/movie/top_rated?api_key=${key}&page=${page}`;
-        } else if (cleanType === 'kdrama' || cleanType === 'k-drama') {
+} else if (cleanType === 'kdrama' || cleanType === 'k-drama') {
           endpoint = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_original_language=ko&sort_by=popularity.desc&page=${page}`;
           isTvSource = true;
         } else if (cleanType === 'disney') {
@@ -667,10 +675,15 @@ export class TMDBProvider implements MediaProvider {
           if (['4338', '5013'].includes(sId)) {
              endpoint = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_companies=${encodeURIComponent(sId)}&sort_by=popularity.desc&page=${page}`;
              isTvSource = true;
-          }
+           }
         } else if (GENRE_NAME_TO_TMDB_ID[cleanType]) {
           const genreConfig = GENRE_NAME_TO_TMDB_ID[cleanType];
           endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=${genreConfig.id}&sort_by=popularity.desc&page=${page}`;
+        }
+
+        // Apply language filter to discover endpoints (not trending)
+        if (languageFilter && cleanType !== 'movie' && cleanType !== 'series' && cleanType !== 'upcoming' && cleanType !== 'top10' && cleanType !== 'most-liked' && cleanType !== 'kdrama' && cleanType !== 'k-drama') {
+          endpoint = appendParams(endpoint, { with_original_language: languageFilter });
         }
 
         if (isKids) {

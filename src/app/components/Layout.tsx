@@ -16,6 +16,7 @@ interface LayoutProps {
   activeProfile?: Profile | null;
   audience?: MaturityAudience;
   onOpenProfileSelector?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -32,6 +33,7 @@ export const Layout: React.FC<LayoutProps> = ({
   activeProfile,
   audience = 'mature',
   onOpenProfileSelector,
+  onOpenSettings,
 }) => {
   const [isVisible, setIsVisible] = useState(true);
   const [isAtAbsoluteTop, setIsAtAbsoluteTop] = useState(true);
@@ -191,6 +193,33 @@ export const Layout: React.FC<LayoutProps> = ({
             <path d="M11,5H2V4c0-1.1,0.9-2,2-2h4.6c0.9,0,1.6,0.6,1.9,1.4L11,5z" />
           </svg>
         </button>
+
+        {/* SETTINGS Button */}
+        {onOpenSettings && (
+          <button
+            onClick={onOpenSettings}
+            className={`relative p-2 sm:p-2.5 rounded-full transition-all duration-300 active:scale-90 flex items-center justify-center ${
+              activeTab === 'settings' && !isSearchOpen
+                ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
+                : 'text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
+            title="Settings"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-6 h-6 sm:w-7 sm:h-7 transition-transform"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        )}
 
         {/* PROFILE Button */}
         {activeProfile && onOpenProfileSelector && (
