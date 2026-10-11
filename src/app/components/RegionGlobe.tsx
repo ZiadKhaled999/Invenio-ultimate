@@ -282,7 +282,6 @@ function Highlight({ text, q }: { text: string; q: string }) {
 export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCountry, className = "" }) => {
   const globeRef = useRef<any>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const prevRef = useRef<CountryData | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -291,8 +290,6 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCount
   const [active, setActive] = useState<CountryData | null>(null);
   const [arcs, setArcs] = useState<Array<{ startLat: number; startLng: number; endLat: number; endLng: number }>>([]);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const [hi, setHi] = useState(0);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -314,7 +311,7 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCount
       if (o.geometry?.type === "SphereGeometry" && o.geometry.parameters?.radius === 100) m = o.material;
     });
     if (m) {
-      m.color.set("#0c0c0d");
+      m.color.set("#000000");
       m.emissive?.set("#000000");
       m.specular?.set("#000000");
       m.shininess = 0;
@@ -338,8 +335,6 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCount
       setSelected(c);
       setActive(null);
       setQuery(c.name);
-      setOpen(false);
-      inputRef.current?.blur();
       onChange?.(c);
 
       const g = globeRef.current;
@@ -358,33 +353,15 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCount
     [onChange]
   );
 
-  const results = useMemo(() => {
+  const filteredCountries = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [];
+    if (!q) return COUNTRIES;
     const starts = COUNTRIES.filter((c) => c.name.toLowerCase().startsWith(q));
     const rest = COUNTRIES.filter(
       (c) => !c.name.toLowerCase().startsWith(q) && c.name.toLowerCase().includes(q)
     );
-    return [...starts, ...rest].slice(0, 7);
+    return [...starts, ...rest];
   }, [query]);
-
-  const showList = open && results.length > 0 && query !== selected?.name;
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setOpen(true);
-      setHi((h) => Math.min(h + 1, results.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setHi((h) => Math.max(h - 1, 0));
-    } else if (e.key === "Enter" && results[hi]) {
-      select(results[hi]);
-    } else if (e.key === "Escape") {
-      setOpen(false);
-      inputRef.current?.blur();
-    }
-  };
 
   const markers = useMemo(() => (active ? [active] : []), [active]);
 
@@ -394,53 +371,38 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCount
 
       <section className="rg-left">
         <div className="rg-search">
-          <div className="rg-field">
+          <div className="rg-search-header">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
             <input
-              ref={inputRef}
+              type="text"
               value={query}
-              placeholder="Search a country"
+              placeholder="Search countries..."
               spellCheck={false}
               autoComplete="off"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setOpen(true);
-                setHi(0);
-              }}
-              onFocus={(e) => {
-                setOpen(true);
-                e.target.select();
-              }}
-              onBlur={() => setTimeout(() => setOpen(false), 120)}
-              onKeyDown={onKeyDown}
+              onChange={(e) => setQuery(e.target.value)}
+              className="rg-search-input"
             />
           </div>
-
-          <ul className={`rg-list ${showList ? "is-open" : ""}`}>
-            {results.map((c, i) => (
-              <li
+          <div className="rg-countries-list">
+            {filteredCountries.map((c) => (
+              <button
                 key={c.name}
-                className={i === hi ? "is-hi" : ""}
-                style={{ transitionDelay: showList ? `${i * 28}ms` : "0ms" }}
-                onMouseEnter={() => setHi(i)}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  select(c);
-                }}
+                onClick={() => select(c)}
+                className={`rg-country-item ${selected?.name === c.name ? "is-selected" : ""}`}
               >
-                <span className="rg-pin" />
-                <span className="rg-name">
+                <span className="rg-country-name">
                   <Highlight text={c.name} q={query.trim()} />
                 </span>
-                <span className="rg-coords">
+                <span className="rg-country-coords">
                   {c.lat.toFixed(0)}°, {c.lng.toFixed(0)}°
                 </span>
-              </li>
+                {selected?.name === c.name && <span className="rg-check">✓</span>}
+              </button>
             ))}
-          </ul>
+          </div>
         </div>
       </section>
 
@@ -496,32 +458,31 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({ onChange, initialCount
 };
 
 const CSS = `
-.rg-root{display:flex;width:100%;height:100%;background:#070708;color:#ececec;font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden}
-.rg-left{flex:0 0 33.333%;display:flex;align-items:center;justify-content:center;padding:0 40px;border-right:1px solid rgba(255,255,255,.06);position:relative;z-index:2}
-.rg-search{position:relative;width:100%;max-width:380px}
-.rg-field{display:flex;align-items:center;gap:12px;height:54px;padding:0 18px;border-radius:16px;
+.rg-root{display:flex;width:100%;height:100%;background:#000000;color:#ececec;font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden}
+.rg-left{flex:0 0 33.333%;display:flex;flex-direction:column;padding:0 24px;border-right:1px solid rgba(255,255,255,.06);position:relative;z-index:2;overflow:hidden}
+.rg-search{width:100%;max-width:380px;height:100%;display:flex;flex-direction:column}
+.rg-search-header{display:flex;align-items:center;gap:12px;height:54px;padding:0 18px;border-radius:16px;
   background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:rgba(255,255,255,.5);
-  transition:border-color .25s ease,background .25s ease,transform .25s ease}
-.rg-field:focus-within{border-color:rgba(255,59,59,.55);background:rgba(255,255,255,.06);color:#fff}
-.rg-field input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;font-family:inherit}
-.rg-field input::placeholder{color:rgba(255,255,255,.38)}
+  transition:border-color .25s ease,background .25s ease}
+.rg-search-header:focus-within{border-color:rgba(255,59,59,.55);background:rgba(255,255,255,.06);color:#fff}
+.rg-search-input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;font-family:inherit}
+.rg-search-input::placeholder{color:rgba(255,255,255,.38)}
 
-.rg-list{position:absolute;left:0;right:0;top:calc(100% + 10px);margin:0;padding:6px;list-style:none;border-radius:16px;
-  background:rgba(18,18,20,.72);border:1px solid rgba(255,255,255,.09);
-  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
-  opacity:0;transform:translateY(-8px) scale(.985);visibility:hidden;pointer-events:none;
-  transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s linear .26s}
-.rg-list.is-open{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s}
-.rg-list li{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;cursor:pointer;font-size:15px;color:rgba(255,255,255,.62);
-  opacity:0;transform:translateY(6px);transition:opacity .25s ease,transform .25s ease,background .15s ease,color .15s ease}
-.rg-list.is-open li{opacity:1;transform:none}
-.rg-list li.is-hi{background:rgba(255,255,255,.07);color:#fff}
-.rg-list b{color:#fff;font-weight:600}
-.rg-pin{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);flex-shrink:0;transition:background .15s}
-.rg-list li.is-hi .rg-pin{background:${RED}}
-.rg-name{flex:1}
-.rg-coords{font-size:12px;color:rgba(255,255,255,.3);font-variant-numeric:tabular-nums}
+.rg-countries-list{flex:1;overflow-y:auto;margin-top:12px;padding-right:4px}
+.rg-countries-list::-webkit-scrollbar{width:6px}
+.rg-countries-list::-webkit-scrollbar-track{background:transparent}
+.rg-countries-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+.rg-countries-list::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+
+.rg-country-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;cursor:pointer;font-size:15px;color:rgba(255,255,255,.7);
+  background:transparent;border:1px solid transparent;transition:all .15s ease;text-align:left;width:100%}
+.rg-country-item:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);color:#fff}
+.rg-country-item.is-selected{background:rgba(229,9,20,.15);border-color:rgba(229,9,20,.4);color:#fff}
+.rg-country-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-country-name b{color:#fff;font-weight:600}
+.rg-country-coords{font-size:12px;color:rgba(255,255,255,.35);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
+.rg-check{color:${RED};font-weight:700;font-size:16px;flex-shrink:0}
 
 .rg-globe{flex:1;min-width:0;position:relative;overflow:hidden}
 .rg-globe canvas{position:relative;z-index:1}
