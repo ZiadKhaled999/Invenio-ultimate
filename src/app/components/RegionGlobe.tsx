@@ -227,9 +227,9 @@ const isSliver = (poly: number[][][]) => {
 };
 
 // @ts-ignore - topojson types are complex but runtime works fine
-const landFeatures = feature(worldTopo, worldTopo.objects.countries) as Array<{ properties: { name: string }; geometry: { type: string; coordinates: number[][][][] } }>;
+const landFeatures = feature(worldTopo, worldTopo.objects.countries) as { features: Array<{ properties: { name: string }; geometry: { type: string; coordinates: number[][][][] } }> };
 
-const LAND = landFeatures
+const LAND = landFeatures.features
   .filter((f) => f.properties.name !== "Antarctica")
   .map((f) => {
     const g = f.geometry;
