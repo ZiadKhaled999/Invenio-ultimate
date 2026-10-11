@@ -1,5 +1,6 @@
 import React, { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
-import { useSignIn, useSignUp, useClerk, useUser } from '@clerk/react';
+import { useClerk, useUser } from '@clerk/react';
+import { useSignIn, useSignUp } from '@clerk/react/legacy';
 import { AUTH_NOT_CONFIGURED_MESSAGE, isClerkEnabled } from '../lib/clerk.js';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, Info } from 'lucide-react';
@@ -792,8 +793,10 @@ function SignupFlowView({
   onSwitchToSignIn: () => void;
   onSuccess?: () => void;
 }) {
-  const { signUp } = useSignUp();
-  const { setActive } = useClerk();
+  const { signUp: legacySignUp, isLoaded: isSignUpLoaded, setActive: legacySignUpActive } = useSignUp();
+  const clerk = useClerk();
+  const signUp = legacySignUp || clerk.client?.signUp;
+  const setActive = legacySignUpActive || clerk.setActive;
   const { isSignedIn } = useUser();
 
   const [step, setStep] = useState(0);
@@ -994,10 +997,18 @@ function SignupFlowView({
         return;
       }
 
-      const sessionId = signUp.createdSessionId || result?.createdSessionId;
+      const sessionId =
+        signUp?.createdSessionId ||
+        result?.createdSessionId ||
+        (clerk.client?.signUp as unknown as { createdSessionId?: string })?.createdSessionId ||
+        clerk.session?.id;
+      const status =
+        signUp?.status ||
+        result?.status ||
+        (clerk.client?.signUp as unknown as { status?: string })?.status;
       const verified =
-        (signUp.status === 'complete' || result?.status === 'complete') &&
-        !!sessionId;
+        (status === 'complete' || result?.status === 'complete' || Boolean(sessionId)) &&
+        Boolean(sessionId);
 
       // Never advance on an incomplete verification (expired code, missing
       // requirements, no session) — Clerk does not always throw for these.
@@ -1660,8 +1671,10 @@ function SignInView({
   onSwitchToSignup: () => void;
   onSuccess?: () => void;
 }) {
-  const { signIn } = useSignIn();
-  const { setActive } = useClerk();
+  const { isLoaded: isSignInLoaded, signIn: legacySignIn, setActive: legacySignInActive } = useSignIn();
+  const clerk = useClerk();
+  const signIn = legacySignIn || clerk.client?.signIn;
+  const setActive = legacySignInActive || clerk.setActive;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -1719,15 +1732,33 @@ function SignInView({
         }>;
       };
 
-      if (res.status === 'complete' && res.createdSessionId && setActive) {
-        await setActive({ session: res.createdSessionId });
+      const resolvedStatus =
+        res?.status ||
+        (signIn as unknown as { status?: string })?.status ||
+        (clerk.client?.signIn as unknown as { status?: string })?.status;
+
+      const resolvedSessionId =
+        res?.createdSessionId ||
+        (signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
+        (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
+        clerk.session?.id;
+
+      if (
+        (resolvedStatus === 'complete' || Boolean(resolvedSessionId)) &&
+        resolvedSessionId &&
+        setActive
+      ) {
+        await setActive({ session: resolvedSessionId });
         onSuccess?.();
-      } else if (res.status === 'needs_first_factor') {
+      } else if (resolvedStatus === 'needs_first_factor') {
         // In Clerk, if an account was created but email was never verified with OTP,
         // sign-in pauses at needs_first_factor.
         setNeedsVerification(true);
         setError('This account requires email verification before completing sign-in.');
-      } else if (res.status === 'needs_second_factor' || res.status === 'needs_factor_two') {
+      } else if (
+        resolvedStatus === 'needs_second_factor' ||
+        resolvedStatus === 'needs_factor_two'
+      ) {
         setError('Two-factor authentication is required for this account.');
       } else {
         setError('Could not complete sign-in. Please check your credentials.');
@@ -1789,8 +1820,23 @@ function SignInView({
         strategy: 'email_code',
         code: codeString,
       });
-      if (res.status === 'complete' && res.createdSessionId && setActive) {
-        await setActive({ session: res.createdSessionId });
+      const resolvedStatus =
+        res?.status ||
+        (signIn as unknown as { status?: string })?.status ||
+        (clerk.client?.signIn as unknown as { status?: string })?.status;
+
+      const resolvedSessionId =
+        res?.createdSessionId ||
+        (signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
+        (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
+        clerk.session?.id;
+
+      if (
+        (resolvedStatus === 'complete' || Boolean(resolvedSessionId)) &&
+        resolvedSessionId &&
+        setActive
+      ) {
+        await setActive({ session: resolvedSessionId });
         onSuccess?.();
       } else {
         setError('Verification could not be completed. Check the code and try again.');

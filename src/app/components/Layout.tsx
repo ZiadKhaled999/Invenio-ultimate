@@ -95,9 +95,11 @@ export const Layout: React.FC<LayoutProps> = ({
             className="h-7 sm:h-9 object-contain"
           />
           {audience === 'kids' && (
-            <span className="text-xs sm:text-sm font-black tracking-wider text-[#E50914] font-['Outfit'] uppercase select-none pl-1">
-              KIDS
-            </span>
+            <img
+              src="/kids-logo.png"
+              alt="Kids"
+              className="h-6 sm:h-8 object-contain select-none"
+            />
           )}
         </a>
       </div>

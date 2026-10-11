@@ -8,7 +8,7 @@ import { fetchSearch, fetchCollections } from '../lib/api.js';
 import { filterForAudience } from '../lib/maturity.js';
 import { getCollectionAsMediaItems } from '../lib/collections.js';
 import { useProfileCollections } from '../hooks/useProfileCollections.js';
-import { ChevronLeft, ChevronDown, Sparkles, SlidersHorizontal, RotateCcw, Baby } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Sparkles, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import type { MediaItem, MaturityAudience } from '../types.js';
 
 interface HomeProps {
@@ -286,17 +286,6 @@ export const HomeRoute: React.FC<HomeProps> = ({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6 w-full overflow-x-hidden" data-testid="home-route">
-
-      {/* Kids-mode notice */}
-      {isKids && (
-        <div className="mx-4 sm:mx-12 mt-16 sm:mt-20 flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#121212]/80 backdrop-blur-md px-4 py-3 shadow-lg z-20">
-          <Baby className="w-4 h-4 shrink-0 text-[#E50914]" />
-          <p className="text-xs sm:text-sm text-white/80 font-medium">
-            Kids mode is on. Only family-friendly titles rated PG or lower are shown.
-          </p>
-        </div>
-      )}
-
       {/* Back to Home Feed Float button (On dedicated screens only) */}
       {!isAllView && (
         <button

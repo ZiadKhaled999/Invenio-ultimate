@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, Trash2, X, LogOut, Lock } from 'lucide-react';
+import { Plus, Trash2, X, LogOut, Lock, AlertTriangle } from 'lucide-react';
 import { useClerk } from '@clerk/react';
 import {
   MAX_PROFILES,
@@ -63,6 +63,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   const [isManageMode, setIsManageMode] = useState(false);
   const [customizingProfile, setCustomizingProfile] = useState<Profile | null>(null);
   const [pinProfile, setPinProfile] = useState<Profile | null>(null);
+  const [pinPurpose, setPinPurpose] = useState<'select' | 'edit' | 'delete'>('select');
+  const [pendingDeleteProfile, setPendingDeleteProfile] = useState<Profile | null>(null);
   const [pinAttempts, setPinAttempts] = useState<Record<string, number>>({});
   const [pinLockouts, setPinLockouts] = useState<Record<string, number>>({});
   const [pinError, setPinError] = useState<string | null>(null);
@@ -72,28 +74,64 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!dismissible || isManageMode || customizingProfile || pinProfile) return;
+    if (!dismissible || isManageMode || customizingProfile || pinProfile || pendingDeleteProfile) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dismissible, isManageMode, customizingProfile, pinProfile, onClose]);
+  }, [dismissible, isManageMode, customizingProfile, pinProfile, pendingDeleteProfile, onClose]);
+
+  useEffect(() => {
+    if (!pendingDeleteProfile) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingDeleteProfile(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pendingDeleteProfile]);
 
   const commit = (next: Profile[]) => setProfiles(saveProfiles(next));
 
   const handleCardClick = (profile: Profile) => {
     if (isManageMode) {
-      // Manage mode: a single click (or double click) always opens the editor.
+      if (profile.pin) {
+        setPinPurpose('edit');
+        setPinProfile(profile);
+        return;
+      }
       setCustomizingProfile(profile);
       return;
     }
     if (profile.pin) {
+      setPinPurpose('select');
       setPinProfile(profile);
       return;
     }
     onSelectProfile(profile);
     onClose?.();
+  };
+
+  const handleDeleteClick = (profile: Profile, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (profiles.length <= MIN_PROFILES || profile.isKids) return;
+    if (profile.pin) {
+      setPinPurpose('delete');
+      setPinProfile(profile);
+      return;
+    }
+    setPendingDeleteProfile(profile);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!pendingDeleteProfile) return;
+    const id = pendingDeleteProfile.id;
+    setPendingDeleteProfile(null);
+    const next = profiles.filter((p) => p.id !== id);
+    commit(next);
+    if (activeProfile?.id === id && next.length > 0) {
+      onSelectProfile(next[0]);
+    }
   };
 
   const handlePinVerify = (pin: string) => {
@@ -115,8 +153,14 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
       setPinAttempts((prev) => ({ ...prev, [profile.id]: 0 }));
       setPinError(null);
       setPinProfile(null);
-      onSelectProfile(profile);
-      onClose?.();
+      if (pinPurpose === 'delete') {
+        setPendingDeleteProfile(profile);
+      } else if (pinPurpose === 'edit') {
+        setCustomizingProfile(profile);
+      } else {
+        onSelectProfile(profile);
+        onClose?.();
+      }
     } else {
       const next = (pinAttempts[profile.id] ?? 0) + 1;
       setPinAttempts((prev) => ({ ...prev, [profile.id]: next }));
@@ -132,15 +176,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   const handlePinBack = () => {
     setPinProfile(null);
     setPinError(null);
-  };
-
-  const handleDelete = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (profiles.length <= MIN_PROFILES) return;
-    // The single kids profile cannot be deleted — move the flag first.
-    const target = profiles.find((p) => p.id === id);
-    if (target?.isKids) return;
-    commit(profiles.filter((p) => p.id !== id));
+    setPinPurpose('select');
   };
 
   const handleAdd = () => {
@@ -285,10 +321,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                       {/* Delete SVG next to Edit SVG */}
                       {profiles.length > MIN_PROFILES && !profile.isKids && (
                         <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(profile.id, e);
-                          }}
+                          onClick={(e) => handleDeleteClick(profile, e)}
                           role="button"
                           tabIndex={0}
                           aria-label={`Delete ${profile.name}`}
@@ -299,16 +332,6 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                         </span>
                       )}
                     </div>
-                  )}
-
-                  {/* PIN badge */}
-                  {profile.pin && (
-                    <span
-                      className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-black/85 border border-white/25 flex items-center justify-center shadow"
-                      title="PIN protected"
-                    >
-                      <Lock className="w-2.5 h-2.5 text-white" />
-                    </span>
                   )}
                 </div>
 
@@ -327,6 +350,17 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 >
                   {profile.name}
                 </span>
+
+                {/* Locked profile SVG below them */}
+                {profile.pin && (
+                  <div
+                    className="mt-1 sm:mt-1.5 flex items-center justify-center text-white/50 group-hover:text-white/90 transition-colors"
+                    title="PIN protected"
+                    aria-label="Locked Profile"
+                  >
+                    <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
+                  </div>
+                )}
               </motion.button>
             );
           })}
@@ -387,6 +421,83 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
           {footer}
         </div>
       </div>
+
+      {/* Delete Confirmation: PC Modal Popup / Mobile Bottom Sheet */}
+      <AnimatePresence>
+        {pendingDeleteProfile && (
+          <div
+            className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setPendingDeleteProfile(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 32, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 32, scale: 0.95 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-md rounded-t-[32px] sm:rounded-3xl bg-[#161618]/80 sm:bg-[#161618]/75 backdrop-blur-2xl border-t sm:border border-white/15 p-6 pb-9 sm:p-7 shadow-[0_25px_60px_rgba(0,0,0,0.95),inset_0_1px_0_0_rgba(255,255,255,0.12)] relative select-none max-h-[90vh] overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-profile-title"
+            >
+              {/* Mobile drag handle */}
+              <div className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mb-5 sm:hidden backdrop-blur-md" />
+
+              {/* Warning Header */}
+              <div className="flex items-start gap-4">
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-500 shrink-0 backdrop-blur-sm shadow-inner">
+                  <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 id="delete-profile-title" className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                    Delete Profile?
+                  </h2>
+                  <p className="mt-1.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                    This will permanently delete{' '}
+                    <span className="font-semibold text-white">{pendingDeleteProfile.name}</span> and all associated data,
+                    including watchlist, viewing history, and ratings. This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+
+              {/* Profile preview pill */}
+              <div className="mt-5 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex items-center gap-3.5 shadow-inner">
+                <img
+                  src={pendingDeleteProfile.avatar}
+                  alt={pendingDeleteProfile.name}
+                  className="w-10 h-10 rounded-full object-cover border border-white/20"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-white truncate">{pendingDeleteProfile.name}</p>
+                  <p className="text-xs text-zinc-400">
+                    {pendingDeleteProfile.isKids ? 'Kids Profile' : 'Standard Profile'}
+                    {pendingDeleteProfile.pin ? ' • PIN Protected' : ''}
+                  </p>
+                </div>
+              </div>
+
+              {/* Action buttons: Stacked full-width on mobile, side-by-side on desktop */}
+              <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-end gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteProfile(null)}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 backdrop-blur-md transition-all cursor-pointer active:scale-95 text-center"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-red-600/90 hover:bg-red-600 border border-red-500/30 backdrop-blur-md transition-all shadow-[0_4px_20px_rgba(220,38,38,0.4)] cursor-pointer active:scale-95 flex items-center justify-center gap-2 text-center"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete Profile</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };

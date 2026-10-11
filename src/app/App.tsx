@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useUser } from '@clerk/react';
+import { useUser, useAuth, useClerk } from '@clerk/react';
 import { Layout } from './components/Layout.js';
 import { HomeRoute } from './routes/Home.js';
 import { SearchRoute } from './routes/Search.js';
@@ -22,7 +22,12 @@ import {
 import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
 
 export function App() {
-  const { isSignedIn, isLoaded } = useUser();
+  const { isSignedIn: isUserSignedIn, isLoaded: isUserLoaded } = useUser();
+  const { isSignedIn: isAuthSignedIn, isLoaded: isAuthLoaded } = useAuth();
+  const clerk = useClerk();
+
+  const isSignedIn = Boolean(isUserSignedIn || isAuthSignedIn || clerk.session);
+  const isLoaded = Boolean(isUserLoaded || isAuthLoaded || clerk.loaded);
   const [authReady, setAuthReady] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
