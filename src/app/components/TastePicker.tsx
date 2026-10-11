@@ -15,18 +15,55 @@ import type { MediaItem, MaturityAudience } from '../types.js';
 const PICKS = 8;
 const MAX_SELECTED = 3;
 
+const COUNTRY_NAMES: Record<string, string> = {
+  ES: 'Spain',
+  JP: 'Japan',
+  DE: 'Germany',
+  FR: 'France',
+  EG: 'Egypt',
+  LB: 'Lebanon',
+  JO: 'Jordan',
+  SA: 'Saudi Arabia',
+  AE: 'UAE',
+  BR: 'Brazil',
+  PT: 'Portugal',
+  KR: 'South Korea',
+  IT: 'Italy',
+  IN: 'India',
+  TR: 'Turkey',
+  ID: 'Indonesia',
+  MY: 'Malaysia',
+  CZ: 'Czech Republic',
+  DK: 'Denmark',
+  HR: 'Croatia',
+  HU: 'Hungary',
+  NL: 'Netherlands',
+  FI: 'Finland',
+  SE: 'Sweden',
+  VN: 'Vietnam',
+  GR: 'Greece',
+  RU: 'Russia',
+  UA: 'Ukraine',
+  IL: 'Israel',
+  TH: 'Thailand',
+  PH: 'Philippines',
+  US: 'United States',
+  GB: 'United Kingdom',
+};
+
 interface TastePickerProps {
   audience: MaturityAudience;
   favorites: string[];
   onChange: (ids: string[]) => void;
   seed: string;
+  languages?: string[];
 }
 
 interface Pick extends MediaItem {
   match: number;
 }
 
-export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, onChange, seed }) => {
+export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, onChange, seed, languages = [] }) => {
   const [picks, setPicks] = useState<Pick[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +73,7 @@ export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, o
 
   const selectedCount = favorites.length;
   const remaining = Math.max(0, MAX_SELECTED - selectedCount);
+  const languagesKey = languages.join(',');
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +82,7 @@ export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, o
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchTaste(PICKS, audience, `${seed}-${nonce}`);
+        const res = await fetchTaste(PICKS, audience, `${seed}-${nonce}`, languages);
         if (cancelled) return;
         const items = (res.items || []).slice(0, PICKS);
         setPicks(items.map((item, i) => ({ ...item, match: 96 - i * 3 })));
@@ -59,7 +97,7 @@ export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, o
     return () => {
       cancelled = true;
     };
-  }, [audience, seed, nonce]);
+  }, [audience, seed, nonce, languagesKey]);
 
   const toggle = useCallback(
     (id: string) => {
@@ -155,8 +193,18 @@ export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, o
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80 group-hover:opacity-100"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-3 pointer-events-none">
-                  <span className="text-[10px] font-bold text-red-500 uppercase">{pick.type === 'series' ? 'Series' : 'Film'}</span>
-                  <span className="text-sm font-bold text-white leading-tight">{pick.title}</span>
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span className="text-[10px] font-bold text-red-500 uppercase">{pick.type === 'series' ? 'Series' : 'Film'}</span>
+                    {pick.originCountry && (
+                      <>
+                        <span className="text-[10px] text-slate-400">•</span>
+                        <span className="text-[10px] font-semibold text-slate-300">
+                          {COUNTRY_NAMES[pick.originCountry] || pick.originCountry}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <span className="text-sm font-bold text-white leading-tight line-clamp-2">{pick.title}</span>
                 </div>
                 <div className={`badge absolute top-2 right-2 w-6 h-6 rounded-full bg-[#E50914] text-white items-center justify-center text-xs font-bold shadow ${selected ? 'flex' : 'hidden'}`}>✓</div>
               </motion.div>

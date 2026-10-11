@@ -33,6 +33,10 @@ export interface MediaItem {
   certification?: string;
   /** Full release date string (e.g. "2024-12-25"). */
   releaseDate?: string;
+  /** Original spoken or production language ISO code (e.g. "ja", "ar", "es"). */
+  originalLanguage?: string;
+  /** Origin country code (e.g. "JP", "EG", "DE"). */
+  originCountry?: string;
 }
 
 export interface Episode {

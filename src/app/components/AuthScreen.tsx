@@ -605,11 +605,32 @@ function LandingView({
 /* ---------------- Signup flow (exact mock steps) ---------------- */
 
 const LANGUAGES = [
-  'Bahasa Indonesia', 'Bahasa Melayu', 'British English', 'Čeština', 'Dansk',
-  'Deutsch', 'Español', 'Español (España)', 'Filipino', 'Français',
-  'Hrvatski', 'Italiano', 'Magyar', 'Nederlands', 'Suomi', 'Svenska',
-  'Tiếng Việt', 'Türkçe', 'Ελληνικά', 'Русский', 'Українська',
-  'עברית', 'العربية', 'العربية (مصر)', 'हिन्दी', 'தமிழ்', 'తెలుగు', 'ไทย',
+  'Arabic (العربية)', 'Japanese (日本語)', 'German (Deutsch)', 'Spanish (Español)',
+  'Portuguese (Português)', 'French (Français)', 'Korean (한국어)', 'Italian (Italiano)',
+  'Hindi (हिन्दी)', 'Turkish (Türkçe)', 'Bahasa Indonesia', 'Bahasa Melayu',
+  'British English', 'Čeština', 'Dansk', 'Español (España)', 'Filipino',
+  'Hrvatski', 'Magyar', 'Nederlands', 'Suomi', 'Svenska',
+  'Tiếng Việt', 'Ελληνικά', 'Русский', 'Українська',
+  'עברית', 'العربية (مصر)', 'தமிழ்', 'తెలుగు', 'ไทย',
+];
+
+export interface InterfaceLanguageOption {
+  code: string;
+  name: string;
+  nativeName: string;
+  isRtl?: boolean;
+  region: string;
+  flag: string;
+}
+
+export const SUPPORTED_INTERFACE_LANGUAGES: InterfaceLanguageOption[] = [
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية', isRtl: true, region: 'Middle East & North Africa (RTL)', flag: '🇸🇦' },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語', region: 'Japan (Asia)', flag: '🇯🇵' },
+  { code: 'de', name: 'German', nativeName: 'Deutsch', region: 'Germany, Austria & Switzerland', flag: '🇩🇪' },
+  { code: 'es', name: 'Spanish', nativeName: 'Español', region: 'Spain & Latin America', flag: '🇪🇸' },
+  { code: 'pt', name: 'Portuguese', nativeName: 'Português', region: 'Brazil & Portugal', flag: '🇧🇷' },
+  { code: 'fr', name: 'French', nativeName: 'Français', region: 'France, Canada & Belgium', flag: '🇫🇷' },
+  { code: 'en', name: 'English', nativeName: 'English', region: 'Global / Standard', flag: '🌐' },
 ];
 
 /** A household is always six members, so onboarding offers five extra rows. */
@@ -822,6 +843,7 @@ function SignupFlowView({
   const [dobYear, setDobYear] = useState('2000');
   const [gender, setGender] = useState('Male');
   const [languages, setLanguages] = useState<string[]>(['English']);
+  const [interfaceLanguage, setInterfaceLanguage] = useState<string>('English');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
@@ -836,11 +858,12 @@ function SignupFlowView({
   const displayName = (primaryName || firstName || 'John').trim() || 'John';
 
   const progressFor = (): number => {
-    if (step === 0) return codeSent ? 30 : 20;
-    if (step === 1) return 50;
-    if (step === 2) return 66;
-    if (step === 3) return 80;
-    if (step === 4) return 90;
+    if (step === 0) return codeSent ? 22 : 14;
+    if (step === 1) return 32;
+    if (step === 2) return 48;
+    if (step === 3) return 62;
+    if (step === 4) return 75;
+    if (step === 5) return 88;
     return 100;
   };
 
@@ -850,7 +873,7 @@ function SignupFlowView({
     setIsDuplicateAccount(false);
     setInfoMessage(null);
     setOpenDropdown(null);
-    setStep((s) => Math.min(s + 1, 5));
+    setStep((s) => Math.min(s + 1, 6));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const goBack = () => {
@@ -1082,9 +1105,16 @@ function SignupFlowView({
         dob: `${dobYear}-${dobMonth}-${dobDay}`,
         gender,
         languages,
+        interfaceLanguage,
         favorites,
         completedAt: new Date().toISOString(),
       });
+
+      try {
+        localStorage.setItem('invenio_interface_language', interfaceLanguage);
+      } catch {
+        // Storage is best-effort.
+      }
 
       // Access comes from the Clerk session activated above — never from a
       // client-side flag. onSuccess lets App reload the household profiles.
@@ -1142,7 +1172,7 @@ function SignupFlowView({
             /* STEP 1: CREATE ACCOUNT & PASSWORD — exact mock */
             <motion.section key="s0a" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 1 of 6 • Account</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 1 of 7 • Account</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Create a password to start your membership</h1>
                 <p className="text-sm text-slate-500">Just a few more steps and you&apos;re done! We hate paperwork, too.</p>
               </div>
@@ -1232,7 +1262,7 @@ function SignupFlowView({
             /* STEP 1.5: VERIFY EMAIL CODE — exact mock */
             <motion.section key="s0b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 1.5 of 6 • Verification</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 1.5 of 7 • Verification</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Verify your email address</h1>
                 <p className="text-sm text-slate-500">We sent a 6-digit confirmation code to <span className="font-semibold text-slate-800">{email.trim()}</span>.</p>
               </div>
@@ -1297,7 +1327,7 @@ function SignupFlowView({
             /* STEP 2: PROFILES — exact mock */
             <motion.section key="s1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-2xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 2 of 6 • Profiles</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 2 of 7 • Profiles</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Who will be watching?</h1>
                 <p className="text-sm text-slate-500">People living in your household can enjoy personalized recommendations. You can add up to 5 secondary profiles (5 normal + 1 kids in total).</p>
               </div>
@@ -1356,7 +1386,7 @@ function SignupFlowView({
             /* STEP 3: KIDS & PARENTAL CONTROLS — exact mock, single kids only (5 normal + 1 kids) */
             <motion.section key="s2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-2xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 3 of 6 • Kids Settings</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 3 of 7 • Kids Settings</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Will there be any kids watching?</h1>
                 <p className="text-sm text-slate-500">Choose the one kids profile to enable kid-friendly content filters and safety controls. Only one kids profile is allowed (5 normal + 1 kids).</p>
               </div>
@@ -1413,7 +1443,7 @@ function SignupFlowView({
             /* STEP 4: PERSONAL DETAILS — exact custom dropdowns */
             <motion.section key="s3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 4 of 6 • Account Details</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 4 of 7 • Account Details</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">{displayName}, let&apos;s add details to your profile</h1>
                 <p className="text-sm text-slate-500">Used for age verification, recommendations, and maturity settings.</p>
               </div>
@@ -1472,12 +1502,12 @@ function SignupFlowView({
               </div>
             </motion.section>
           ) : step === 4 ? (
-            /* STEP 5: LANGUAGES — exact mock grid */
+            /* STEP 5: CONTENT WATCH LANGUAGES — exact mock grid */
             <motion.section key="s4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-3xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 5 of 6 • Languages</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Which languages do you like?</h1>
-                <p className="text-sm text-slate-500">Sets up default audio and subtitle tracks. You can adjust this anytime later.</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 5 of 7 • Content Languages</span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">What languages do you like to watch content in?</h1>
+                <p className="text-sm text-slate-500">Sets up default audio and subtitle tracks for streaming. You can select multiple languages.</p>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-2 gap-x-6 gap-y-2.5 max-h-80 overflow-y-auto custom-scrollbar p-2 border border-slate-200 rounded-xl bg-slate-50/50">
@@ -1503,12 +1533,117 @@ function SignupFlowView({
                 </button>
               </div>
             </motion.section>
+          ) : step === 5 ? (
+            /* STEP 6: PLATFORM INTERFACE LANGUAGE */
+            <motion.section key="s5-interface" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-3xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
+              <div className="space-y-2 text-center sm:text-left">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 6 of 7 • Platform Interface Language</span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">What language do you prefer for the platform interface?</h1>
+                <p className="text-sm text-slate-500">
+                  Select your preferred language for menus, controls, settings, and navigation.
+                </p>
+              </div>
+
+              {/* Supported Languages Notice */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-600">
+                <span className="font-semibold text-slate-800">Supported platform languages:</span>
+                <span className="text-slate-500">Arabic (RTL), Japanese, German, Spanish, Portuguese, French & English</span>
+              </div>
+
+              {/* Interface Languages Selection Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-96 overflow-y-auto custom-scrollbar p-1">
+                {SUPPORTED_INTERFACE_LANGUAGES.map((opt) => {
+                  const isSelected = interfaceLanguage === opt.name || (opt.code === 'ar' && interfaceLanguage === 'Arabic');
+
+                  return (
+                    <div
+                      key={opt.code}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        setInterfaceLanguage(opt.name);
+                        if (opt.isRtl) {
+                          document.documentElement.dir = 'rtl';
+                          document.documentElement.lang = 'ar';
+                        } else {
+                          document.documentElement.dir = 'ltr';
+                          document.documentElement.lang = opt.code;
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setInterfaceLanguage(opt.name);
+                          if (opt.isRtl) {
+                            document.documentElement.dir = 'rtl';
+                            document.documentElement.lang = 'ar';
+                          } else {
+                            document.documentElement.dir = 'ltr';
+                            document.documentElement.lang = opt.code;
+                          }
+                        }
+                      }}
+                      className={`relative flex items-center justify-between p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
+                        isSelected
+                          ? 'border-[#E50914] bg-red-50/40 shadow-sm ring-2 ring-[#E50914]/15'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <span className="text-2xl shrink-0 select-none" aria-hidden="true">{opt.flag}</span>
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900 tracking-tight">{opt.nativeName}</span>
+                            <span className="text-xs text-slate-500 font-medium">({opt.name})</span>
+                          </div>
+                          <span className="text-[11px] text-slate-500 truncate">{opt.region}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {opt.isRtl && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                            RTL
+                          </span>
+                        )}
+                        <div
+                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                            isSelected
+                              ? 'border-[#E50914] bg-[#E50914] text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Dynamic RTL information note when Arabic is selected */}
+              {(interfaceLanguage === 'Arabic' || interfaceLanguage === 'Arabic (RTL)') && (
+                <div className="p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 flex items-center gap-2">
+                  <span className="font-bold shrink-0">⇄ RTL Active:</span>
+                  <span>The platform interface will adapt to right-to-left layout for Arabic reading and navigation.</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 pt-4 border-t border-slate-100">
+                <button type="button" onClick={goBack} className="w-1/3 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-lg transition-all cursor-pointer">
+                  Back
+                </button>
+                <button type="button" onClick={goNext} className="w-2/3 py-3 bg-[#E50914] hover:bg-[#C11119] text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all cursor-pointer">
+                  Continue
+                </button>
+              </div>
+            </motion.section>
           ) : (
-            /* STEP 6: TASTE — exact mock header + TastePicker grid */
-            <motion.section key="s5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-4xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
+            /* STEP 7: TASTE — exact mock header + TastePicker grid tuned to languages */
+            <motion.section key="s6-taste" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-4xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 6 of 6 • Personalized Taste</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 7 of 7 • Personalized Taste</span>
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">What are you in the mood for?</h1>
                   <p className="text-sm text-slate-500">Pick 3 titles to personalize your home feed recommendations.</p>
                 </div>
@@ -1522,6 +1657,7 @@ function SignupFlowView({
                 favorites={favorites}
                 onChange={setFavorites}
                 seed={email.trim() || displayName}
+                languages={languages}
               />
 
               <div className="flex items-center justify-between pt-4 border-t border-slate-100">

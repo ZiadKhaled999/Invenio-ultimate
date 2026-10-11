@@ -23,13 +23,17 @@ export function registerTasteRoute(app: Express): void {
         ? Math.min(Math.max(rawCount, 1), MAX_PICKS)
         : DEFAULT_PICKS;
       const seed = (req.query.seed as string) || '';
+      const rawLanguages = (req.query.languages as string) || (req.query.lang as string) || '';
+      const languages = rawLanguages
+        ? rawLanguages.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
 
       const reqUrl = req.originalUrl || req.url;
-      const response = await cachedResponse(reqUrl, 3600, async () => {
-        const picks = filterForAudience(await getTastePicks(count, audience, seed), audience);
+      const response = await cachedResponse(reqUrl, 120, async () => {
+        const picks = filterForAudience(await getTastePicks(count, audience, seed, languages), audience);
 
         const items = picks.filter((item) => Boolean(item.poster));
-        const body = items.length > 0 ? items : (await fallbackTaste(audience)).slice(0, count);
+        const body = items.length > 0 ? items : (await fallbackTaste(audience, languages)).slice(0, count);
 
         return new Response(
           JSON.stringify({
@@ -55,7 +59,8 @@ export function registerTasteRoute(app: Express): void {
  * Last-resort list. Hard-coded TMDB ids with real poster paths so onboarding
  * still works with no API key and no network.
  */
-async function fallbackTaste(audience: MaturityAudience): Promise<MediaItem[]> {
-  const { FALLBACK_TASTE } = await import('../lib/taste.js');
-  return filterForAudience(FALLBACK_TASTE, audience).filter(isKidSafe);
+async function fallbackTaste(audience: MaturityAudience, languages: string[] = []): Promise<MediaItem[]> {
+  const { FALLBACK_TASTE, filterFallbackByLanguages } = await import('../lib/taste.js');
+  const filtered = filterFallbackByLanguages ? filterFallbackByLanguages(FALLBACK_TASTE, languages) : FALLBACK_TASTE;
+  return filterForAudience(filtered, audience).filter(isKidSafe);
 }

@@ -76,9 +76,16 @@ export function App() {
   const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
   const [selectedPersonId, setSelectedPersonId] = useState<string | number | null>(null);
 
-  // Load active profile from localStorage on mount
+  // Load active profile and interface language direction from localStorage on mount
   useEffect(() => {
     setActiveProfileState(getActiveProfile());
+    try {
+      const savedLang = localStorage.getItem('invenio_interface_language');
+      if (savedLang === 'Arabic' || savedLang === 'Arabic (RTL)') {
+        document.documentElement.dir = 'rtl';
+        document.documentElement.lang = 'ar';
+      }
+    } catch {}
   }, []);
 
   const handleSelectProfile = (profile: Profile) => {
