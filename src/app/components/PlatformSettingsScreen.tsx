@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Settings, Globe, Languages, SlidersHorizontal } from 'lucide-react';
-import { getSettings, getInterfaceLanguageOptions, getRegionOptions, subscribeToSettings } from '../lib/settings.js';
+import { X, Globe, Languages } from 'lucide-react';
+import { getSettings, getInterfaceLanguageOptions, getContentRegionOptions, saveSettings, subscribeToSettings } from '../lib/settings.js';
 import type { InterfaceLanguageOption } from '../components/AuthScreen.js';
 
 interface PlatformSettingsScreenProps {
@@ -11,24 +11,15 @@ interface PlatformSettingsScreenProps {
 const SETTING_CARDS = [
   {
     id: 'interface-language',
-    title: 'Platform Interface',
-    subtitle: 'Interface Language',
+    title: 'Interface Language',
+    subtitle: 'Menus, controls, navigation',
     icon: Languages,
-    description: 'Language for menus, controls, settings, and navigation',
   },
   {
-    id: 'localization',
-    title: 'Localization',
-    subtitle: 'Content Region',
+    id: 'content-region',
+    title: 'Content Region',
+    subtitle: 'Movies, series, catalog region',
     icon: Globe,
-    description: 'Region for movies, series, and content catalog',
-  },
-  {
-    id: 'other-settings',
-    title: 'Other Settings',
-    subtitle: 'Additional Options',
-    icon: SlidersHorizontal,
-    description: 'Additional platform preferences and options',
   },
 ] as const;
 
@@ -44,10 +35,13 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
   }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeToSettings(() => {
-      setSettings(getSettings());
-    });
-    return unsubscribe;
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'invenio_platform_settings' || e.key === 'invenio_interface_language') {
+        setSettings(getSettings());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   useEffect(() => {
@@ -83,20 +77,12 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
     );
   }
 
-  if (activeScreen === 'localization') {
+  if (activeScreen === 'content-region') {
     return (
-      <LocalizationSettingsScreen
-        currentRegion={settings.region}
+      <ContentRegionSettingsScreen
+        currentRegion={settings.contentRegion}
         onBack={() => setActiveScreen(null)}
-        onSave={(region) => setSettings(saveSettings({ region }))}
-      />
-    );
-  }
-
-  if (activeScreen === 'other-settings') {
-    return (
-      <OtherSettingsScreen
-        onBack={() => setActiveScreen(null)}
+        onSave={(region) => setSettings(saveSettings({ contentRegion: region }))}
       />
     );
   }
@@ -124,44 +110,53 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
         </h1>
 
         <p className="mt-2 sm:mt-3 text-white/50 text-xs sm:text-sm text-center max-w-md px-4">
-          Configure your platform interface, content region, and preferences
+          Configure your platform interface and content preferences
         </p>
 
-        <div className="mt-8 sm:mt-12 flex flex-wrap items-start justify-center gap-x-4 sm:gap-x-8 gap-y-6 sm:gap-y-8 max-w-5xl w-full px-2">
-          {cards.map((card, index) => (
-            <motion.button
-              key={card.id}
-              layout
-              initial={{ opacity: 0, y: 18, scale: 0.92 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
-              transition={{
-                duration: 0.35,
-                delay: index * 0.05,
-                ease: [0.16, 1, 0.3, 1],
-                layout: { type: 'spring', stiffness: 400, damping: 28 },
-              }}
-              onClick={() => setActiveScreen(card.id)}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.94 }}
-              className="group flex flex-col items-center w-[84px] xs:w-[96px] sm:w-[124px] md:w-[136px] cursor-pointer text-center bg-transparent border-0 p-0 focus-visible:outline-none"
-              aria-label={card.title}
-            >
-              <div className="relative w-[76px] h-[76px] xs:w-[86px] xs:h-[86px] sm:w-[110px] sm:h-[110px] rounded-full overflow-hidden bg-[#1c1c1e] transition-all duration-200 shadow-md ring-transparent group-hover:ring-[3px] group-hover:ring-white group-hover:ring-offset-2 group-hover:ring-offset-black">
-                <div className="w-full h-full flex items-center justify-center">
-                  <card.icon className="w-12 h-12 sm:w-14 sm:h-14 text-white/90" strokeWidth={2} />
+        <div className="mt-10 sm:mt-14 w-full max-w-4xl px-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+            {cards.map((card, index) => (
+              <motion.button
+                key={card.id}
+                layout
+                initial={{ opacity: 0, y: 18, scale: 0.92 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
+                transition={{
+                  duration: 0.35,
+                  delay: index * 0.05,
+                  ease: [0.16, 1, 0.3, 1],
+                  layout: { type: 'spring', stiffness: 400, damping: 28 },
+                }}
+                onClick={() => setActiveScreen(card.id)}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="group relative flex flex-col items-start w-full min-h-[140px] p-6 sm:p-8 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 hover:border-[#E50914]/50 hover:bg-white/10 hover:ring-2 hover:ring-[#E50914]/20 transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50"
+                aria-label={card.title}
+              >
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/10 backdrop-blur-sm flex items-center justify-center group-hover:bg-white/20 group-hover:scale-105 transition-all duration-300">
+                    <card.icon className="w-7 h-7 sm:w-8 sm:h-8 text-white/90" strokeWidth={2} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h2 className="text-lg sm:text-xl font-bold text-white truncate group-hover:text-[#E50914] transition-colors">
+                      {card.title}
+                    </h2>
+                    <p className="text-sm text-white/60 truncate mt-0.5">
+                      {card.subtitle}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <span className="mt-2 sm:mt-3 block w-full truncate text-xs sm:text-base font-semibold transition-colors text-white/70 group-hover:text-white">
-                {card.subtitle}
-              </span>
-
-              <span className="mt-1 block w-full truncate text-[10px] sm:text-xs text-white/40 group-hover:text-white/60 transition-colors">
-                {card.description}
-              </span>
-            </motion.button>
-          ))}
+                <div className="w-full pt-3 border-t border-white/10">
+                  <p className="text-base font-medium text-white/90 truncate">
+                    {card.id === 'interface-language' ? settings.interfaceLanguage : settings.contentRegion}
+                  </p>
+                  <p className="text-xs text-white/40 mt-1">Tap to change</p>
+                </div>
+              </motion.button>
+            ))}
+          </div>
         </div>
 
         <div className="mt-8 sm:mt-12 flex flex-wrap items-center justify-center gap-3 sm:gap-4 px-4">
@@ -177,22 +172,12 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
   );
 };
 
-function saveSettings(patch: Partial<ReturnType<typeof getSettings>>): ReturnType<typeof getSettings> {
-  const current = getSettings();
-  const next = { ...current, ...patch };
-  try {
-    localStorage.setItem('invenio_platform_settings', JSON.stringify(next));
-  } catch {}
-  return next;
-}
-
 const InterfaceLanguageSettingsScreen: React.FC<{
   currentLanguage: string;
   onBack: () => void;
   onSave: (lang: string) => void;
 }> = ({ currentLanguage, onBack, onSave }) => {
   const options = getInterfaceLanguageOptions();
-  const selected = options.find(o => o.name === currentLanguage) || options[0];
 
   return (
     <motion.div
@@ -211,66 +196,68 @@ const InterfaceLanguageSettingsScreen: React.FC<{
           <X className="w-5 h-5" />
         </button>
 
-        <h1 className="text-white text-2xl xs:text-3xl sm:text-5xl font-black tracking-tight text-center mb-2">
-          Platform Interface
-        </h1>
-        <p className="text-white/50 text-xs sm:text-sm text-center max-w-md px-4 mb-8">
-          Select your preferred language for menus, controls, settings, and navigation
-        </p>
+        <div className="w-full max-w-3xl">
+          <h1 className="text-white text-2xl xs:text-3xl sm:text-4xl font-black tracking-tight text-center mb-2">
+            Interface Language
+          </h1>
+          <p className="text-white/50 text-sm text-center max-w-md mx-auto mb-10">
+            Select your preferred language for menus, controls, settings, and navigation
+          </p>
 
-        <div className="w-full max-w-xl space-y-3">
-          {options.map((opt) => {
-            const isSelected = opt.name === currentLanguage;
-            return (
-              <button
-                key={opt.code}
-                onClick={() => {
-                  onSave(opt.name);
-                  onBack();
-                }}
-                className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
-                  isSelected
-                    ? 'border-[#E50914] bg-red-50/40 shadow-sm ring-2 ring-[#E50914]/15'
-                    : 'border-slate-800 bg-white/5 hover:border-slate-700 hover:bg-white/10'
-                }`}
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="text-2xl shrink-0 select-none" aria-hidden="true">{opt.flag}</span>
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white tracking-tight">{opt.nativeName}</span>
-                      <span className="text-xs text-white/50 font-medium">({opt.name})</span>
+          <div className="space-y-3">
+            {options.map((opt) => {
+              const isSelected = opt.name === currentLanguage;
+              return (
+                <button
+                  key={opt.code}
+                  onClick={() => {
+                    onSave(opt.name);
+                    onBack();
+                  }}
+                  className={`w-full flex items-center justify-between p-5 sm:p-6 rounded-2xl border-2 transition-all duration-200 cursor-pointer ${
+                    isSelected
+                      ? 'border-[#E50914] bg-red-500/10 ring-2 ring-[#E50914]/20 shadow-[0_0_30px_rgba(229,9,20,0.15)]'
+                      : 'border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <span className="text-3xl shrink-0 select-none" aria-hidden="true">{opt.flag}</span>
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <span className="text-lg sm:text-xl font-bold text-white tracking-tight">{opt.nativeName}</span>
+                        <span className="text-sm text-white/50 font-medium">({opt.name})</span>
+                      </div>
+                      <span className="text-sm text-white/40 truncate max-w-[200px]">{opt.region}</span>
                     </div>
-                    <span className="text-[11px] text-white/40 truncate">{opt.region}</span>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {opt.isRtl && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-900/50 text-amber-300 border border-amber-800">
-                      RTL
-                    </span>
-                  )}
-                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                    isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/30 bg-transparent'
-                  }`}>
-                    {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
+                  <div className="flex items-center gap-3 shrink-0">
+                    {opt.isRtl && (
+                      <span className="px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-amber-900/50 text-amber-300 border border-amber-800">
+                        RTL
+                      </span>
+                    )}
+                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
+                      isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/30 bg-transparent'
+                    }`}>
+                      {isSelected && <span className="text-[12px] font-bold leading-none">✓</span>}
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </motion.div>
   );
 };
 
-const LocalizationSettingsScreen: React.FC<{
+const ContentRegionSettingsScreen: React.FC<{
   currentRegion: string;
   onBack: () => void;
   onSave: (region: string) => void;
 }> = ({ currentRegion, onBack, onSave }) => {
-  const options = getRegionOptions();
+  const options = getContentRegionOptions();
 
   return (
     <motion.div
@@ -289,136 +276,44 @@ const LocalizationSettingsScreen: React.FC<{
           <X className="w-5 h-5" />
         </button>
 
-        <h1 className="text-white text-2xl xs:text-3xl sm:text-5xl font-black tracking-tight text-center mb-2">
-          Localization
-        </h1>
-        <p className="text-white/50 text-xs sm:text-sm text-center max-w-md px-4 mb-8">
-          Choose the region for movies, series, and content catalog. Would you like to watch content from your selected region or change it?
-        </p>
+        <div className="w-full max-w-3xl">
+          <h1 className="text-white text-2xl xs:text-3xl sm:text-4xl font-black tracking-tight text-center mb-2">
+            Content Region
+          </h1>
+          <p className="text-white/50 text-sm text-center max-w-md mx-auto mb-10">
+            Choose the region for movies, series, and content catalog. This determines the primary language of content you'll see.
+          </p>
 
-        <div className="w-full max-w-xl space-y-3">
-          {options.map((opt) => {
-            const isSelected = opt.value === currentRegion;
-            return (
-              <button
-                key={opt.value}
-                onClick={() => {
-                  onSave(opt.value);
-                  onBack();
-                }}
-                className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
-                  isSelected
-                    ? 'border-[#E50914] bg-red-50/40 shadow-sm ring-2 ring-[#E50914]/15'
-                    : 'border-slate-800 bg-white/5 hover:border-slate-700 hover:bg-white/10'
-                }`}
-              >
-                <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <span className="text-2xl shrink-0 select-none">🌍</span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-sm font-bold text-white tracking-tight">{opt.label}</span>
+          <div className="space-y-3">
+            {options.map((opt) => {
+              const isSelected = opt.value === currentRegion;
+              return (
+                <button
+                  key={opt.value}
+                  onClick={() => {
+                    onSave(opt.value);
+                    onBack();
+                  }}
+                  className={`w-full flex items-center justify-between p-5 sm:p-6 rounded-2xl border-2 transition-all duration-200 cursor-pointer ${
+                    isSelected
+                      ? 'border-[#E50914] bg-red-500/10 ring-2 ring-[#E50914]/20 shadow-[0_0_30px_rgba(229,9,20,0.15)]'
+                      : 'border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <span className="text-3xl shrink-0 select-none">🌍</span>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-lg sm:text-xl font-bold text-white tracking-tight">{opt.label}</span>
+                    </div>
                   </div>
-                </div>
-                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                  isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/30 bg-transparent'
-                }`}>
-                  {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </motion.div>
-  );
-};
-
-const OtherSettingsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const settings = getSettings();
-  const contentLangOptions = [
-    { value: 'en', label: 'English' },
-    { value: 'ar', label: 'Arabic (العربية)' },
-    { value: 'ja', label: 'Japanese (日本語)' },
-    { value: 'de', label: 'German (Deutsch)' },
-    { value: 'es', label: 'Spanish (Español)' },
-    { value: 'pt', label: 'Portuguese (Português)' },
-    { value: 'fr', label: 'French (Français)' },
-    { value: 'ko', label: 'Korean (한국어)' },
-    { value: 'it', label: 'Italian (Italiano)' },
-    { value: 'hi', label: 'Hindi (हिन्दी)' },
-    { value: 'tr', label: 'Turkish (Türkçe)' },
-    { value: 'id', label: 'Bahasa Indonesia' },
-    { value: 'ms', label: 'Bahasa Melayu' },
-    { value: 'zh', label: 'Chinese (中文)' },
-    { value: 'ru', label: 'Russian (Русский)' },
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -20 }}
-      transition={{ duration: 0.22 }}
-      className="fixed inset-0 z-[120] bg-black overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] select-none"
-    >
-      <div className="min-h-full w-full flex flex-col items-center justify-start px-4 sm:px-6 py-10 sm:py-16 relative">
-        <button
-          onClick={onBack}
-          aria-label="Back"
-          className="absolute top-4 left-4 sm:top-7 sm:left-8 w-11 h-11 rounded-full flex items-center justify-center text-white/70 hover:text-white bg-white/10 sm:bg-transparent hover:bg-white/20 transition-all active:scale-90 cursor-pointer z-30"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <h1 className="text-white text-2xl xs:text-3xl sm:text-5xl font-black tracking-tight text-center mb-2">
-          Other Settings
-        </h1>
-        <p className="text-white/50 text-xs sm:text-sm text-center max-w-md px-4 mb-8">
-          Additional platform preferences
-        </p>
-
-        <div className="w-full max-w-xl space-y-6">
-          <div>
-            <h3 className="text-white/70 text-xs font-bold uppercase tracking-wider mb-3">Content Languages</h3>
-            <p className="text-white/40 text-xs mb-4">Preferred languages for audio and subtitles when streaming</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto custom-scrollbar p-2 border border-slate-800 rounded-xl bg-white/5">
-              {contentLangOptions.map((lang) => {
-                const isSelected = settings.contentLanguages.some(l => 
-                  l.toLowerCase().includes(lang.label.toLowerCase().split(' ')[0].toLowerCase()) ||
-                  lang.label.toLowerCase().includes(l.toLowerCase().split(' ')[0].toLowerCase())
-                );
-                return (
-                  <label key={lang.value} className="flex items-center p-2 hover:bg-white/10 rounded-lg cursor-pointer transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => {}}
-                      className="w-4 h-4 rounded border-white/30 accent-[#E50914] focus:ring-[#E50914]"
-                    />
-                    <span className="ml-3 text-xs font-medium text-white/90">{lang.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-white/10">
-            <h3 className="text-white/70 text-xs font-bold uppercase tracking-wider mb-3">Interface</h3>
-            <div className="space-y-3">
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-800 bg-white/5 cursor-pointer hover:bg-white/10 transition-colors">
-                <div>
-                  <span className="text-sm font-medium text-white">Auto-play next episode</span>
-                  <p className="text-xs text-white/40">Automatically play the next episode in a series</p>
-                </div>
-                <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-white/30 accent-[#E50914]" />
-              </label>
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-800 bg-white/5 cursor-pointer hover:bg-white/10 transition-colors">
-                <div>
-                  <span className="text-sm font-medium text-white">Show mature content</span>
-                  <p className="text-xs text-white/40">Display mature-rated titles (adult profiles only)</p>
-                </div>
-                <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-white/30 accent-[#E50914]" />
-              </label>
-            </div>
+                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
+                    isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/30 bg-transparent'
+                  }`}>
+                    {isSelected && <span className="text-[12px] font-bold leading-none">✓</span>}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

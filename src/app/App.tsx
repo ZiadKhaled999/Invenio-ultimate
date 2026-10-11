@@ -14,7 +14,7 @@ import { ProfileGate } from './components/ProfileGate.js';
 import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { filterForAudience } from './lib/maturity.js';
-import { getSettings, contentLanguagesToISO, subscribeToSettings } from './lib/settings.js';
+import { getSettings, getContentLanguageISO, subscribeToSettings } from './lib/settings.js';
 import {
   getActiveProfile,
   getAudience,
@@ -67,13 +67,13 @@ export function App() {
   const audience = getAudience(activeProfile);
 
   const settings = getSettings();
-  const contentLanguagesISO = contentLanguagesToISO(settings.contentLanguages);
+  const contentLanguageISO = getContentLanguageISO(settings);
 
   const { items, loading, loadingMore, hasMore, loadMore } = useSearch(
     searchQuery,
     selectedCategory,
     audience,
-    contentLanguagesISO
+    [contentLanguageISO]
   );
   const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
 
