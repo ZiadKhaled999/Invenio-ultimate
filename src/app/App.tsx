@@ -1,0 +1,331 @@
+import React, { useState, useEffect } from 'react';
+import { useUser } from '@clerk/react';
+import { Layout } from './components/Layout.js';
+import { HomeRoute } from './routes/Home.js';
+import { SearchRoute } from './routes/Search.js';
+import { DetailsRoute } from './routes/Details.js';
+import { PlayerRoute } from './routes/Player.js';
+import { WatchlistRoute } from './routes/Watchlist.js';
+import { PersonRoute } from './routes/Person.js';
+import { useSearch } from './hooks/useSearch.js';
+import { useProfileCollections } from './hooks/useProfileCollections.js';
+import { fetchDetails, fetchStreams, fetchCollectionDetails } from './lib/api.js';
+import { ProfileGate } from './components/ProfileGate.js';
+import { AuthScreen } from './components/AuthScreen.js';
+import { filterForAudience } from './lib/maturity.js';
+import {
+  getActiveProfile,
+  getAudience,
+  setActiveProfile,
+  type Profile,
+} from './lib/profiles.js';
+import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
+
+export function App() {
+  const { isSignedIn, isLoaded } = useUser();
+  const [authReady, setAuthReady] = useState<boolean>(false);
+
+  const [activeTab, setActiveTab] = useState<string>('home');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+
+  // Fallback safety timeout so app NEVER hangs indefinitely if Clerk loading is delayed/unreachable
+  useEffect(() => {
+    if (isLoaded) {
+      setAuthReady(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setAuthReady(true);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [isLoaded]);
+
+  // Profile States — the active profile owns every piece of user data below.
+  const [activeProfile, setActiveProfileState] = useState<Profile | null>(null);
+  const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
+
+  // Everything the signed-in user sees is gated by this profile's maturity.
+  const audience = getAudience(activeProfile);
+
+  const { items, loading, loadingMore, hasMore, loadMore } = useSearch(
+    searchQuery,
+    selectedCategory,
+    audience
+  );
+  const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
+
+  // A kids profile must never see a mature title, no matter where it came from.
+  const visibleWatchlist = filterForAudience(watchlist, audience);
+  const visibleContinueWatching = filterForAudience(continueWatching, audience);
+
+  // Active Video Stream State
+  const [playingMedia, setPlayingMedia] = useState<MediaItem | null>(null);
+  const [playingEpisode, setPlayingEpisode] = useState<Episode | null>(null);
+  const [streams, setStreams] = useState<StreamInfo[]>([]);
+
+  // Active Details State
+  const [selectedDetailsItem, setSelectedDetailsItem] = useState<MediaItem | null>(null);
+  const [detailsData, setDetailsData] = useState<MediaDetails | null>(null);
+  const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
+  const [selectedPersonId, setSelectedPersonId] = useState<string | number | null>(null);
+
+  // Load active profile from localStorage on mount
+  useEffect(() => {
+    setActiveProfileState(getActiveProfile());
+  }, []);
+
+  const handleSelectProfile = (profile: Profile) => {
+    setActiveProfileState(profile);
+    setActiveProfile(profile);
+    // Switching profiles resets the whole surface: no leaking between accounts.
+    setActiveTab('home');
+    setSelectedCategory('all');
+    setSearchQuery('');
+    setSelectedDetailsItem(null);
+    setDetailsData(null);
+    setSelectedPersonId(null);
+    setPlayingMedia(null);
+    setStreams([]);
+    setShowProfileSelector(false);
+    window.scrollTo({ top: 0 });
+  };
+
+  // Scroll handler for infinite scroll pagination on home screen
+  useEffect(() => {
+    const handleScroll = () => {
+      if (activeTab !== 'home' || searchQuery) return;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 300) {
+        loadMore();
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [activeTab, searchQuery, loadMore]);
+
+  // Play handler
+  const handlePlayMedia = async (media: MediaItem, episode?: Episode) => {
+    setPlayingMedia(media);
+    setPlayingEpisode(episode || null);
+    setStreams([]);
+
+    try {
+      const res = await fetchStreams(
+        media.provider,
+        media.id,
+        episode?.seasonNumber || (media.type === 'series' ? 1 : undefined),
+        episode?.episodeNumber || episode?.number
+      );
+      if (res && res.streams) {
+        setStreams(res.streams);
+      }
+    } catch (e) {
+      console.warn('Failed to load stream:', e);
+    }
+  };
+
+  // Details handler
+  const handleOpenDetails = async (media: MediaItem) => {
+    let targetMedia = media;
+
+    // Resolve movie collection IDs to their primary film
+    if (media.id.includes('collection')) {
+      try {
+        const rawColId = media.id.replace('tmdb-collection-', '').replace('collection-', '');
+        const colRes = await fetchCollectionDetails(rawColId);
+        if (colRes && colRes.parts && colRes.parts.length > 0) {
+          targetMedia = colRes.parts[0];
+        }
+      } catch (err) {
+        console.warn('Failed to resolve collection details target:', err);
+      }
+    }
+
+    setSelectedDetailsItem(targetMedia);
+    setIsLoadingDetails(true);
+    setDetailsData(null);
+
+    try {
+      const data = await fetchDetails(targetMedia.provider, targetMedia.id);
+      setDetailsData(data);
+    } catch (e) {
+      setDetailsData(targetMedia as MediaDetails);
+    } finally {
+      setIsLoadingDetails(false);
+    }
+  };
+
+  // Switch Season handler
+  const handleSwitchSeason = async (seasonNum: number) => {
+    if (!selectedDetailsItem) return;
+    setIsLoadingDetails(true);
+    try {
+      const data = await fetchDetails(selectedDetailsItem.provider, selectedDetailsItem.id, seasonNum);
+      setDetailsData(data);
+    } catch (e) {
+      console.warn('Failed to switch season:', e);
+    } finally {
+      setIsLoadingDetails(false);
+    }
+  };
+
+  // Loading state
+  if (!isLoaded && !authReady) {
+    return (
+      <div className="fixed inset-0 bg-black flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-red-600" />
+      </div>
+    );
+  }
+
+  // Auth gate is fail-closed: only a live Clerk session grants access.
+  // (A previous localStorage flag, `invenio_local_auth`, was accepted as
+  // full authentication and could be set by hand — it is no longer read
+  // anywhere. Access also requires Clerk's own session, so clearing site
+  // data or signing out always returns here.)
+  const authenticated = Boolean(isSignedIn);
+
+  // Auth check
+  if (!authenticated) {
+    return (
+      <AuthScreen
+        onSuccess={() => {
+          setActiveProfileState(getActiveProfile());
+        }}
+      />
+    );
+  }
+
+  // Full-screen black profile gate whenever no profile is active
+  if (!activeProfile) {
+    return <ProfileGate activeProfile={null} onSelectProfile={handleSelectProfile} />;
+  }
+
+  // Active Fullscreen Video Player View
+  if (playingMedia) {
+    return (
+      <PlayerRoute
+        media={playingMedia}
+        streams={streams}
+        initialEpisode={playingEpisode}
+        onBack={() => {
+          setPlayingMedia(null);
+          setPlayingEpisode(null);
+        }}
+        profileId={activeProfile?.id ?? null}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Layout
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        isSearchOpen={isSearchOpen}
+        setIsSearchOpen={setIsSearchOpen}
+        watchlistCount={visibleWatchlist.length}
+        onOpenDetails={handleOpenDetails}
+        onPlay={handlePlayMedia}
+        activeProfile={activeProfile}
+        audience={audience}
+        onOpenProfileSelector={() => setShowProfileSelector(true)}
+      >
+        {isSearchOpen ? (
+          <SearchRoute
+            query={searchQuery}
+            items={items}
+            loading={loading}
+            onPlay={handlePlayMedia}
+            onOpenDetails={handleOpenDetails}
+            onToggleWatchlist={toggleWatchlist}
+            isInWatchlist={isInWatchlist}
+            audience={audience}
+            onSearchChange={setSearchQuery}
+            onClose={() => setIsSearchOpen(false)}
+          />
+        ) : activeTab === 'watchlist' ? (
+          <WatchlistRoute
+            watchlist={visibleWatchlist}
+            profileName={activeProfile.name}
+            profileAvatar={activeProfile.avatar}
+            onPlay={handlePlayMedia}
+            onOpenDetails={handleOpenDetails}
+            onToggleWatchlist={toggleWatchlist}
+            isInWatchlist={isInWatchlist}
+            lists={lists}
+            getItemsInList={getItemsInList}
+            createNewList={createNewList}
+            deleteListById={deleteListById}
+            renameListById={renameListById}
+            removeItemFromListById={removeItemFromListById}
+          />
+        ) : (
+          <HomeRoute
+            items={items}
+            loading={loading}
+            loadingMore={loadingMore}
+            selectedProvider={selectedCategory}
+            onSelectProvider={setSelectedCategory}
+            audience={audience}
+            onPlay={handlePlayMedia}
+            onOpenDetails={handleOpenDetails}
+            onToggleWatchlist={toggleWatchlist}
+            isInWatchlist={isInWatchlist}
+            continueWatching={visibleContinueWatching}
+            profileId={activeProfile?.id ?? null}
+          />
+        )}
+
+        <DetailsRoute
+          details={detailsData}
+          loading={isLoadingDetails}
+          onClose={() => {
+            setSelectedDetailsItem(null);
+            setDetailsData(null);
+          }}
+          onPlay={handlePlayMedia}
+          onOpenDetails={handleOpenDetails}
+          onOpenPerson={(personId) => setSelectedPersonId(personId)}
+          onToggleWatchlist={toggleWatchlist}
+          isInWatchlist={selectedDetailsItem ? isInWatchlist(selectedDetailsItem.id) : false}
+          isInWatchlistFn={isInWatchlist}
+          onSwitchSeason={handleSwitchSeason}
+          audience={audience}
+          profileId={activeProfile?.id ?? null}
+          lists={lists}
+          createNewList={createNewList}
+          addItemToListById={addItemToListById}
+          deleteListById={deleteListById}
+          renameListById={renameListById}
+        />
+      </Layout>
+
+      {selectedPersonId && (
+        <PersonRoute
+          personId={selectedPersonId}
+          onClose={() => setSelectedPersonId(null)}
+          onOpenDetails={(media) => {
+            handleOpenDetails(media);
+          }}
+          onPlay={handlePlayMedia}
+        />
+      )}
+
+      {showProfileSelector && (
+        <ProfileGate
+          activeProfile={activeProfile}
+          onSelectProfile={handleSelectProfile}
+          onClose={() => setShowProfileSelector(false)}
+          dismissible
+        />
+      )}
+    </>
+  );
+}
+
+export default App;

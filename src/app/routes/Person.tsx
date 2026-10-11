@@ -1,0 +1,390 @@
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play, ChevronRight, X } from 'lucide-react';
+import type { PersonDetails, PersonCredit, MediaItem } from '../types.js';
+import { fetchPersonDetails } from '../lib/api.js';
+import { LoaderOne } from '../../components/ui/loader.js';
+
+interface PersonRouteProps {
+  personId: string | number | null;
+  onClose: () => void;
+  onOpenDetails: (media: MediaItem) => void;
+  onPlay: (media: MediaItem) => void;
+}
+
+export const PersonRoute: React.FC<PersonRouteProps> = ({
+  personId,
+  onClose,
+  onOpenDetails,
+  onPlay,
+}) => {
+  const [data, setData] = useState<PersonDetails | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isBioExpanded, setIsBioExpanded] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<'all' | 'cast' | 'crew'>('all');
+
+  useEffect(() => {
+    if (!personId) return;
+    let isMounted = true;
+    setLoading(true);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    fetchPersonDetails(personId)
+      .then((res) => {
+        if (!isMounted) return;
+        if (res) {
+          setData(res);
+          if (res.castCredits.length === 0 && res.crewCredits.length > 0) {
+            setActiveTab('crew');
+          } else {
+            setActiveTab('all');
+          }
+        } else {
+          setError('Person not found.');
+        }
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setError(err.message || 'Failed to load person details.');
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [personId]);
+
+  if (!personId) return null;
+
+  const creditsToShow: PersonCredit[] = (() => {
+    if (!data) return [];
+    if (activeTab === 'cast') return data.castCredits;
+    if (activeTab === 'crew') return data.crewCredits;
+    return data.allCredits;
+  })();
+
+  const formatAge = (birthday?: string, deathday?: string) => {
+    if (!birthday) return null;
+    const birthYear = new Date(birthday).getFullYear();
+    const endYear = deathday ? new Date(deathday).getFullYear() : new Date().getFullYear();
+    const age = endYear - birthYear;
+    return isNaN(age) ? null : age;
+  };
+
+  const age = data?.birthday ? formatAge(data.birthday, data.deathday) : null;
+
+  return (
+    <div className="fixed inset-0 z-[110] bg-[#07090e] overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] text-white animate-fadeIn select-none">
+      {/* Ambient background glow */}
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-[#E50914]/10 rounded-full blur-[140px] pointer-events-none" />
+
+      {/* Top Floating Action Bar */}
+      <div className="sticky top-0 z-40 bg-[#07090e]/80 backdrop-blur-2xl border-b border-white/5 px-6 sm:px-12 py-4 flex items-center justify-between">
+        <button
+          onClick={onClose}
+          className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-sm font-black transition-all active:scale-95 shadow-md group cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+          <span>Back</span>
+        </button>
+
+        {data && (
+          <h2 className="text-sm font-black text-zinc-300 truncate max-w-[200px] sm:max-w-md">
+            {data.name}
+          </h2>
+        )}
+
+        <button
+          onClick={onClose}
+          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer"
+          title="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="min-h-[70vh] flex items-center justify-center">
+          <LoaderOne />
+        </div>
+      ) : error || !data ? (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
+          <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
+            <Film className="w-8 h-8" />
+          </div>
+          <h3 className="text-xl font-bold text-white">Profile Unavailable</h3>
+          <p className="text-xs text-zinc-400 max-w-md">{error || 'Could not retrieve information for this person.'}</p>
+          <button
+            onClick={onClose}
+            className="mt-2 px-6 py-2.5 rounded-full bg-white/10 hover:bg-white/20 font-bold text-xs"
+          >
+            Return to browse
+          </button>
+        </div>
+      ) : (
+        <div className="max-w-7xl mx-auto px-6 sm:px-12 py-8 sm:py-12 flex flex-col gap-12">
+          {/* Header Profile Hero */}
+          <div className="flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-12">
+            {/* Portrait Image */}
+            <div className="w-44 sm:w-56 md:w-64 aspect-[2/3] shrink-0 rounded-2xl overflow-hidden bg-zinc-900 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative group">
+              {data.profileUrl ? (
+                <img
+                  src={data.profileUrl}
+                  alt={data.name}
+                  className="w-full h-full object-cover filter brightness-[0.95] contrast-[1.05]"
+                  loading="eager"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-800 text-zinc-600 gap-2 font-bold text-sm">
+                  <Film className="w-8 h-8" />
+                  <span>No photo</span>
+                </div>
+              )}
+            </div>
+
+            {/* Info Column */}
+            <div className="flex-1 flex flex-col items-center md:items-start text-center md:text-left gap-5">
+              {data.knownForDepartment && (
+                <div className="px-3.5 py-1 bg-[#E50914] text-white text-[10px] sm:text-xs font-black rounded-full uppercase tracking-widest shadow-lg shadow-[#E50914]/25">
+                  {data.knownForDepartment}
+                </div>
+              )}
+
+              <h1 className="text-3xl sm:text-5xl font-black text-white font-['Outfit'] tracking-tight leading-none">
+                {data.name}
+              </h1>
+
+              {/* Meta Stats Chips */}
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 text-xs">
+                {data.birthday && (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
+                    <Calendar className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>{data.birthday}{age ? ` (${age} yrs)` : ''}</span>
+                  </div>
+                )}
+
+                {data.placeOfBirth && (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
+                    <MapPin className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>{data.placeOfBirth}</span>
+                  </div>
+                )}
+
+                {data.allCredits.length > 0 && (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
+                    <Award className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{data.allCredits.length} Credits</span>
+                  </div>
+                )}
+
+                {data.imdbId && (
+                  <a
+                    href={`https://www.imdb.com/name/${data.imdbId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold hover:bg-amber-500/20 transition-colors"
+                  >
+                    <span>IMDb</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+
+              {/* Biography */}
+              {data.biography && (
+                <div className="flex flex-col gap-2 max-w-3xl pt-2">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400">Biography</h3>
+                  <p className={`text-xs sm:text-sm text-zinc-300 leading-relaxed font-normal ${isBioExpanded ? '' : 'line-clamp-4'}`}>
+                    {data.biography}
+                  </p>
+                  {data.biography.length > 280 && (
+                    <button
+                      onClick={() => setIsBioExpanded(!isBioExpanded)}
+                      className="text-xs font-bold text-[#00d2ff] hover:text-white self-start transition-colors pt-1 cursor-pointer"
+                    >
+                      {isBioExpanded ? 'Show less' : 'Read full biography'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Known For Row */}
+          {data.knownFor.length > 0 && (
+            <div className="flex flex-col gap-4 border-t border-white/5 pt-8">
+              <h2 className="text-xl sm:text-2xl font-black text-white font-['Outfit'] tracking-tight">
+                Known For
+              </h2>
+              <div className="flex items-stretch gap-4 overflow-x-auto scrollbar-none py-2 px-1">
+                {data.knownFor.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => onOpenDetails(item)}
+                    className="group relative w-36 sm:w-44 shrink-0 rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 hover:border-white/30 transition-all duration-300 hover:scale-[1.03] cursor-pointer shadow-lg flex flex-col"
+                  >
+                    <div className="w-full aspect-[2/3] relative overflow-hidden bg-zinc-800">
+                      {item.poster ? (
+                        <img
+                          src={item.poster}
+                          alt={item.title}
+                          className="w-full h-full object-cover filter brightness-[0.9] group-hover:brightness-100 transition-all"
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs font-bold">No poster</div>
+                      )}
+
+                      {/* Play overlay button */}
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPlay(item);
+                        }}
+                        className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <div className="w-10 h-10 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-xl group-hover:scale-110 transition-transform">
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        </div>
+                      </div>
+
+                      {item.rating && (
+                        <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-[10px] font-black text-white flex items-center gap-1">
+                          <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                          <span>{item.rating.toFixed(1)}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-2.5 flex flex-col gap-0.5">
+                      <h4 className="text-xs font-black text-white group-hover:text-red-400 transition-colors line-clamp-1">
+                        {item.title}
+                      </h4>
+                      <div className="flex items-center justify-between text-[10px] text-zinc-500 font-bold">
+                        <span>{item.year || ''}</span>
+                        <span className="uppercase">{item.type}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Filmography / Credits Tabbed Table */}
+          <div className="flex flex-col gap-6 border-t border-white/5 pt-8">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <h2 className="text-xl sm:text-2xl font-black text-white font-['Outfit'] tracking-tight">
+                Filmography
+              </h2>
+
+              {/* Filter Tabs */}
+              <div className="flex items-center gap-1 bg-zinc-900/90 border border-white/10 p-1 rounded-full text-xs font-bold">
+                <button
+                  onClick={() => setActiveTab('all')}
+                  className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                    activeTab === 'all'
+                      ? 'bg-[#E50914] text-white shadow-md'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  All ({data.allCredits.length})
+                </button>
+                {data.castCredits.length > 0 && (
+                  <button
+                    onClick={() => setActiveTab('cast')}
+                    className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                      activeTab === 'cast'
+                        ? 'bg-[#E50914] text-white shadow-md'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Acting ({data.castCredits.length})
+                  </button>
+                )}
+                {data.crewCredits.length > 0 && (
+                  <button
+                    onClick={() => setActiveTab('crew')}
+                    className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                      activeTab === 'crew'
+                        ? 'bg-[#E50914] text-white shadow-md'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Crew ({data.crewCredits.length})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Credits List */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {creditsToShow.map((credit, idx) => {
+                const mediaItem: MediaItem = {
+                  id: credit.id,
+                  provider: 'tmdb',
+                  title: credit.title,
+                  poster: credit.poster,
+                  banner: credit.banner,
+                  year: credit.year,
+                  type: credit.type,
+                  rating: credit.rating,
+                };
+
+                return (
+                  <div
+                    key={`credit-${credit.id}-${idx}`}
+                    onClick={() => onOpenDetails(mediaItem)}
+                    className="flex items-center gap-3.5 p-2.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition-all group cursor-pointer"
+                  >
+                    <div className="w-12 h-16 shrink-0 rounded-lg overflow-hidden bg-zinc-800 relative">
+                      {credit.poster ? (
+                        <img
+                          src={credit.poster}
+                          alt={credit.title}
+                          className="w-full h-full object-cover filter brightness-[0.9]"
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-zinc-600 text-[9px] font-bold">
+                          {credit.type === 'series' ? <Tv className="w-4 h-4" /> : <Film className="w-4 h-4" />}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+                      <h4 className="text-xs sm:text-sm font-black text-white group-hover:text-red-400 transition-colors truncate">
+                        {credit.title}
+                      </h4>
+                      <p className="text-[11px] text-zinc-400 truncate">
+                        {credit.character ? `as ${credit.character}` : credit.job || credit.department || 'Credits'}
+                      </p>
+                      <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-bold mt-0.5">
+                        <span>{credit.year || '—'}</span>
+                        {credit.rating && (
+                          <span className="flex items-center gap-0.5 text-zinc-400 font-mono">
+                            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                            {credit.rating.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors shrink-0 mr-1" />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

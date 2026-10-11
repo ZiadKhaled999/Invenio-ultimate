@@ -1,0 +1,6 @@
+{
+  "name": "INVENIO",
+  "description": "Next-generation media discovery and streaming hub with multi-provider HLS playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

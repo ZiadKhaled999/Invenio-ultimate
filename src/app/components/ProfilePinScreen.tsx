@@ -1,0 +1,224 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { X, Lock } from 'lucide-react';
+import { getProfiles, type Profile } from '../lib/profiles.js';
+
+const MAX_PIN_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 30_000;
+
+interface ProfilePinScreenProps {
+  profile: Profile;
+  onVerify: (pin: string) => void;
+  onBack: () => void;
+}
+
+export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
+  profile,
+  onVerify,
+  onBack,
+}) => {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(false);
+  const [errorText, setErrorText] = useState('Incorrect PIN');
+  const [inputs, setInputs] = useState<string[]>(['', '', '', '']);
+  const [attempts, setAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
+  const [, forceTick] = useState(0);
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([null, null, null, null]);
+
+  useEffect(() => {
+    inputRefs.current[0]?.focus();
+  }, []);
+
+  const isLocked = lockoutUntil !== null && Date.now() < lockoutUntil;
+  const lockoutSecs = lockoutUntil ? Math.max(0, Math.ceil((lockoutUntil - Date.now()) / 1000)) : 0;
+
+  // Re-render once per second while locked so the countdown stays fresh.
+  useEffect(() => {
+    if (lockoutUntil === null) return;
+    if (Date.now() >= lockoutUntil) {
+      setLockoutUntil(null);
+      setAttempts(0);
+      return;
+    }
+    const t = setTimeout(() => forceTick((v) => v + 1), 1000);
+    return () => clearTimeout(t);
+  }, [lockoutUntil, lockoutSecs]);
+
+  /** Re-read the profile from storage so a changed PIN can't be bypassed with stale props. */
+  const getFreshPin = (): string | undefined => {
+    try {
+      const fresh = getProfiles().find((p) => p.id === profile.id);
+      return fresh?.pin ?? profile.pin;
+    } catch {
+      return profile.pin;
+    }
+  };
+
+  const failAttempt = () => {
+    const next = attempts + 1;
+    setAttempts(next);
+    if (next >= MAX_PIN_ATTEMPTS) {
+      setLockoutUntil(Date.now() + PIN_LOCKOUT_MS);
+      setErrorText(`Too many attempts. Try again in 30s.`);
+    } else {
+      setErrorText(
+        next >= 3 ? `Incorrect PIN (${MAX_PIN_ATTEMPTS - next} left)` : 'Incorrect PIN'
+      );
+    }
+    setError(true);
+    setTimeout(() => {
+      setError(false);
+      setInputs(['', '', '', '']);
+      setPin('');
+      inputRefs.current[0]?.focus();
+    }, 700);
+  };
+
+  const verifyPin = (candidate: string) => {
+    if (lockoutUntil !== null && Date.now() < lockoutUntil) return;
+    setPin(candidate);
+    if (candidate === getFreshPin()) {
+      setAttempts(0);
+      onVerify(candidate);
+    } else {
+      failAttempt();
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
+    if (e.key === 'Backspace' && !inputs[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 3) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleChange = (index: number, value: string) => {
+    if (isLocked) return;
+    if (!/^\d*$/.test(value) || value.length > 1) return;
+    const newInputs = [...inputs];
+    newInputs[index] = value;
+    setInputs(newInputs);
+    if (value && index < 3) {
+      inputRefs.current[index + 1]?.focus();
+    }
+    if (newInputs.every((v) => v)) {
+      verifyPin(newInputs.join(''));
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    if (isLocked) return;
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4);
+    if (pasted.length === 4) {
+      setInputs(pasted.split(''));
+      verifyPin(pasted);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-[130] bg-black flex flex-col items-center justify-center overflow-y-auto px-5 py-10 sm:py-16 font-['Plus_Jakarta_Sans',sans-serif] select-none"
+      data-testid="profile-pin-screen"
+    >
+      <button
+        onClick={onBack}
+        aria-label="Back to profile selection"
+        className="absolute top-5 right-5 sm:top-7 sm:right-8 w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-90 cursor-pointer"
+      >
+        <X className="w-5 h-5" />
+      </button>
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1, duration: 0.3 }}
+        className="text-center max-w-sm w-full"
+      >
+        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-[#1c1c1e] flex items-center justify-center">
+          <img
+            src={profile.avatar}
+            alt={profile.name}
+            className="w-16 h-16 rounded-xl object-cover"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+
+        <Lock className="w-12 h-12 mx-auto text-[#E50914] mb-4" strokeWidth={2} />
+
+        <h1 className="text-white text-2xl sm:text-3xl font-black tracking-tight">
+          Enter PIN for {profile.name}
+        </h1>
+
+        <p className="mt-2 text-white/50 text-sm">
+          This profile is protected by a 4-digit PIN.
+        </p>
+
+        {/* PIN Input */}
+        <div
+          className={`mt-8 flex items-center justify-center gap-3 ${error ? 'animate-shake' : ''}`}
+          role="group"
+          aria-label="PIN entry"
+        >
+          {inputs.map((value, index) => (
+            <input
+              key={index}
+              ref={(el) => { inputRefs.current[index] = el; }}
+              type="password"
+              value={value}
+              onChange={(e) => handleChange(index, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(index, e)}
+              onPaste={handlePaste}
+              maxLength={1}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-white/10 border-2 text-center text-2xl sm:text-3xl font-bold text-white transition-all ${
+                error
+                  ? 'border-red-500 bg-red-500/20 animate-shake'
+                  : value
+                  ? 'border-[#E50914] bg-[#E50914]/20'
+                  : 'border-white/20 hover:border-white/40 focus:border-[#E50914]'
+              }`}
+              aria-label={`PIN digit ${index + 1}`}
+              disabled={isLocked}
+            />
+          ))}
+        </div>
+
+        {isLocked ? (
+          <p className="mt-4 text-red-400 text-sm">Locked. Try again in {lockoutSecs}s.</p>
+        ) : error ? (
+          <p className="mt-4 text-red-400 text-sm animate-pulse">{errorText}</p>
+        ) : attempts > 0 ? (
+          <p className="mt-4 text-white/40 text-xs">
+            {MAX_PIN_ATTEMPTS - attempts} attempt{MAX_PIN_ATTEMPTS - attempts === 1 ? '' : 's'} left
+          </p>
+        ) : null}
+
+        <p className="mt-6 text-white/40 text-xs">
+          Forgot PIN? Contact the profile owner.
+        </p>
+      </motion.div>
+
+      <style>{`
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-8px); }
+          75% { transform: translateX(8px); }
+        }
+        .animate-shake { animation: shake 0.4s ease-in-out; }
+      `}</style>
+    </motion.div>
+  );
+};
+
+export default ProfilePinScreen;

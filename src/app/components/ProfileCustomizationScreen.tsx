@@ -1,0 +1,836 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  AVATAR_STYLES,
+  createConfig,
+  loadStyleSchema,
+  randomSeed,
+  renderAvatar,
+  sanitizeOptions,
+  type AvatarConfig,
+  type AvatarStyleId,
+  type StyleSchema,
+} from '../lib/dicebear.js';
+import type { Profile } from '../lib/profiles.js';
+
+/**
+ * Exact design port of invenio_avatar_customizer.html.
+ * Dark studio: left live canvas + style pills, right tabbed controls,
+ * pinned profile metadata, toast on save. DiceBear logic unchanged.
+ */
+
+interface ProfileCustomizationScreenProps {
+  profile: Profile;
+  onBack: () => void;
+  onSave: (profile: Profile) => void;
+}
+
+/** Split sections across tabs so long palettes never turn into a wall of controls. */
+type Tab = 'face' | 'extras' | 'colours';
+
+export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProps> = ({
+  profile,
+  onBack,
+  onSave,
+}) => {
+  const [config, setConfig] = useState<AvatarConfig>(
+    profile.avatarConfig ?? createConfig('adventurer', profile.id)
+  );
+  const [name, setName] = useState(profile.name);
+  const [pin, setPin] = useState(profile.pin ?? '');
+  const [pinEnabled, setPinEnabled] = useState(!!profile.pin);
+  const [settingsTab, setSettingsTab] = useState<'identity' | 'security'>('identity');
+  const [maturity, setMaturity] = useState<'PG' | 'MA' | 'ALL'>(profile.isKids ? 'PG' : 'MA');
+  const [tab, setTab] = useState<Tab>('face');
+  const [schema, setSchema] = useState<StyleSchema | null>(null);
+  const [preview, setPreview] = useState<string>(profile.avatar);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [styleThumbnails, setStyleThumbnails] = useState<Record<string, string>>({});
+
+  const handleKeypadPress = (digit: string) => {
+    if (pin.length < 4) {
+      setPin((prev) => prev + digit);
+    }
+  };
+
+  const handleKeypadBackspace = () => {
+    setPin((prev) => prev.slice(0, -1));
+  };
+
+  const handleKeypadClear = () => {
+    setPin('');
+  };
+
+  // Pre-render plain visual thumbnails for each avatar style
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      AVATAR_STYLES.map(async (styleId) => {
+        try {
+          const uri = await renderAvatar({ style: styleId, seed: `${styleId}-plain`, options: {} }, 80);
+          return [styleId, uri] as const;
+        } catch {
+          return [styleId, ''] as const;
+        }
+      })
+    ).then((results) => {
+      if (!cancelled) {
+        setStyleThumbnails(Object.fromEntries(results));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The schema for the active style defines which options are legal.
+  useEffect(() => {
+    let cancelled = false;
+    setSchema(null);
+    loadStyleSchema(config.style)
+      .then((loaded) => {
+        if (!cancelled) setSchema(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setError('This mascot style could not be loaded.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config.style]);
+
+  // Re-render the preview whenever the configuration changes.
+  useEffect(() => {
+    let cancelled = false;
+    renderAvatar(config)
+      .then((uri) => {
+        if (!cancelled && uri) setPreview(uri);
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not render this mascot.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config]);
+
+  // Never let an option the style rejects reach storage.
+  const options = useMemo(
+    () => (schema ? sanitizeOptions(schema, config.options) : {}),
+    [schema, config.options]
+  );
+
+  const setOption = useCallback((key: string, value: string | number | undefined) => {
+    setConfig((prev) => {
+      const next = { ...prev.options };
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+      return { ...prev, options: next };
+    });
+  }, []);
+
+  const switchStyle = useCallback((style: AvatarStyleId) => {
+    setConfig((prev) => createConfig(style, prev.seed));
+  }, []);
+
+  const handleRandomise = useCallback(() => {
+    setConfig((prev) => ({ ...prev, seed: randomSeed() }));
+  }, []);
+
+  const handleReset = useCallback(() => {
+    setConfig((prev) => ({ ...prev, options: {} }));
+  }, []);
+
+  const handleSave = useCallback(() => {
+    onSave({
+      ...profile,
+      name: name.trim() || profile.name,
+      avatar: preview,
+      avatarConfig: { ...config, options },
+      pin: pinEnabled && pin ? pin : undefined,
+      isKids: maturity === 'PG',
+    });
+    setToast(true);
+    window.setTimeout(() => setToast(false), 2500);
+  }, [onSave, profile, name, preview, config, options, pin, pinEnabled, maturity]);
+
+  const togglePin = useCallback((checked: boolean) => {
+    setPinEnabled(checked);
+    if (!checked) setPin('');
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack]);
+
+  // Anything with fewer components than this still reads well on the "Face" tab.
+  const faceComponents = schema?.components ?? [];
+  const extraComponents = faceComponents.slice(4);
+  const visibleComponents = tab === 'face' ? faceComponents.slice(0, 4) : extraComponents;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-[130] h-full bg-[#09090B] text-slate-100 flex flex-col overflow-hidden font-['Plus_Jakarta_Sans',sans-serif] antialiased selection:bg-[#E50914] selection:text-white"
+      data-testid="profile-customization-screen"
+    >
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #121215; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #27272A; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #3F3F46; }
+        .red-glow { box-shadow: 0 0 25px -5px rgba(229, 9, 20, 0.3); }
+        .red-glow-sm { box-shadow: 0 0 12px -2px rgba(229, 9, 20, 0.25); }
+      `}</style>
+
+      {/* Navigation / Header */}
+      <header className="w-full min-h-16 py-2.5 border-b border-[#27272A] bg-black/70 backdrop-blur-md sticky top-0 z-50 flex items-center justify-between px-4 sm:px-8 gap-3 shrink-0">
+        <div className="flex items-center space-x-3">
+          <button onClick={onBack} aria-label="Back to profiles" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#18181B] transition-all flex items-center justify-center cursor-pointer">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div>
+            <h1 className="text-base sm:text-lg font-bold text-white leading-tight flex items-center gap-2">
+              <span>Edit</span>
+              <span className="text-[#E50914] font-black truncate max-w-[140px] sm:max-w-none">{name.trim() || profile.name}</span>
+            </h1>
+          </div>
+        </div>
+
+        {/* Header Actions: Combined Profile Settings Button & Save */}
+        <div className="flex items-center gap-2.5">
+          {/* Profile Name & PIN Settings Combined Button */}
+          <button
+            type="button"
+            onClick={() => setShowSettingsModal(true)}
+            className="flex items-center gap-2.5 px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-slate-500 rounded-xl text-xs font-bold text-white transition-all shadow-sm active:scale-95 cursor-pointer"
+            title="Edit Profile Name & PIN Security"
+          >
+            <span className="truncate max-w-[110px] sm:max-w-[140px]">{name.trim() || profile.name}</span>
+            {pinEnabled && (
+              <span className="flex items-center gap-1 text-[10px] text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded-md border border-amber-400/20 font-mono">
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                PIN
+              </span>
+            )}
+            <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+          </button>
+
+          {/* Save Button */}
+          <button onClick={handleSave} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg red-glow-sm transition-all flex items-center gap-2 active:scale-95 cursor-pointer">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
+            <span>Save</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Application Body */}
+      <main className="flex-1 flex flex-col lg:flex-row overflow-hidden max-w-[1800px] w-full mx-auto min-h-0">
+        {/* LEFT STAGE: Live Interactive Canvas & Styles */}
+        <section className="w-full lg:w-7/12 p-4 sm:p-8 flex flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[#27272A] bg-gradient-to-b from-[#0D0D11] to-[#09090B] overflow-y-auto custom-scrollbar">
+          {/* Center Canvas Stage */}
+          <div className="w-full flex-1 flex flex-col items-center justify-center my-4 relative min-h-[300px] sm:min-h-[380px]">
+            <div className="absolute w-64 h-64 sm:w-80 sm:h-80 bg-[#E50914]/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="relative z-10 w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center p-4 transition-transform duration-300 hover:scale-105">
+              {preview ? (
+                <img src={preview} alt={`${profile.name} mascot preview`} className="w-full h-full object-contain rounded-3xl shadow-2xl transition-all duration-300" referrerPolicy="no-referrer" />
+              ) : (
+                <div className="w-full h-full rounded-3xl bg-[#121215] animate-pulse" />
+              )}
+            </div>
+          </div>
+
+          {/* Style Selector Pills & Actions — wraps across full width with no horizontal scroll */}
+          <div className="w-full max-w-3xl space-y-4 z-10 px-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 w-full">
+              {AVATAR_STYLES.map((style) => {
+                const active = style === config.style;
+                const thumb = styleThumbnails[style];
+                return (
+                  <button
+                    key={style}
+                    onClick={() => switchStyle(style)}
+                    data-style={style}
+                    aria-pressed={active}
+                    className={`style-pill flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? 'border border-[#E50914] bg-[#E50914] text-white red-glow-sm scale-105 shadow-md'
+                        : 'border border-[#27272A] bg-[#121215] hover:border-slate-500 text-slate-300 hover:text-white hover:bg-[#18181B]'
+                    }`}
+                  >
+                    <div className="w-7 h-7 rounded-full bg-black/40 overflow-hidden flex items-center justify-center shrink-0 border border-white/10">
+                      {thumb ? (
+                        <img src={thumb} alt={style} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                      ) : (
+                        <div className="w-full h-full bg-slate-800 animate-pulse" />
+                      )}
+                    </div>
+                    <span className="capitalize">{style.replace('-', ' ')}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button onClick={handleRandomise} className="px-5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer">
+                <svg className="w-4 h-4 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                <span>Shuffle</span>
+              </button>
+              <button onClick={handleReset} className="px-5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT PANEL: Dedicated Configuration & Settings Studio */}
+        <section className="w-full lg:w-5/12 bg-[#121215] flex flex-col h-auto lg:h-full overflow-hidden min-h-0">
+          {/* Top Redesigned Navigation Tabs */}
+          <div className="flex items-center border-b border-[#27272A] bg-black/40 px-4 pt-3 gap-2 shrink-0">
+            {([
+              ['face', 'Face'],
+              ['extras', 'Extras'],
+              ['colours', 'Colours'],
+            ] as [Tab, string][]).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setTab(id)}
+                aria-pressed={tab === id}
+                className={tab === id
+                  ? 'tab-btn flex-1 pb-3 text-xs font-bold uppercase tracking-wider text-[#E50914] border-b-2 border-[#E50914] transition-all text-center cursor-pointer'
+                  : 'tab-btn flex-1 pb-3 text-xs font-bold uppercase tracking-wider text-slate-400 border-b-2 border-transparent hover:text-slate-200 transition-all text-center cursor-pointer'}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Scrollable Customization Content Area */}
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8 min-h-0">
+            {error && <p className="text-red-400 text-sm">{error}</p>}
+            {!schema && !error && <p className="text-slate-500 text-sm">Loading mascot style…</p>}
+
+            {schema && tab !== 'colours' && (
+              <div className="space-y-6">
+                {visibleComponents.length === 0 ? (
+                  <p className="text-slate-500 text-sm">Nothing to customise here.</p>
+                ) : (
+                  visibleComponents.map((component) => (
+                    <ComponentControl
+                      key={component.name}
+                      component={component}
+                      value={options[`${component.name}Variant`]}
+                      onVariant={(next) => setOption(`${component.name}Variant`, next)}
+                    />
+                  ))
+                )}
+              </div>
+            )}
+
+            {schema && tab === 'colours' && (
+              <div className="space-y-6">
+                <ColorControl
+                  name="background"
+                  label="Background Stage Color"
+                  icon="🎨"
+                  palette={['#121215', '#1E1B4B', '#831843', '#064E3B', '#1E293B', '#7C2D12', '#E50914', '#312E81', '#0F172A', '#2E1065']}
+                  value={options.backgroundColor}
+                  onChange={(next) => setOption('backgroundColor', next)}
+                />
+                {schema.colors.map((color) => (
+                  <ColorControl
+                    key={color.name}
+                    name={color.name}
+                    label={color.label}
+                    icon={colorIconFor(color.name)}
+                    palette={color.palette}
+                    value={options[`${color.name}Color`]}
+                    onChange={(next) => setOption(`${color.name}Color`, next)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+
+      {/* FLOATING MINIMALIST GLASS MODAL / BOTTOM SHEET ON MOBILE */}
+      {showSettingsModal && (
+        <div
+          className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-hidden selection:bg-[#E50914] selection:text-white animate-fadeIn"
+          onClick={() => setShowSettingsModal(false)}
+        >
+          <div
+            className="relative z-10 w-full max-w-lg rounded-t-[32px] sm:rounded-3xl bg-[#0D1119]/95 sm:bg-[#0D1119]/80 backdrop-blur-2xl border-t sm:border border-white/10 shadow-[0_30px_60px_-12px_rgba(0,0,0,0.85)] overflow-hidden animate-slideUp sm:animate-scaleUp pb-6 sm:pb-0 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Mobile drag handle */}
+            <div className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mt-3 shrink-0 sm:hidden" />
+
+            {/* MODAL HEADER */}
+            <div className="px-6 pt-4 sm:pt-6 pb-4 flex items-center justify-between border-b border-white/5">
+              <div className="flex items-center space-x-3">
+                <h2 className="text-lg font-bold text-white tracking-tight">Profile Settings</h2>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                {/* Close Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(false)}
+                  className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  title="Close"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            {/* SEGMENTED NAV TABS */}
+            <div className="px-6 pt-4">
+              <div className="p-1 rounded-2xl bg-black/30 border border-white/5 flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('identity')}
+                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer ${
+                    settingsTab === 'identity'
+                      ? 'text-white bg-white/[0.08] border border-white/[0.12]'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Identity
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('security')}
+                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer ${
+                    settingsTab === 'security'
+                      ? 'text-white bg-white/[0.08] border border-white/[0.12]'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  PIN & Security
+                </button>
+              </div>
+            </div>
+
+            {/* TAB CONTENT AREA */}
+            <div className="p-6">
+              {/* TAB 1: IDENTITY SECTION */}
+              {settingsTab === 'identity' && (
+                <div className="space-y-6">
+                  {/* Avatar Block */}
+                  <div className="flex items-center space-x-4">
+                    <div className="relative group cursor-pointer" onClick={() => setShowSettingsModal(false)}>
+                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#E50914] to-orange-500 p-0.5 shadow-[0_0_12px_-2px_rgba(229,9,20,0.25)] transition-transform duration-200 group-hover:scale-105">
+                        <div className="w-full h-full bg-[#0D1119] rounded-[14px] flex items-center justify-center overflow-hidden">
+                          {preview ? (
+                            <img src={preview} alt="Avatar" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                          ) : (
+                            <span className="text-lg font-bold text-white">{name.trim().charAt(0).toUpperCase() || 'P'}</span>
+                          )}
+                        </div>
+                      </div>
+                      {/* Hover Edit Icon */}
+                      <div className="absolute inset-0 bg-black/60 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white backdrop-blur-[2px]">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white">{name.trim() || profile.name}</h3>
+                      <p className="text-xs text-slate-400">Primary Profile</p>
+                      <button
+                        type="button"
+                        onClick={() => setShowSettingsModal(false)}
+                        className="text-xs font-semibold text-[#FF1E27] hover:underline pt-0.5 block cursor-pointer"
+                      >
+                        Change Avatar
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Name Input */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <label htmlFor="display-name" className="font-medium text-slate-300">Display Name</label>
+                      <span className="font-mono text-[11px] text-slate-500">{name.length} / 24</span>
+                    </div>
+                    <div className="relative">
+                      <input 
+                        type="text" 
+                        id="display-name" 
+                        value={name} 
+                        maxLength={24}
+                        onChange={(e) => setName(e.target.value.slice(0, 24))}
+                        placeholder="Enter name..."
+                        className="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-2xl text-sm font-medium text-white placeholder-slate-600 focus:outline-none focus:border-[#E50914] focus:bg-black/40 transition-all duration-200"
+                        autoFocus
+                      />
+                      {name.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setName('')}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1 cursor-pointer"
+                          title="Clear name"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: SECURITY & PIN SECTION */}
+              {settingsTab === 'security' && (
+                <div className="space-y-6">
+                  <div className="bg-white/[0.025] border border-white/5 hover:bg-white/[0.04] hover:border-white/[0.09] p-5 rounded-2xl space-y-5 transition-all">
+                    {/* Toggle Row */}
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <h4 className="text-sm font-semibold text-white">Require PIN</h4>
+                        <p className={`text-xs ${pinEnabled ? 'text-[#FF1E27]' : 'text-slate-400'}`}>
+                          {pinEnabled ? 'Passcode lock activated' : 'Disabled for this profile'}
+                        </p>
+                      </div>
+
+                      {/* Sleek Switch */}
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={pinEnabled}
+                          onChange={(e) => togglePin(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-10 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E50914] peer-checked:after:bg-white" />
+                      </label>
+                    </div>
+
+                    {/* Interactive PIN Input Box (Expands when turned on) */}
+                    {pinEnabled && (
+                      <div className="space-y-3 pt-3 border-t border-white/5 animate-fadeIn">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-slate-300 font-medium">Enter 4-digit PIN</span>
+                          <button
+                            type="button"
+                            onClick={() => setPin('')}
+                            className="text-[11px] text-slate-500 hover:text-[#FF1E27] transition-colors cursor-pointer"
+                          >
+                            Reset digits
+                          </button>
+                        </div>
+
+                        {/* PIN Inputs */}
+                        <div className="flex justify-between gap-3 py-1">
+                          {[0, 1, 2, 3].map((idx) => {
+                            const digit = pin[idx] ?? '';
+                            return (
+                              <input
+                                key={idx}
+                                id={`p-${idx + 1}`}
+                                type="password"
+                                maxLength={1}
+                                inputMode="numeric"
+                                value={digit}
+                                onChange={(e) => {
+                                  const val = e.target.value.replace(/\D/g, '');
+                                  const nextPinArr = pin.padEnd(4, ' ').split('');
+                                  nextPinArr[idx] = val || ' ';
+                                  const nextPin = nextPinArr.join('').trimEnd();
+                                  setPin(nextPin.replace(/\s+/g, ''));
+                                  if (val && idx < 3) {
+                                    document.getElementById(`p-${idx + 2}`)?.focus();
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Backspace') {
+                                    if (!pin[idx] && idx > 0) {
+                                      document.getElementById(`p-${idx}`)?.focus();
+                                    }
+                                  }
+                                }}
+                                className="w-12 h-12 text-center bg-black/40 border border-white/10 rounded-xl text-lg font-mono font-bold text-white focus:border-[#E50914] focus:outline-none transition-all"
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-500 leading-relaxed px-1">
+                    When active, entering this PIN will be required whenever switching to <span className="text-slate-300 font-medium">{name.trim() || profile.name}</span>.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* MODAL FOOTER */}
+            <div className="px-6 py-4 bg-black/40 border-t border-white/5 flex items-center justify-end space-x-3">
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSettingsModal(false);
+                  setToast(true);
+                  window.setTimeout(() => setToast(false), 2500);
+                }}
+                className="px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#FF1E27] text-white text-xs font-bold shadow-[0_0_30px_-5px_rgba(229,9,20,0.35)] transition-all duration-200 transform active:scale-95 cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notification Toast Container */}
+      <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#E50914] text-white text-xs font-bold px-6 py-3 rounded-full shadow-2xl transition-all duration-300 z-50 flex items-center gap-2 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 pointer-events-none translate-y-4'}`}>
+        <span>Avatar settings saved successfully!</span>
+      </div>
+    </motion.div>
+  );
+};
+
+/* ------------------------------------------------------------------ *
+ * Controls — redesigned non-overwhelming cards & color swatches
+ * ------------------------------------------------------------------ */
+
+function iconForComponent(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes('eye') && !n.includes('shadow')) return '👁️';
+  if (n.includes('brow')) return '🤨';
+  if (n.includes('mouth')) return '👄';
+  if (n.includes('hair') && !n.includes('facial')) return '💇‍♂️';
+  if (n.includes('glass')) return '👓';
+  if (n.includes('cloth')) return '👕';
+  if (n.includes('beard') || n.includes('facial')) return '🧔';
+  if (n.includes('earring') || n.includes('accessor')) return '💎';
+  if (n.includes('detail') || n.includes('freckle') || n.includes('blush') || n.includes('birthmark') || n.includes('mustache')) return '✨';
+  return '✨';
+}
+
+function colorIconFor(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes('hair')) return '💈';
+  if (n.includes('skin')) return '✋';
+  if (n.includes('eye')) return '👀';
+  if (n.includes('cloth')) return '👕';
+  if (n.includes('accessor') || n.includes('earring')) return '💎';
+  if (n.includes('glass')) return '👓';
+  if (n.includes('hat') || n.includes('headwear')) return '🎩';
+  if (n.includes('lip') || n.includes('mouth')) return '👄';
+  return '🎨';
+}
+
+interface ComponentControlProps {
+  component: { name: string; label: string; variants: string[] };
+  value: unknown;
+  onVariant: (value: string | undefined) => void;
+}
+
+const ComponentControl: React.FC<ComponentControlProps> = ({
+  component,
+  value,
+  onVariant,
+}) => {
+  const selected = typeof value === 'string' ? value : undefined;
+  const [expanded, setExpanded] = useState(false);
+  const LIMIT = 6;
+  const hasMany = component.variants.length > LIMIT;
+  const displayedVariants = (hasMany && !expanded) ? component.variants.slice(0, LIMIT) : component.variants;
+
+  const humanVariant = (v: string) => {
+    return v
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/^variant/i, 'Style ')
+      .replace(/^([a-z])/i, (m) => m.toUpperCase());
+  };
+
+  return (
+    <div className="bg-[#18181B]/70 border border-[#27272A] hover:border-slate-700/80 rounded-2xl p-4 transition-all duration-200 space-y-3 shadow-sm">
+      {/* Component Header with current selection */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+          <span>{iconForComponent(component.name)}</span> {component.label}
+        </span>
+        <div className="flex items-center gap-2">
+          {selected ? (
+            <button
+              type="button"
+              onClick={() => onVariant(undefined)}
+              className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Reset
+            </button>
+          ) : (
+            <span className="text-[10px] text-slate-500 font-semibold bg-white/5 px-2 py-0.5 rounded-md">Default</span>
+          )}
+        </div>
+      </div>
+
+      {/* Grid of clean, non-overwhelming variant options */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => onVariant(undefined)}
+          aria-pressed={!selected}
+          className={`px-3 py-2 rounded-xl text-xs font-bold transition-all text-center truncate cursor-pointer ${
+            !selected
+              ? 'border border-[#E50914] bg-[#E50914] text-white shadow-md'
+              : 'border border-white/5 bg-black/40 hover:bg-white/5 text-slate-400 hover:text-white'
+          }`}
+        >
+          Any / Default
+        </button>
+        {displayedVariants.map((variant) => {
+          const active = selected === variant;
+          return (
+            <button
+              key={variant}
+              type="button"
+              onClick={() => onVariant(active ? undefined : variant)}
+              aria-pressed={active}
+              title={humanVariant(variant)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all text-center truncate cursor-pointer ${
+                active
+                  ? 'border border-[#E50914] bg-[#E50914] text-white shadow-md'
+                  : 'border border-white/5 bg-black/40 hover:bg-white/5 text-slate-300 hover:text-white'
+              }`}
+            >
+              {humanVariant(variant)}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Show more/less toggle button if many variants */}
+      {hasMany && (
+        <button
+          type="button"
+          onClick={() => setExpanded(!expanded)}
+          className="w-full pt-1 text-center text-[11px] font-bold text-slate-400 hover:text-slate-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <span>{expanded ? 'Show Less' : `+${component.variants.length - LIMIT} More Styles`}</span>
+          <svg className={`w-3 h-3 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+        </button>
+      )}
+    </div>
+  );
+};
+
+interface ColorControlProps {
+  name: string;
+  label: string;
+  icon: string;
+  palette: string[];
+  value: unknown;
+  onChange: (value: string | undefined) => void;
+}
+
+const ColorControl: React.FC<ColorControlProps> = ({
+  label,
+  icon,
+  palette,
+  value,
+  onChange,
+}) => {
+  const raw = Array.isArray(value) ? value[0] : (typeof value === 'string' ? value : undefined);
+  const selected = raw ? (raw.startsWith('#') ? raw.toLowerCase() : `#${raw.toLowerCase()}`) : undefined;
+
+  return (
+    <div className="bg-[#18181B]/70 border border-[#27272A] hover:border-slate-700/80 rounded-2xl p-4 transition-all duration-200 space-y-3.5 shadow-sm">
+      {/* Color Card Header */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+          <span>{icon}</span> {label}
+        </span>
+        <div className="flex items-center gap-2">
+          {selected ? (
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 text-[10px] text-slate-300 font-mono bg-white/5 px-2 py-0.5 rounded-md border border-white/10">
+                <span className="w-2.5 h-2.5 rounded-full border border-white/20" style={{ backgroundColor: selected }} />
+                {selected.toUpperCase()}
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange(undefined)}
+                className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          ) : (
+            <span className="text-[10px] text-slate-500 font-semibold bg-white/5 px-2 py-0.5 rounded-md">Default / Natural</span>
+          )}
+        </div>
+      </div>
+
+      {/* Swatches Grid */}
+      <div className="flex flex-wrap gap-2.5 p-3 bg-black/40 border border-white/5 rounded-xl items-center">
+        {/* Default Color Option */}
+        <button
+          type="button"
+          onClick={() => onChange(undefined)}
+          aria-label={`${label} Default`}
+          aria-pressed={!selected}
+          title="Default Style Color"
+          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            !selected
+              ? 'border border-[#E50914] bg-[#E50914] text-white shadow-md'
+              : 'border border-white/5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white'
+          }`}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-slate-600 to-slate-400" />
+          Default
+        </button>
+
+        {palette.map((color) => {
+          const colorHex = color.startsWith('#') ? color.toLowerCase() : `#${color.toLowerCase()}`;
+          const active = selected === colorHex;
+          return (
+            <button
+              key={color}
+              type="button"
+              onClick={() => onChange(colorHex)}
+              aria-label={`${label} ${color}`}
+              aria-pressed={active}
+              title={colorHex.toUpperCase()}
+              style={{ backgroundColor: colorHex }}
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full transition-all hover:scale-115 active:scale-95 cursor-pointer relative shadow-sm ${
+                active
+                  ? 'border-2 border-white ring-2 ring-[#E50914] scale-110 shadow-lg z-10'
+                  : 'border border-white/15 hover:border-white/50 opacity-90 hover:opacity-100'
+              }`}
+            >
+              {active && (
+                <span className="absolute inset-0 flex items-center justify-center text-white drop-shadow-md text-[10px] font-bold">
+                  ✓
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export default ProfileCustomizationScreen;

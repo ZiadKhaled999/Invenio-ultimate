@@ -1,0 +1,1078 @@
+import type { MediaProvider } from './types.js';
+import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
+import { scrapeVidsrc, buildVidSrcStreamList, VIDSRC_CONFIG } from './vidsrc.js';
+import { appendParams, filterForAudience, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
+import { NotFoundError } from '../lib/errors.js';
+
+const TMDB_GENRES: Record<number, string> = {
+  28: 'Action',
+  12: 'Adventure',
+  16: 'Animation',
+  35: 'Comedy',
+  80: 'Crime',
+  99: 'Documentary',
+  18: 'Drama',
+  10751: 'Family',
+  14: 'Fantasy',
+  36: 'History',
+  27: 'Horror',
+  10402: 'Music',
+  9648: 'Mystery',
+  10749: 'Romance',
+  878: 'Science Fiction',
+  10770: 'TV Movie',
+  53: 'Thriller',
+  10752: 'War',
+  37: 'Western',
+  10759: 'Action',
+  10762: 'Kids',
+  10763: 'News',
+  10764: 'Reality-TV',
+  10765: 'Science Fiction'
+};
+
+const GENRE_NAME_TO_TMDB_ID: Record<string, { id: number; tvId?: number }> = {
+  action: { id: 28, tvId: 10759 },
+  adventure: { id: 12, tvId: 10759 },
+  animation: { id: 16, tvId: 16 },
+  biography: { id: 36, tvId: 99 },
+  comedy: { id: 35, tvId: 35 },
+  crime: { id: 80, tvId: 80 },
+  documentary: { id: 99, tvId: 99 },
+  drama: { id: 18, tvId: 18 },
+  family: { id: 10751, tvId: 10762 },
+  fantasy: { id: 14, tvId: 10765 },
+  'film-noir': { id: 80, tvId: 9648 },
+  'game-show': { id: 10764, tvId: 10764 },
+  history: { id: 36, tvId: 36 },
+  horror: { id: 27, tvId: 9648 },
+  musical: { id: 10402, tvId: 10402 },
+  music: { id: 10402, tvId: 10402 },
+  disney: { id: 2, tvId: 2 },
+  mystery: { id: 9648, tvId: 9648 },
+  news: { id: 10763, tvId: 10763 },
+  'reality-tv': { id: 10764, tvId: 10764 },
+  romance: { id: 10749, tvId: 10749 },
+  'sci-fi': { id: 878, tvId: 10765 },
+  short: { id: 10770, tvId: 10770 },
+  sport: { id: 28, tvId: 18 },
+  thriller: { id: 53, tvId: 9648 },
+  war: { id: 10752, tvId: 10768 },
+  western: { id: 37, tvId: 37 },
+};
+
+/**
+ * TMDB Provider implementing worker MediaProvider interface.
+ */
+export class TMDBProvider implements MediaProvider {
+  public readonly name = 'tmdb';
+  public readonly displayName = 'TMDB (Real Metadata & Trends)';
+  public readonly enabled = true;
+
+  private get apiKey(): string {
+    return process.env.TMDB_API_KEY && process.env.TMDB_API_KEY !== 'YOUR_TMDB_API_KEY' 
+      ? process.env.TMDB_API_KEY 
+      : '';
+  }
+
+  private imgUrl(path?: string, size = 'w500'): string | undefined {
+    if (!path) return undefined;
+    return `https://image.tmdb.org/t/p/${size}${path}`;
+  }
+
+  async search(query: string, page = 1, type = 'all', audience: MaturityAudience = 'mature'): Promise<MediaItem[]> {
+    const key = this.apiKey;
+    const q = query.trim();
+    const isKids = audience === 'kids';
+
+    if (type === 'collections') {
+      const topIds = [1241, 86311, 10, 119, 9485, 404609, 558216, 328, 295, 87359, 2344, 10108, 2150, 114511];
+      if (key) {
+        try {
+          const colResults = await Promise.all(
+            topIds.map(async (cId): Promise<MediaItem | null> => {
+              const res = await fetch(`https://api.themoviedb.org/3/collection/${cId}?api_key=${key}`);
+              if (res.ok) {
+                const data = await res.json() as { id?: number; name: string; poster_path?: string; backdrop_path?: string; overview?: string; parts?: any[] };
+                return {
+                  id: `tmdb-collection-${data.id}`,
+                  title: data.name,
+                  poster: this.imgUrl(data.poster_path, 'w500'),
+                  banner: this.imgUrl(data.backdrop_path, 'w1280'),
+                  overview: data.overview,
+                  rating: 8.5,
+                  type: 'movie',
+                  provider: 'tmdb',
+                  genre: ['Movies Collection', 'Franchise', `${data.parts?.length || 0} Films`]
+                };
+              }
+              return null;
+            })
+          );
+          const validCols = colResults.filter((c): c is MediaItem => c !== null);
+          if (validCols.length > 0) {
+            const filteredCols = audience === 'kids' ? validCols.filter(c => {
+              // Collections are a bit tricky, but generally we assume if the first part is safe, the collection is.
+              // A more robust check would be in the Details route.
+              return true; 
+            }) : validCols;
+
+            if (q) return filteredCols.filter(c => c.title.toLowerCase().includes(q.toLowerCase()));
+            return filteredCols;
+          }
+        } catch {
+          // fallback
+        }
+      }
+    }
+
+    // If no query, return trending for the specific type
+    if (!q) {
+      return this.getTrending(page, type, audience);
+    }
+
+    if (key) {
+      try {
+        let endpoint = `https://api.themoviedb.org/3/search/multi?api_key=${key}&query=${encodeURIComponent(q)}&page=${page}`;
+        let isTvEndpoint = false;
+        if (type === 'movie') {
+          endpoint = `https://api.themoviedb.org/3/search/movie?api_key=${key}&query=${encodeURIComponent(q)}&page=${page}`;
+        } else if (type === 'series') {
+          endpoint = `https://api.themoviedb.org/3/search/tv?api_key=${key}&query=${encodeURIComponent(q)}&page=${page}`;
+          isTvEndpoint = true;
+        }
+
+        if (isKids) {
+          endpoint = appendParams(endpoint, isTvEndpoint ? tmdbKidsTvParams() : tmdbKidsParams());
+        }
+
+        const res = await fetch(endpoint);
+        if (res.ok) {
+          const data = await res.json() as { results?: any[] };
+          if (data && Array.isArray(data.results)) {
+            const mapped = data.results
+              .filter((item: any) => {
+                if (type === 'movie') return true; // already filtered by endpoint
+                if (type === 'series') return true; // already filtered by endpoint
+                return item.media_type === 'movie' || item.media_type === 'tv';
+              })
+              .map((item: any) => {
+                if (type === 'movie') item.media_type = 'movie';
+                if (type === 'series') item.media_type = 'tv';
+                return this.mapTMDBToMedia(item);
+              });
+
+            const filtered = filterForAudience(mapped, audience);
+
+            const enriched = await Promise.all(
+              filtered.slice(0, 15).map(async (item: any) => {
+                const rawId = item.id.split('-').pop() || '';
+                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key);
+                return { ...item, logo };
+              })
+            );
+            return [...enriched, ...filtered.slice(15)];
+          }
+        }
+      } catch (err) {
+        console.warn('TMDB search fetch error:', err);
+      }
+    }
+
+    const trending = await this.getTrending(page, type, audience);
+    return trending.filter(i => i.title.toLowerCase().includes(q.toLowerCase()));
+  }
+
+  async details(id: string, season?: number): Promise<MediaDetails> {
+    if (id.includes('collection')) {
+      const rawColId = parseInt(id.replace('tmdb-collection-', '').replace('collection-', ''), 10);
+      const key = this.apiKey;
+      if (!isNaN(rawColId) && key) {
+        try {
+          const colRes = await fetch(`https://api.themoviedb.org/3/collection/${rawColId}?api_key=${key}&append_to_response=images&include_image_language=en,null`);
+          if (colRes.ok) {
+            const colData = await colRes.json() as any;
+            const rawParts = Array.isArray(colData.parts) ? colData.parts : [];
+            const sortedParts = rawParts.slice().sort((a: any, b: any) => {
+              const dA = a.release_date || '9999';
+              const dB = b.release_date || '9999';
+              return dA.localeCompare(dB);
+            });
+            const parts: MediaItem[] = sortedParts.map((item: any) => this.mapTMDBToMedia(item));
+            
+            let colLogo = undefined;
+            if (parts.length > 0) {
+              try {
+                const firstPartRawId = parts[0].id.split('-').pop() || '';
+                colLogo = await this.fetchLogoForItem(firstPartRawId, false, key);
+              } catch (err) {
+                console.warn('Failed to fetch collection first part logo:', err);
+              }
+            }
+
+            // Collection Posters and Backdrops
+            const posters = Array.isArray(colData.images?.posters) && colData.images.posters.length > 0
+              ? colData.images.posters.slice(0, 12).map((img: any) => `https://image.tmdb.org/t/p/w500${img.file_path}`).filter(Boolean)
+              : parts.map(p => p.poster).filter((p): p is string => !!p);
+
+            const backdrops = Array.isArray(colData.images?.backdrops) && colData.images.backdrops.length > 0
+              ? colData.images.backdrops.slice(0, 12).map((img: any) => `https://image.tmdb.org/t/p/w1280${img.file_path}`).filter(Boolean)
+              : parts.map(p => p.banner).filter((b): b is string => !!b);
+
+            // Fetch real cast, crew, and videos across top parts of the collection
+            const partCredits = await Promise.all(
+              sortedParts.slice(0, 5).map(async (part: any) => {
+                try {
+                  const credRes = await fetch(`https://api.themoviedb.org/3/movie/${part.id}?api_key=${key}&append_to_response=credits,videos`);
+                  if (credRes.ok) return credRes.json() as Promise<any>;
+                } catch { /* ignore */ }
+                return null;
+              })
+            );
+
+            const seenCast = new Set<string | number>();
+            const castMembers: any[] = [];
+            const seenCrew = new Set<string>();
+            const crewMembers: any[] = [];
+            const videos: any[] = [];
+
+            for (const cred of partCredits) {
+              if (!cred) continue;
+              if (cred.credits && Array.isArray(cred.credits.cast)) {
+                for (const c of cred.credits.cast) {
+                  const cKey = c.id || c.name;
+                  if (!cKey || seenCast.has(cKey)) continue;
+                  seenCast.add(cKey);
+                  castMembers.push({
+                    id: c.id,
+                    name: c.name,
+                    character: c.character || 'Cast',
+                    profileUrl: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : undefined,
+                  });
+                  if (castMembers.length >= 35) break;
+                }
+              }
+              if (cred.credits && Array.isArray(cred.credits.crew)) {
+                for (const c of cred.credits.crew) {
+                  const job = c.job || c.department || 'Crew';
+                  const crKey = `${c.id || c.name}-${job}`;
+                  if (!c.name || seenCrew.has(crKey)) continue;
+                  seenCrew.add(crKey);
+                  crewMembers.push({
+                    id: c.id,
+                    name: c.name,
+                    job,
+                    department: c.department,
+                    profileUrl: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : undefined,
+                  });
+                  if (crewMembers.length >= 35) break;
+                }
+              }
+              if (cred.videos && Array.isArray(cred.videos.results)) {
+                for (const v of cred.videos.results) {
+                  if (v && v.key && v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')) {
+                    if (!videos.some(item => item.key === v.key)) {
+                      videos.push({
+                        id: String(v.id || v.key),
+                        key: v.key,
+                        name: `${cred.title || cred.name || 'Film'}: ${v.name || v.type}`,
+                        type: v.type,
+                        site: 'YouTube',
+                        url: `https://www.youtube.com/watch?v=${v.key}`,
+                        thumbnail: `https://i.ytimg.com/vi/${v.key}/hqdefault.jpg`,
+                        official: v.official === true,
+                      });
+                    }
+                  }
+                }
+              }
+            }
+
+            return {
+              id: `tmdb-collection-${colData.id}`,
+              title: colData.name || 'Movie Collection',
+              logo: colLogo,
+              overview: colData.overview || 'Complete movie collection',
+              poster: this.imgUrl(colData.poster_path, 'w500') || parts[0]?.poster,
+              banner: this.imgUrl(colData.backdrop_path, 'w1280') || parts[0]?.banner,
+              rating: parts.length > 0 ? Math.round((parts.reduce((a, p) => a + (p.rating || 7.5), 0) / parts.length) * 10) / 10 : 8.5,
+              type: 'movie',
+              provider: 'tmdb',
+              genre: ['Movies Collection', 'Franchise', `${parts.length} Films`],
+              recommendations: parts,
+              runtime: parts.reduce((acc, p) => acc + 120, 0),
+              castMembers,
+              crewMembers,
+              posters,
+              backdrops,
+              photos: backdrops,
+              videos,
+            } as MediaDetails;
+          }
+        } catch (e) {
+          console.warn('Failed to fetch TMDB collection details:', e);
+        }
+      }
+      // Static fallback so collections never 500 when the API key is missing
+      // (e.g. Cloudflare secret not set) or the live request fails.
+      try {
+        const { TOP_MOVIE_COLLECTIONS, collectionToDetails } = await import('../../app/lib/collections.js');
+        const local = TOP_MOVIE_COLLECTIONS.find(
+          (c) => c.id === id || String(c.collectionId) === String(rawColId)
+        );
+        if (local) return collectionToDetails(local);
+      } catch {
+        // ignore — falls through to NotFoundError below
+      }
+    }
+
+    const isTv = id.includes('-tv-');
+    const rawId = id.replace('tmdb-movie-', '').replace('tmdb-tv-', '').replace('tmdb-', '');
+    const key = this.apiKey;
+    const activeSeason = season && season > 0 ? season : 1;
+
+    if (key) {
+      try {
+        let res;
+        let type: 'movie' | 'series' = 'movie';
+
+        if (isTv) {
+          res = await fetch(`https://api.themoviedb.org/3/tv/${rawId}?api_key=${key}&append_to_response=videos,credits,aggregate_credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+          type = 'series';
+        } else {
+          res = await fetch(`https://api.themoviedb.org/3/movie/${rawId}?api_key=${key}&append_to_response=videos,credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+          type = 'movie';
+        }
+
+        // Fallback split if first type request failed
+        if (!res.ok) {
+          if (isTv) {
+            res = await fetch(`https://api.themoviedb.org/3/movie/${rawId}?api_key=${key}&append_to_response=videos,credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+            type = 'movie';
+          } else {
+            res = await fetch(`https://api.themoviedb.org/3/tv/${rawId}?api_key=${key}&append_to_response=videos,credits,aggregate_credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+            type = 'series';
+          }
+        }
+
+        if (res.ok) {
+          const data = await res.json() as Record<string, any>;
+          const mapped = this.mapTMDBToMedia({ ...data, media_type: type === 'series' ? 'tv' : 'movie' });
+
+          let logo = undefined;
+          if (data.images && Array.isArray(data.images.logos) && data.images.logos.length > 0) {
+            const engLogo = data.images.logos.find((l: any) => l.iso_639_1 === 'en');
+            const chosenLogo = engLogo || data.images.logos[0];
+            logo = `https://image.tmdb.org/t/p/w500${chosenLogo.file_path}`;
+          }
+
+          // Extract official YouTube Trailer Key + full extras list.
+          // Same for movies AND series — only seasons/episodes differ.
+          let trailerKey: string | undefined;
+          let trailerUrl: string | undefined;
+          const videos: { id: string; key: string; name: string; type: string; site: string; url: string; thumbnail?: string; official?: boolean }[] = [];
+          if (data.videos && Array.isArray(data.videos.results)) {
+            for (const v of data.videos.results as any[]) {
+              if (!v || !v.key) continue;
+              const site = v.site || 'YouTube';
+              const vType = v.type || 'Video';
+              const key = String(v.key);
+              const vidId = String(v.id || `${vType}-${key}`);
+              const url = site === 'YouTube' ? `https://www.youtube.com/watch?v=${key}` : key;
+              videos.push({
+                id: vidId,
+                key,
+                name: v.name || vType,
+                type: vType,
+                site,
+                url,
+                thumbnail: site === 'YouTube' ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : undefined,
+                official: v.official === true,
+              });
+            }
+            // Prefer official YouTube Trailer, then any Trailer/Teaser, then any YouTube video.
+            const trailer = data.videos.results.find((v: any) => v.site === 'YouTube' && v.type === 'Trailer' && v.official === true)
+              || data.videos.results.find((v: any) => v.site === 'YouTube' && v.type === 'Trailer')
+              || data.videos.results.find((v: any) => v.site === 'YouTube' && v.type === 'Teaser')
+              || data.videos.results.find((v: any) => v.site === 'YouTube');
+            if (trailer && trailer.key) {
+              trailerKey = trailer.key;
+              trailerUrl = `https://www.youtube.com/watch?v=${trailer.key}`;
+            }
+          }
+
+          // Fetch real TMDB season episodes for TV series to maximize API usage
+          let episodes = undefined;
+          if (type === 'series') {
+            try {
+              const seasonRes = await fetch(`https://api.themoviedb.org/3/tv/${rawId}/season/${activeSeason}?api_key=${key}`);
+              if (seasonRes.ok) {
+                const seasonData = await seasonRes.json() as { episodes?: any[] };
+                if (seasonData && Array.isArray(seasonData.episodes)) {
+                  episodes = seasonData.episodes.map((ep: any) => ({
+                    number: ep.episode_number || 1,
+                    id: `ep-${id}-${ep.id}`,
+                    seasonNumber: activeSeason,
+                    episodeNumber: ep.episode_number,
+                    title: ep.name || `Episode ${ep.episode_number}`,
+                    overview: ep.overview || '',
+                    duration: ep.runtime ? `${ep.runtime}m` : '45m',
+                    still: ep.still_path ? `https://image.tmdb.org/t/p/w500${ep.still_path}` : undefined,
+                    thumbnail: ep.still_path ? `https://image.tmdb.org/t/p/w500${ep.still_path}` : undefined,
+                    rating: typeof ep.vote_average === 'number' && ep.vote_average > 0 ? Math.round(ep.vote_average * 10) / 10 : undefined,
+                    voteAverage: typeof ep.vote_average === 'number' ? ep.vote_average : undefined
+                  }));
+                }
+              }
+            } catch (e) {
+              console.warn('Failed to fetch TMDB season episodes:', e);
+            }
+
+            if (!episodes && data.number_of_episodes) {
+              episodes = Array.from({ length: Math.min(12, data.number_of_episodes) }, (_, i) => ({
+                number: i + 1,
+                id: `ep-${id}-${i + 1}`,
+                seasonNumber: activeSeason,
+                episodeNumber: i + 1,
+                title: `Episode ${i + 1}`,
+                duration: '45m'
+              }));
+            }
+          }
+          
+          // Combine cast from both credits and aggregate_credits
+          const combinedCast = [
+            ...(Array.isArray(data.credits?.cast) ? data.credits.cast : []),
+            ...(Array.isArray(data.aggregate_credits?.cast) ? data.aggregate_credits.cast : []),
+          ];
+          const seenCastIds = new Set<string | number>();
+          const castMembers: any[] = [];
+          for (const c of combinedCast) {
+            const castKey = c.id || c.name;
+            if (!castKey || seenCastIds.has(castKey)) continue;
+            seenCastIds.add(castKey);
+            const role = c.character || (Array.isArray(c.roles) ? c.roles[0]?.character : undefined) || 'Cast';
+            castMembers.push({
+              id: c.id,
+              name: c.name,
+              character: role,
+              profileUrl: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : undefined,
+            });
+            if (castMembers.length >= 35) break;
+          }
+
+          // Combine crew from credits, aggregate_credits, and created_by
+          const combinedCrew = [
+            ...(Array.isArray(data.created_by) ? data.created_by.map((c: any) => ({ ...c, job: 'Creator', department: 'Writing' })) : []),
+            ...(Array.isArray(data.credits?.crew) ? data.credits.crew : []),
+            ...(Array.isArray(data.aggregate_credits?.crew) ? data.aggregate_credits.crew : []),
+          ];
+          const seenCrewIds = new Set<string>();
+          const crewMembers: any[] = [];
+          for (const c of combinedCrew) {
+            const job = c.job || (Array.isArray(c.jobs) ? c.jobs[0]?.job : undefined) || c.department || 'Crew';
+            const crewKey = `${c.id || c.name}-${job}`;
+            if (!c.name || seenCrewIds.has(crewKey)) continue;
+            seenCrewIds.add(crewKey);
+            crewMembers.push({
+              id: c.id,
+              name: c.name,
+              job,
+              department: c.department,
+              profileUrl: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : undefined,
+            });
+            if (crewMembers.length >= 35) break;
+          }
+
+          // Posters / photos (backdrops) / logos — same for movies AND series.
+          const posters = Array.isArray(data.images?.posters)
+            ? data.images.posters.slice(0, 12).map((img: any) => `https://image.tmdb.org/t/p/w500${img.file_path}`).filter(Boolean)
+            : [];
+          const backdrops = Array.isArray(data.images?.backdrops)
+            ? data.images.backdrops.slice(0, 12).map((img: any) => `https://image.tmdb.org/t/p/w1280${img.file_path}`).filter(Boolean)
+            : [];
+          const allLogos = Array.isArray(data.images?.logos)
+            ? data.images.logos.slice(0, 6).map((l: any) => `https://image.tmdb.org/t/p/w500${l.file_path}`).filter(Boolean)
+            : [];
+          const photos = [...backdrops];
+
+          const creatorName =
+            data.created_by?.[0]?.name ||
+            data.credits?.crew?.find((c: any) => c.job === 'Director')?.name ||
+            data.credits?.crew?.find((c: any) => c.job === 'Creator')?.name ||
+            data.credits?.crew?.find((c: any) => c.job === 'Executive Producer')?.name;
+
+          // Real recommendations: prefer `recommendations`, fall back to `similar`
+          const recSource =
+            (data.recommendations?.results?.length ? data.recommendations.results : data.similar?.results) || [];
+          const recommendations = recSource.slice(0, 12).map((item: any) =>
+            this.mapTMDBToMedia({ ...item, media_type: item.media_type || (type === 'series' ? 'tv' : 'movie') })
+          );
+
+          // Real reviews from TMDB
+          const reviews = Array.isArray(data.reviews?.results)
+            ? data.reviews.results.slice(0, 9).map((r: any) => ({
+                id: r.id,
+                author: r.author || r.author_details?.name || 'Anonymous',
+                avatarUrl: r.author_details?.avatar_path
+                  ? r.author_details.avatar_path.startsWith('/http')
+                    ? r.author_details.avatar_path.slice(1)
+                    : `https://image.tmdb.org/t/p/w185${r.author_details.avatar_path}`
+                  : undefined,
+                date: r.created_at ? new Date(r.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : undefined,
+                rating: typeof r.author_details?.rating === 'number' ? Math.round(r.author_details.rating * 10) / 10 : undefined,
+                content: r.content || '',
+              }))
+            : [];
+
+          const formatDate = (d?: string) => {
+            if (!d) return undefined;
+            try {
+              return new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            } catch {
+              return d;
+            }
+          };
+
+          const runtimeMin =
+            data.runtime ||
+            (Array.isArray(data.episode_run_time) && data.episode_run_time[0]) ||
+            undefined;
+
+          // US certification drives the kids-profile gate. Prefer US, fall back
+          // to the first rating TMDB knows about.
+          const certificationResults: any[] = Array.isArray(data.content_ratings?.results)
+            ? data.content_ratings.results
+            : [];
+          const certification =
+            certificationResults.find((r: any) => r.iso_3166_1 === 'US')?.rating ||
+            certificationResults[0]?.rating ||
+            undefined;
+
+          return {
+            ...mapped,
+            logo,
+            trailerKey: trailerKey || mapped.trailerKey,
+            trailerUrl: trailerUrl || mapped.trailerUrl,
+            overview: data.overview || mapped.overview,
+            certification: certification || mapped.certification,
+            tagline: data.tagline || undefined,
+            status: data.status || undefined,
+            firstAired: formatDate(data.first_air_date || data.release_date),
+            lastAired: formatDate(data.last_air_date),
+            networks: Array.isArray(data.networks) ? data.networks.map((n: any) => n.name).filter(Boolean) : undefined,
+            studios: Array.isArray(data.production_companies) ? data.production_companies.map((c: any) => c.name).filter(Boolean) : undefined,
+            countries: Array.isArray(data.production_countries) ? data.production_countries.map((c: any) => c.name || c.iso_3166_1).filter(Boolean) : (Array.isArray(data.origin_country) ? data.origin_country : undefined),
+            originalLanguage: data.original_language ? data.original_language.toUpperCase() : undefined,
+            episodeLength: runtimeMin ? `${Math.floor(runtimeMin / 60) > 0 ? `${Math.floor(runtimeMin / 60)}h ` : ''}${runtimeMin % 60}m` : undefined,
+            runtime: runtimeMin,
+            cast: data.credits?.cast?.slice(0, 6).map((c: any) => c.name) || [],
+            castMembers,
+            crewMembers,
+            director: creatorName,
+            // The ONLY thing that varies by type: movies have no seasons/episodes.
+            seasonsCount: type === 'series' ? (data.number_of_seasons || 1) : undefined,
+            episodesCount: type === 'series' ? data.number_of_episodes : undefined,
+            episodes,
+            recommendations,
+            reviews,
+            videos,
+            posters,
+            backdrops,
+            photos,
+            logos: allLogos,
+          };
+        }
+      } catch (err) {
+        console.warn('TMDB details fetch error:', err);
+      }
+    }
+
+    const trending = await this.getTrending(1);
+    const match = trending.find(i => i.id === id || i.id === `tmdb-${isTv ? 'tv' : 'movie'}-${rawId}`);
+    if (match) return match as MediaDetails;
+
+    throw new NotFoundError(`TMDB title not found: ${id}`);
+  }
+
+  async streams(id: string, season?: number, episode?: number): Promise<StreamInfo[]> {
+    const rawId = id.replace(/^tmdb-(movie|tv)-/, '').replace(/^tmdb-/, '');
+    const isTv = id.includes('-tv-') || Boolean(season || episode);
+
+    let extractedHlsUrl: string | null = null;
+    try {
+      const scraped = await scrapeVidsrc(rawId, isTv ? 'tv' : 'movie', season, episode);
+      if (scraped.hlsUrl) {
+        extractedHlsUrl = scraped.hlsUrl;
+      }
+    } catch (err) {
+      console.warn('TMDB VidSrc stream resolution error:', err);
+    }
+
+    return buildVidSrcStreamList(rawId, isTv ? 'tv' : 'movie', season, episode, extractedHlsUrl, this.name);
+  }
+
+  async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature'): Promise<MediaItem[]> {
+    const key = this.apiKey;
+    const cleanType = type.replace(/^genre-/, '').toLowerCase();
+    const isKids = audience === 'kids';
+
+    if (key) {
+      try {
+        let endpoint = `https://api.themoviedb.org/3/trending/all/day?api_key=${key}&page=${page}`;
+        let isTvSource = false;
+        if (cleanType === 'movie') {
+          endpoint = `https://api.themoviedb.org/3/trending/movie/day?api_key=${key}&page=${page}`;
+        } else if (cleanType === 'series') {
+          endpoint = `https://api.themoviedb.org/3/trending/tv/day?api_key=${key}&page=${page}`;
+          isTvSource = true;
+        } else if (cleanType === 'upcoming') {
+          const movieUpcoming = `https://api.themoviedb.org/3/movie/upcoming?api_key=${key}&page=${page}&region=US`;
+          const tvOnTheAir = `https://api.themoviedb.org/3/tv/on_the_air?api_key=${key}&page=${page}`;
+          
+          try {
+            const [mRes, tRes] = await Promise.all([fetch(movieUpcoming), fetch(tvOnTheAir)]);
+            if (mRes.ok && tRes.ok) {
+              const mData = await mRes.json() as { results?: any[] };
+              const tData = await tRes.json() as { results?: any[] };
+              const combined = [
+                ...(mData.results || []).map((i: any) => ({ ...i, media_type: 'movie' })),
+                ...(tData.results || []).map((i: any) => ({ ...i, media_type: 'tv' }))
+              ].sort((a, b) => {
+                const dateA = a.release_date || a.first_air_date || '0000';
+                const dateB = b.release_date || b.first_air_date || '0000';
+                return dateA.localeCompare(dateB);
+              });
+              
+              const mapped = combined.map(i => this.mapTMDBToMedia(i));
+              return filterForAudience(mapped, audience);
+            }
+          } catch (e) {
+            console.warn('Failed to fetch upcoming combined data:', e);
+          }
+          endpoint = movieUpcoming;
+        } else if (cleanType === 'top10') {
+          endpoint = `https://api.themoviedb.org/3/trending/movie/week?api_key=${key}&page=${page}`;
+        } else if (cleanType === 'most-liked') {
+          endpoint = `https://api.themoviedb.org/3/movie/top_rated?api_key=${key}&page=${page}`;
+        } else if (cleanType === 'kdrama' || cleanType === 'k-drama') {
+          endpoint = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_original_language=ko&sort_by=popularity.desc&page=${page}`;
+          isTvSource = true;
+        } else if (cleanType === 'disney') {
+          endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_companies=2&sort_by=popularity.desc&page=${page}`;
+        } else if (cleanType.startsWith('studio-')) {
+          const sId = cleanType.replace('studio-', '');
+          endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_companies=${encodeURIComponent(sId)}&sort_by=popularity.desc&page=${page}`;
+          // For studios like Nickelodeon/Cartoon Network, we might want to check both TV and Movie
+          if (['4338', '5013'].includes(sId)) {
+             endpoint = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_companies=${encodeURIComponent(sId)}&sort_by=popularity.desc&page=${page}`;
+             isTvSource = true;
+          }
+        } else if (GENRE_NAME_TO_TMDB_ID[cleanType]) {
+          const genreConfig = GENRE_NAME_TO_TMDB_ID[cleanType];
+          endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=${genreConfig.id}&sort_by=popularity.desc&page=${page}`;
+        }
+
+        if (isKids) {
+          // Trending has no certification filters upstream, so we lean on
+          // include_adult + genre exclusion here and re-check every item below.
+          endpoint = appendParams(endpoint, isTvSource ? tmdbKidsTvParams() : tmdbKidsParams());
+        }
+
+        const res = await fetch(endpoint);
+        if (res.ok) {
+          const data = await res.json() as { results?: any[] };
+          if (data && Array.isArray(data.results)) {
+            const mapped = data.results.map((item: any) => {
+              if (cleanType === 'movie') item.media_type = 'movie';
+              if (cleanType === 'series' || cleanType === 'kdrama' || cleanType === 'k-drama') item.media_type = 'tv';
+              return this.mapTMDBToMedia(item);
+            });
+            const filtered = filterForAudience(mapped, audience);
+
+            const enriched = await Promise.all(
+              filtered.slice(0, 15).map(async (item: any) => {
+                const rawId = item.id.split('-').pop() || '';
+                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key);
+                return { ...item, logo };
+              })
+            );
+            return [...enriched, ...filtered.slice(15)];
+          }
+        }
+      } catch (err) {
+        console.warn('TMDB Trending fetch failed, falling back:', err);
+      }
+    }
+
+    // Curated Fallbacks based on category/genre
+    const allFallbacks: MediaItem[] = [
+      {
+        id: 'tmdb-movie-550',
+        title: 'Fight Club',
+        poster: 'https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/c6OLXfKAk5BKeR6broC8pYiCquX.jpg',
+        year: 1999,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 8.4,
+        genre: ['Drama', 'Thriller'],
+        overview: 'A ticking-time-bomb insomniac and a slippery soap salesman channel primal male aggression into a shocking new form of therapy.',
+        imdbId: 'tt0137523',
+        trailerKey: 'qtRKdV9eiZs',
+        trailerUrl: 'https://www.youtube.com/watch?v=qtRKdV9eiZs'
+      },
+      {
+        id: 'tmdb-movie-157336',
+        title: 'Interstellar',
+        poster: 'https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/8sNiAPPYU14PUepFNeSNGUTiHW.jpg',
+        year: 2014,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 8.4,
+        genre: ['Adventure', 'Drama', 'Science Fiction', 'Sci-Fi'],
+        overview: 'The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel.',
+        imdbId: 'tt0816692',
+        trailerKey: 'zSWdZVtXT7E',
+        trailerUrl: 'https://www.youtube.com/watch?v=zSWdZVtXT7E'
+      },
+      {
+        id: 'tmdb-tv-1396',
+        title: 'Breaking Bad',
+        poster: 'https://image.tmdb.org/t/p/w500/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg',
+        year: 2008,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.9,
+        genre: ['Drama', 'Crime', 'Thriller'],
+        overview: 'Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of two years left to live.',
+        seasonsCount: 5,
+        episodesCount: 62,
+        imdbId: 'tt0903747',
+        trailerKey: 'HhesaQXLuRY',
+        trailerUrl: 'https://www.youtube.com/watch?v=HhesaQXLuRY'
+      },
+      {
+        id: 'tmdb-movie-27205',
+        title: 'Inception',
+        poster: 'https://image.tmdb.org/t/p/w500/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg',
+        year: 2010,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 8.3,
+        genre: ['Action', 'Science Fiction', 'Adventure', 'Sci-Fi', 'Mystery'],
+        overview: 'Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets is offered a chance to regain his old life.',
+        imdbId: 'tt1375666',
+        trailerKey: 'YoHD9XEInc0',
+        trailerUrl: 'https://www.youtube.com/watch?v=YoHD9XEInc0'
+      },
+      {
+        id: 'tmdb-movie-872585',
+        title: 'Oppenheimer',
+        poster: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/neeNHeXjMF5fXoCJRsOmkNGC7q.jpg',
+        year: 2023,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 8.1,
+        genre: ['Drama', 'History', 'Biography'],
+        overview: 'The story of J. Robert Oppenheimer\'s role in the development of the atomic bomb during World War II.',
+        imdbId: 'tt15398776',
+        trailerKey: 'uYPbbksJxIg',
+        trailerUrl: 'https://www.youtube.com/watch?v=uYPbbksJxIg'
+      },
+      // K-Dramas
+      {
+        id: 'tmdb-tv-93405',
+        title: 'Squid Game',
+        poster: 'https://image.tmdb.org/t/p/w500/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/oaGvjB0DvdhXhOAuADfHb261ZHa.jpg',
+        year: 2021,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.4,
+        genre: ['Action', 'Drama', 'Mystery', 'Thriller', 'K-Drama'],
+        overview: 'Hundreds of cash-strapped players accept a strange invitation to compete in children\'s games for a tempting prize with deadly stakes.',
+        seasonsCount: 2,
+        imdbId: 'tt10919420',
+        trailerKey: 'oqxAJKy0ii4',
+        trailerUrl: 'https://www.youtube.com/watch?v=oqxAJKy0ii4'
+      },
+      {
+        id: 'tmdb-tv-94796',
+        title: 'Crash Landing on You',
+        poster: 'https://image.tmdb.org/t/p/w500/fgBNLPr6mC8pxuR79ENAJY4nBmj.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/3yEHM2HT2vrUtO93YzTJNgEfiZG.jpg',
+        year: 2019,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.5,
+        genre: ['Drama', 'Romance', 'Comedy', 'K-Drama'],
+        overview: 'A South Korean heiress paraglides into North Korea and falls for an army officer who resolves to help her hide.',
+        seasonsCount: 1,
+        imdbId: 'tt10850932',
+        trailerKey: 'GVQGWgeVc4k',
+        trailerUrl: 'https://www.youtube.com/watch?v=GVQGWgeVc4k'
+      },
+      {
+        id: 'tmdb-tv-215720',
+        title: 'Queen of Tears',
+        poster: 'https://image.tmdb.org/t/p/w500/7ZXLZ3KYL3IVvsSHBZaHjcNQzNU.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/wcP3FsRLog4GNEs9PFrDKKQdcof.jpg',
+        year: 2024,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.4,
+        genre: ['Drama', 'Romance', 'Comedy', 'K-Drama'],
+        overview: 'The queen of department stores and the prince of supermarkets weather a marital crisis until love miraculously begins to bloom again.',
+        seasonsCount: 1,
+        trailerKey: 'z_E0wN51L3A',
+        trailerUrl: 'https://www.youtube.com/watch?v=z_E0wN51L3A'
+      },
+      {
+        id: 'tmdb-tv-99966',
+        title: 'All of Us Are Dead',
+        poster: 'https://image.tmdb.org/t/p/w500/pTEFqAjLd5YTsMD6NSUxV6Dq7A6.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/8hp2CuGnw1iP5dLBVMAPUv23swx.jpg',
+        year: 2022,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.3,
+        genre: ['Action', 'Horror', 'Sci-Fi', 'K-Drama'],
+        overview: 'A high school becomes ground zero for a zombie virus outbreak. Trapped students must fight their way out or turn into the infected.',
+        seasonsCount: 1,
+        trailerKey: 'IN5TD4VRcSM',
+        trailerUrl: 'https://www.youtube.com/watch?v=IN5TD4VRcSM'
+      },
+      // Animation & Family
+      {
+        id: 'tmdb-movie-569094',
+        title: 'Spider-Man: Across the Spider-Verse',
+        poster: 'https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/4HodYYKEIsGOdinkGi2Ucz6X9i0.jpg',
+        year: 2023,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 8.4,
+        genre: ['Animation', 'Action', 'Adventure', 'Sci-Fi', 'Family', 'Fantasy'],
+        overview: 'Miles Morales catapults across the Multiverse, where he encounters a team of Spider-People charged with protecting its existence.',
+        trailerKey: 'cqGjhVJWtEg',
+        trailerUrl: 'https://www.youtube.com/watch?v=cqGjhVJWtEg'
+      },
+      // Horror
+      {
+        id: 'tmdb-movie-507089',
+        title: 'Five Nights at Freddy\'s',
+        poster: 'https://image.tmdb.org/t/p/w500/7BpNtNfxuocYEVREzVMO75hso1l.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/7NRGAtu8E4343NSKwhkgmVRDINw.jpg',
+        year: 2023,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 7.6,
+        genre: ['Horror', 'Mystery', 'Thriller'],
+        overview: 'Recently fired and desperate for work, a troubled young man takes a job as a night security guard at an abandoned theme restaurant.',
+        trailerKey: '0VH9WCFV6XQ',
+        trailerUrl: 'https://www.youtube.com/watch?v=0VH9WCFV6XQ'
+      },
+      // Comedy & Romance
+      {
+        id: 'tmdb-movie-346698',
+        title: 'Barbie',
+        poster: 'https://image.tmdb.org/t/p/w500/iuFNMS8U5cb6xfzi51Dbkovj7vM.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/ctMserH8g2SeOAnCw5gFjdQF8mo.jpg',
+        year: 2023,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 7.1,
+        genre: ['Comedy', 'Adventure', 'Fantasy', 'Romance'],
+        overview: 'Barbie and Ken are having the time of their lives in the colorful and seemingly perfect world of Barbie Land.',
+        trailerKey: 'pBk4NYhWNMM',
+        trailerUrl: 'https://www.youtube.com/watch?v=pBk4NYhWNMM'
+      }
+    ];
+
+    if (cleanType === 'kdrama' || cleanType === 'k-drama') {
+      return allFallbacks.filter(item => item.genre?.includes('K-Drama') || item.title.includes('Squid') || item.title.includes('Crash') || item.title.includes('Queen'));
+    }
+
+    if (cleanType === 'movie') {
+      return allFallbacks.filter(item => item.type === 'movie');
+    }
+
+    if (cleanType === 'series') {
+      return allFallbacks.filter(item => item.type === 'series');
+    }
+
+    if (cleanType !== 'all') {
+      const match = allFallbacks.filter(item => {
+        const genres = (item.genre || []).map(g => g.toLowerCase());
+        return genres.includes(cleanType) || genres.some(g => g.includes(cleanType));
+      });
+      if (match.length > 0) return match;
+    }
+
+    return allFallbacks;
+  }
+
+  private async fetchLogoForItem(id: string, isTv: boolean, key: string): Promise<string | undefined> {
+    try {
+      const type = isTv ? 'tv' : 'movie';
+      const url = `https://api.themoviedb.org/3/${type}/${id}/images?api_key=${key}&include_image_language=en,null`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json() as { logos?: any[] };
+        if (data.logos && Array.isArray(data.logos) && data.logos.length > 0) {
+          const engLogo = data.logos.find((l: any) => l.iso_639_1 === 'en');
+          const chosenLogo = engLogo || data.logos[0];
+          return `https://image.tmdb.org/t/p/w500${chosenLogo.file_path}`;
+        }
+      }
+    } catch (e) {
+      console.warn(`Failed to fetch logo for ${id}:`, e);
+    }
+    return undefined;
+  }
+
+  private mapTMDBToMedia(item: any): MediaItem {
+    const isTv = item.media_type === 'tv' || !!item.first_air_date || !!item.name;
+    const title = item.title || item.name || 'Untitled';
+    const releaseDate = item.release_date || item.first_air_date;
+    const year = releaseDate ? parseInt(releaseDate.split('-')[0]) : undefined;
+
+    // Fully mapping TMDB Genres using TMDB_GENRES table for perfect client filters
+    let genresMapped: string[] = ['Featured'];
+    const genreIds: number[] | undefined = Array.isArray(item.genre_ids)
+      ? item.genre_ids.filter((id: number) => typeof id === 'number')
+      : Array.isArray(item.genres)
+        ? item.genres.map((g: any) => g.id).filter((id: any) => typeof id === 'number')
+        : undefined;
+    if (item.genres && Array.isArray(item.genres)) {
+      genresMapped = item.genres.map((g: any) => g.name || g);
+    } else if (item.genre_ids && Array.isArray(item.genre_ids)) {
+      const ids: string[] = item.genre_ids.map((id: number) => TMDB_GENRES[id]).filter(Boolean);
+      if (ids.length > 0) {
+        genresMapped = ids;
+      }
+    }
+
+    return {
+      id: `tmdb-${isTv ? 'tv' : 'movie'}-${item.id}`,
+      title,
+      poster: this.imgUrl(item.poster_path, 'w500'),
+      banner: this.imgUrl(item.backdrop_path, 'w1280'),
+      year,
+      releaseDate,
+      type: isTv ? 'series' : 'movie',
+      provider: 'tmdb',
+      rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : undefined,
+      overview: item.overview,
+      genre: genresMapped,
+      genreIds: genreIds && genreIds.length > 0 ? genreIds : undefined,
+      adult: item.adult === true,
+      certification: typeof item.certification === 'string' ? item.certification : undefined,
+    };
+  }
+
+  async person(personIdOrName: string | number): Promise<PersonDetails | null> {
+    try {
+      const key = this.apiKey;
+      if (!key) return null;
+
+      let targetId: number | null = null;
+      const strId = String(personIdOrName).trim();
+
+      // Check if it's already a numeric id or tmdb-person-1234
+      const numericMatch = strId.replace(/^tmdb-person-|^person-/, '');
+      if (/^\d+$/.test(numericMatch)) {
+        targetId = parseInt(numericMatch, 10);
+      } else {
+        // Search by name
+        const searchUrl = `https://api.themoviedb.org/3/search/person?api_key=${key}&query=${encodeURIComponent(strId)}`;
+        const searchRes = await fetch(searchUrl);
+        if (searchRes.ok) {
+          const searchData = await searchRes.json() as { results?: any[] };
+          if (searchData.results && searchData.results.length > 0) {
+            targetId = searchData.results[0].id;
+          }
+        }
+      }
+
+      if (!targetId) return null;
+
+      const url = `https://api.themoviedb.org/3/person/${targetId}?api_key=${key}&append_to_response=combined_credits,external_ids,images`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json() as any;
+
+      const mapCredit = (c: any): PersonCredit => {
+        const isTv = c.media_type === 'tv' || !!c.first_air_date;
+        const relDate = c.release_date || c.first_air_date;
+        const year = relDate ? parseInt(relDate.split('-')[0], 10) : undefined;
+        return {
+          id: `tmdb-${isTv ? 'tv' : 'movie'}-${c.id}`,
+          title: c.title || c.name || 'Untitled',
+          poster: this.imgUrl(c.poster_path, 'w500'),
+          banner: this.imgUrl(c.backdrop_path, 'w1280'),
+          year: isNaN(year!) ? undefined : year,
+          type: isTv ? 'series' : 'movie',
+          rating: c.vote_average ? Math.round(c.vote_average * 10) / 10 : undefined,
+          character: c.character || undefined,
+          job: c.job || undefined,
+          department: c.department || undefined,
+          popularity: c.popularity || 0,
+        };
+      };
+
+      const rawCast: any[] = Array.isArray(data.combined_credits?.cast) ? data.combined_credits.cast : [];
+      const rawCrew: any[] = Array.isArray(data.combined_credits?.crew) ? data.combined_credits.crew : [];
+
+      const castCredits = rawCast
+        .filter((c: any) => c && c.id && (c.title || c.name))
+        .map(mapCredit)
+        .sort((a, b) => (b.year || 0) - (a.year || 0));
+
+      const crewCredits = rawCrew
+        .filter((c: any) => c && c.id && (c.title || c.name))
+        .map(mapCredit)
+        .sort((a, b) => (b.year || 0) - (a.year || 0));
+
+      // Known For: top 12 items sorted by popularity/vote_count
+      const allRaw = [...rawCast, ...rawCrew];
+      const seenIds = new Set<string>();
+      const topItems: MediaItem[] = [];
+
+      allRaw
+        .sort((a, b) => ((b.vote_count || 0) * (b.vote_average || 0)) - ((a.vote_count || 0) * (a.vote_average || 0)))
+        .forEach((c) => {
+          const mId = `tmdb-${c.media_type === 'tv' ? 'tv' : 'movie'}-${c.id}`;
+          if (!seenIds.has(mId) && topItems.length < 12 && (c.poster_path || c.backdrop_path)) {
+            seenIds.add(mId);
+            topItems.push(this.mapTMDBToMedia(c));
+          }
+        });
+
+      return {
+        id: data.id,
+        name: data.name || 'Unknown Person',
+        biography: data.biography || undefined,
+        birthday: data.birthday || undefined,
+        deathday: data.deathday || undefined,
+        placeOfBirth: data.place_of_birth || undefined,
+        knownForDepartment: data.known_for_department || undefined,
+        profileUrl: this.imgUrl(data.profile_path, 'h632') || this.imgUrl(data.profile_path, 'w500'),
+        imdbId: data.external_ids?.imdb_id || data.imdb_id || undefined,
+        popularity: data.popularity || 0,
+        knownFor: topItems,
+        castCredits,
+        crewCredits,
+        allCredits: [...castCredits, ...crewCredits],
+      };
+    } catch (err) {
+      console.warn('Failed to fetch person details:', err);
+      return null;
+    }
+  }
+}

@@ -1,0 +1,87 @@
+import type { SearchResponse, MediaDetails, StreamsResponse, ProviderInfo, TasteResponse, MaturityAudience } from '../types.js';
+
+const FETCH_TIMEOUT = 10_000;
+
+function timeoutSignal(): AbortSignal {
+  return AbortSignal.timeout(FETCH_TIMEOUT);
+}
+
+export async function fetchProviders(): Promise<ProviderInfo[]> {
+  const res = await fetch('/api/providers', { signal: timeoutSignal() });
+  if (!res.ok) throw new Error('Failed to fetch providers');
+  return res.json();
+}
+
+export async function fetchSearch(
+  query: string,
+  provider = 'all',
+  page = 1,
+  category = 'all',
+  audience: MaturityAudience = 'mature'
+): Promise<SearchResponse> {
+  const params = new URLSearchParams({ q: query, provider, page: page.toString(), category, audience });
+  const res = await fetch(`/api/search?${params.toString()}`, { signal: timeoutSignal() });
+  if (!res.ok) throw new Error('Search failed');
+  return res.json();
+}
+
+/** Real TMDB posters for the onboarding "What are you in the mood for?" step. */
+export async function fetchTaste(
+  count = 8,
+  audience: MaturityAudience = 'mature',
+  seed = ''
+): Promise<TasteResponse> {
+  const params = new URLSearchParams({ count: String(count), audience });
+  if (seed) params.set('seed', seed);
+  const res = await fetch(`/api/taste?${params.toString()}`, { signal: timeoutSignal() });
+  if (!res.ok) throw new Error('Failed to load taste picks');
+  return res.json();
+}
+
+export async function fetchDetails(provider: string, id: string, season?: number): Promise<MediaDetails> {
+  const url = `/api/details/${provider}/${id}${season !== undefined ? `?season=${season}` : ''}`;
+  const res = await fetch(url, { signal: timeoutSignal() });
+  if (!res.ok) throw new Error('Failed to fetch details');
+  return res.json();
+}
+
+export async function fetchTrailer(provider: string, id: string): Promise<{ id: string; title: string; trailerKey?: string; trailerUrl?: string; videos?: import('../types.js').VideoItem[] }> {
+  const url = `/api/trailer/${provider}/${id}`;
+  const res = await fetch(url, { signal: timeoutSignal() });
+  if (!res.ok) throw new Error('Failed to fetch trailer');
+  return res.json();
+}
+
+export async function fetchStreams(
+  provider: string,
+  id: string,
+  season?: number,
+  episode?: number
+): Promise<StreamsResponse> {
+  const params = new URLSearchParams();
+  if (season !== undefined) params.set('season', season.toString());
+  if (episode !== undefined) params.set('episode', episode.toString());
+
+  const url = `/api/streams/${provider}/${id}${params.toString() ? `?${params.toString()}` : ''}`;
+  const res = await fetch(url, { signal: timeoutSignal() });
+  if (!res.ok) throw new Error('Failed to fetch streams');
+  return res.json();
+}
+
+export async function fetchCollections(): Promise<{ collections: import('../types.js').MovieCollection[] }> {
+  const res = await fetch('/api/collections', { signal: timeoutSignal() });
+  if (!res.ok) return { collections: [] };
+  return res.json();
+}
+
+export async function fetchCollectionDetails(id: string): Promise<import('../types.js').MovieCollection | null> {
+  const res = await fetch(`/api/collection/${id}`, { signal: timeoutSignal() });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function fetchPersonDetails(id: string | number): Promise<import('../types.js').PersonDetails | null> {
+  const res = await fetch(`/api/person/${encodeURIComponent(String(id))}`, { signal: timeoutSignal() });
+  if (!res.ok) return null;
+  return res.json();
+}

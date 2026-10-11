@@ -1,0 +1,84 @@
+import express, { Request, Response } from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+import { registerWorkerRoutes } from './src/worker/index.js';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+
+function parsePort(raw: string | undefined): number {
+  if (!raw) return 3000;
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n <= 0 || n > 65535) {
+    console.warn(`[server] Invalid PORT=${JSON.stringify(raw)} — falling back to 3000.`);
+    return 3000;
+  }
+  return n;
+}
+
+const PORT = parsePort(process.env.PORT);
+
+app.use(express.json());
+
+// Enable CORS for API routes
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
+// Register worker API routes (/api/search, /api/details, /api/streams, /api/proxy, /api/providers, /api/health)
+registerWorkerRoutes(app);
+
+// Vite middleware for development or Static serve for production
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(path.join(__dirname, 'dist')));
+  // Express 4: '*' is the wildcard. Express 5: '/*splat'.
+  // Detect version by major and use the correct pattern.
+  const expressMajor = Number((express as unknown as { version?: string }).version?.split('.')[0] || '4');
+  const wildcard = expressMajor >= 5 ? '/*splat' : '*';
+  app.get(wildcard, (req: Request, res: Response) => {
+    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  });
+} else {
+  const { createServer: createViteServer } = await import('vite');
+  const vite = await createViteServer({
+    server: { middlewareMode: true },
+    appType: 'custom',
+  });
+  app.use(vite.middlewares);
+  const devHandler = async (req: Request, res: Response, next: (e?: unknown) => void) => {
+    // Only handle non-API GETs here; let /api/* fall through to 404 JSON if unmatched.
+    if (req.method !== 'GET' || req.originalUrl.startsWith('/api/')) {
+      next();
+      return;
+    }
+    try {
+      const url = req.originalUrl;
+      const fs = await import('fs');
+      const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
+      const template = await vite.transformIndexHtml(url, indexHtml);
+      res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+    } catch (e) {
+      vite.ssrFixStacktrace(e as Error);
+      next(e);
+    }
+  };
+  // No path = matches all (works on Express 4 and 5). Method/query guard above
+  // prevents API routes from being swallowed.
+  app.use(devHandler);
+}
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`INVENIO Express Worker Server running on http://0.0.0.0:${PORT}`);
+});

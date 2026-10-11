@@ -1,0 +1,853 @@
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import Hls from 'hls.js';
+import { 
+  ArrowLeft, 
+  Shield, 
+  Tv, 
+  AlertCircle, 
+  Play, 
+  Info, 
+  Users, 
+  Server, 
+  SkipForward, 
+  SkipBack,
+  Clock,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  Check,
+  X,
+  RotateCcw,
+  WifiOff
+} from 'lucide-react';
+import type { StreamInfo, MediaItem, Episode, MediaDetails } from '../types.js';
+import { fetchDetails, fetchStreams } from '../lib/api.js';
+import { saveWatchProgress } from '../../utils/storage.js';
+import { getProfileData, saveProfileData, type ProfileData } from '../lib/profiles.js';
+import { LoaderOne } from '../../components/ui/loader.js';
+import { ScopedPlayer } from './ScopedPlayer.js';
+
+// Extended MediaItem for continue watching with progress info
+interface ContinueWatchingItem extends MediaItem {
+  currentTime: number;
+  duration: number;
+  episodeId?: string;
+  seasonNumber?: number;
+  episodeNumber?: number;
+  lastWatchedAt: number;
+}
+
+interface VideoPlayerProps {
+  media: MediaItem;
+  streams: StreamInfo[];
+  initialEpisode?: Episode | null;
+  onBack: () => void;
+  profileId: string | null;
+}
+
+export const VideoPlayer: React.FC<VideoPlayerProps> = ({
+  media,
+  streams,
+  initialEpisode,
+  onBack,
+  profileId,
+}) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hlsRef = useRef<Hls | null>(null);
+  const episodeScrollRef = useRef<HTMLDivElement | null>(null);
+  const loadedRef = useRef(false);
+  const mediaErrRef = useRef(0);
+  const netErrRef = useRef(0);
+  const reqSeqRef = useRef(0);
+  const lastSaveRef = useRef(0);
+  const [needsGesture, setNeedsGesture] = useState(false);
+
+  const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
+    const n = v ?? fallback;
+    if (!Number.isFinite(n)) return fallback;
+    const i = Math.floor(n);
+    if (i < 0 || i > 99) return fallback;
+    return i;
+  };
+
+  // Active Stream State
+  const [currentStreams, setCurrentStreams] = useState<StreamInfo[]>(streams);
+  const [selectedStreamIndex, setSelectedStreamIndex] = useState(0);
+  const [isUseProxy, setIsUseProxy] = useState(false);
+  const [isLoadingStream, setIsLoadingStream] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [triedStreamIndices, setTriedStreamIndices] = useState<Set<number>>(new Set());
+  const [isAutoSwitching, setIsAutoSwitching] = useState(false);
+
+  const activeStream = currentStreams[selectedStreamIndex] || currentStreams[0];
+
+  // TV Series & Episode Navigation State
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [activeSeason, setActiveSeason] = useState<number>(() =>
+    clampSeasonEp(initialEpisode?.seasonNumber, 1) === 0 ? 1 : clampSeasonEp(initialEpisode?.seasonNumber, 1)
+  );
+  const [activeEpisode, setActiveEpisode] = useState<Episode | null>(initialEpisode || null);
+  const [seasonsCount, setSeasonsCount] = useState<number>(media.seasonsCount || 1);
+  const [mediaDetails, setMediaDetails] = useState<MediaDetails | null>(null);
+  const [isLoadingEpisodes, setIsLoadingEpisodes] = useState(false);
+
+  const isSeries = media.type === 'series';
+
+  // Update stream list when prop changes
+  useEffect(() => {
+    setCurrentStreams(streams);
+    setSelectedStreamIndex(0);
+    setTriedStreamIndices(new Set());
+    setIsAutoSwitching(false);
+  }, [streams]);
+
+  // Auto-switch to next available stream on error
+  const tryNextStream = useCallback(() => {
+    const availableIndices = currentStreams
+      .map((_, idx) => idx)
+      .filter(idx => idx !== selectedStreamIndex && !triedStreamIndices.has(idx));
+    
+    if (availableIndices.length > 0) {
+      const nextIndex = availableIndices[0];
+      setTriedStreamIndices(prev => new Set(prev).add(selectedStreamIndex));
+      setSelectedStreamIndex(nextIndex);
+      setIsAutoSwitching(true);
+      setIsLoadingStream(true);
+      setErrorMsg(null);
+    } else {
+      setErrorMsg('All streaming mirrors are currently unavailable. Please try again later.');
+      setIsAutoSwitching(false);
+      setIsLoadingStream(false);
+    }
+  }, [currentStreams, selectedStreamIndex, triedStreamIndices]);
+
+  // Reset tried streams when episode changes
+  useEffect(() => {
+    setTriedStreamIndices(new Set());
+    setIsAutoSwitching(false);
+  }, [activeEpisode, media.id]);
+
+  const isIframe = useMemo(() => {
+    if (!activeStream) return false;
+    // Check explicit type/format fields first — authoritative when present.
+    if (activeStream.type === 'iframe' || activeStream.format === 'iframe') return true;
+    if (
+      activeStream.type === 'hls' || activeStream.type === 'mp4' || activeStream.type === 'dash' ||
+      activeStream.format === 'hls' || activeStream.format === 'mp4' || activeStream.format === 'm3u8'
+    ) {
+      return false;
+    }
+    // Fall back to extension regex for direct files, then embed markers.
+    const url = activeStream.url || '';
+    if (/\.(m3u8|mp4|mpd)(\?|#|$)/i.test(url)) return false;
+    return (
+      url.includes('/embed/') ||
+      url.includes('vidlink.pro') ||
+      url.includes('autoembed.cc') ||
+      url.includes('2embed.cc') ||
+      url.includes('embed.su') ||
+      url.includes('videasy.net')
+    );
+  }, [activeStream]);
+
+  // Compute active stream URL (direct or proxied)
+  const activeUrl = useMemo(() => {
+    if (!activeStream?.url) return '';
+    const url = activeStream.url;
+    if (isIframe) return url;
+
+    if (isUseProxy || (activeStream.headers && Object.keys(activeStream.headers).length > 0)) {
+      const referer = activeStream.headers?.Referer || activeStream.headers?.referer || '';
+      return `/api/proxy?url=${encodeURIComponent(url)}&referer=${encodeURIComponent(referer)}`;
+    }
+    return url;
+  }, [activeStream, isUseProxy, isIframe]);
+
+  // Stable resume key per provider/media/episode (not per URL, which churns).
+  const resumeKey = useMemo(() => {
+    const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
+    return `pos_${media.provider}_${media.id}_${epNum}`;
+  }, [media.provider, media.id, activeEpisode]);
+
+  // Timeout-based fallback for iframe streams (can't detect errors cross-origin).
+  // 8s grace once the URL changes; cancelled as soon as the iframe reports load.
+  const tryNextStreamRef = useRef(tryNextStream);
+  tryNextStreamRef.current = tryNextStream;
+  useEffect(() => {
+    loadedRef.current = false;
+    if (!isIframe || !activeUrl) return;
+    const timeout = setTimeout(() => {
+      if (!loadedRef.current) {
+        tryNextStreamRef.current();
+      }
+    }, 8000);
+
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUrl]);
+
+  // Load TV show details and episodes catalog (request seq guard against races)
+  useEffect(() => {
+    let isMounted = true;
+    const seq = ++reqSeqRef.current;
+    const season = clampSeasonEp(activeSeason, 1) === 0 ? 1 : clampSeasonEp(activeSeason, 1);
+    const loadSeriesData = async () => {
+      setIsLoadingEpisodes(true);
+      try {
+        const details = await fetchDetails(media.provider, media.id, season);
+        if (!isMounted || reqSeqRef.current !== seq) return;
+        if (details) {
+          setMediaDetails(details);
+          if (details.episodes && details.episodes.length > 0) {
+            setEpisodes(details.episodes);
+            if (!activeEpisode) {
+              setActiveEpisode(details.episodes[0]);
+            }
+          }
+          if (details.seasonsCount) {
+            setSeasonsCount(details.seasonsCount);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load series details:', err);
+      } finally {
+        if (isMounted && reqSeqRef.current === seq) setIsLoadingEpisodes(false);
+      }
+    };
+
+    if (media.type === 'series') {
+      loadSeriesData();
+    } else {
+      fetchDetails(media.provider, media.id).then((details) => {
+        if (isMounted && reqSeqRef.current === seq && details) {
+          setMediaDetails(details);
+        }
+      }).catch(() => {});
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [media.id, media.provider, media.type, activeSeason]);
+
+  // Handle switching season via horizontal navigation tabs
+  const handleSeasonChange = async (seasonNum: number) => {
+    const valid = clampSeasonEp(seasonNum, activeSeason);
+    if (valid === 0) return;
+    const seq = ++reqSeqRef.current;
+    setActiveSeason(valid);
+    setIsLoadingEpisodes(true);
+    try {
+      const details = await fetchDetails(media.provider, media.id, valid);
+      if (reqSeqRef.current !== seq) return;
+      if (details?.episodes && details.episodes.length > 0) {
+        setEpisodes(details.episodes);
+        handleSelectEpisode(details.episodes[0], valid);
+      }
+    } catch (e) {
+      console.warn('Error loading new season:', e);
+    } finally {
+      if (reqSeqRef.current === seq) setIsLoadingEpisodes(false);
+    }
+  };
+
+  // Handle selecting an episode
+  const handleSelectEpisode = async (ep: Episode, seasonNum = activeSeason) => {
+    const seq = ++reqSeqRef.current;
+    const validSeason = clampSeasonEp(seasonNum, activeSeason);
+    const epNum = clampSeasonEp(ep.episodeNumber ?? ep.number, 0);
+    setActiveEpisode(ep);
+    setIsLoadingStream(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetchStreams(
+        media.provider,
+        media.id,
+        validSeason,
+        epNum
+      );
+      if (reqSeqRef.current !== seq) return;
+      if (res?.streams && res.streams.length > 0) {
+        setCurrentStreams(res.streams);
+        setSelectedStreamIndex(0);
+      } else {
+        setErrorMsg(`No active streaming links found for Episode ${epNum}.`);
+      }
+    } catch (err) {
+      if (reqSeqRef.current !== seq) return;
+      setErrorMsg('Failed to fetch episode stream links.');
+    } finally {
+      if (reqSeqRef.current === seq) setIsLoadingStream(false);
+    }
+  };
+
+  // Next and Previous Episode Handlers
+  const currentEpIndex = useMemo(() => {
+    if (!activeEpisode || episodes.length === 0) return -1;
+    const activeNum = activeEpisode.episodeNumber ?? activeEpisode.number;
+    return episodes.findIndex(
+      (ep) => (ep.episodeNumber ?? ep.number) === activeNum
+    );
+  }, [activeEpisode, episodes]);
+
+  const hasPrevEpisode = currentEpIndex > 0;
+  const hasNextEpisode = currentEpIndex >= 0 && currentEpIndex < episodes.length - 1;
+
+  const handlePrevEpisode = () => {
+    if (hasPrevEpisode) {
+      handleSelectEpisode(episodes[currentEpIndex - 1]);
+    }
+  };
+
+  const handleNextEpisode = () => {
+    if (hasNextEpisode) {
+      handleSelectEpisode(episodes[currentEpIndex + 1]);
+    }
+  };
+
+  // Setup standard HTML5 Video playback with Hls.js fallback
+  useEffect(() => {
+    if (isIframe) return;
+    const video = videoRef.current;
+    if (!video || !activeUrl) return;
+
+    setErrorMsg(null);
+    setNeedsGesture(false);
+    mediaErrRef.current = 0;
+    netErrRef.current = 0;
+
+    const teardown = () => {
+      if (hlsRef.current) {
+        try { hlsRef.current.destroy(); } catch { /* noop */ }
+        hlsRef.current = null;
+      }
+      try {
+        video.pause();
+      } catch { /* noop */ }
+      video.removeAttribute('src');
+      try { video.load(); } catch { /* noop */ }
+    };
+    teardown();
+
+    const attemptPlay = () => {
+      video.muted = true;
+      const p = video.play();
+      if (p && typeof (p as Promise<void>).catch === 'function') {
+        (p as Promise<void>).catch(() => {
+          setNeedsGesture(true);
+        });
+      }
+    };
+
+    const isHls = activeUrl.includes('.m3u8') || activeStream?.type === 'hls' || activeStream?.format === 'hls';
+    let initialTime = 0;
+    try {
+      const savedPos = localStorage.getItem(resumeKey);
+      initialTime = savedPos ? parseFloat(savedPos) : 0;
+      if (!Number.isFinite(initialTime) || initialTime < 0) initialTime = 0;
+    } catch { initialTime = 0; }
+    // Seek once metadata is available (setting currentTime earlier is ignored).
+    const seekOnce = () => {
+      if (initialTime > 0) {
+        try {
+          if (Number.isFinite(video.duration) && video.duration > 0 && initialTime < video.duration - 2) {
+            video.currentTime = initialTime;
+          } else if (!Number.isFinite(video.duration)) {
+            video.currentTime = initialTime;
+          }
+        } catch { /* noop */ }
+      }
+    };
+    video.addEventListener('loadedmetadata', seekOnce, { once: true });
+
+    if (isHls && Hls.isSupported()) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 90,
+      });
+
+      hlsRef.current = hls;
+      hls.loadSource(activeUrl);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        attemptPlay();
+        setIsLoadingStream(false);
+        setIsAutoSwitching(false);
+      });
+
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) {
+          console.warn('HLS fatal error:', data.type, data.details);
+          switch (data.type) {
+            case Hls.ErrorTypes.NETWORK_ERROR:
+              netErrRef.current += 1;
+              if (netErrRef.current <= 2) {
+                try { hls.startLoad(); } catch { /* noop */ }
+              } else if (!isUseProxy) {
+                setIsUseProxy(true);
+              } else {
+                tryNextStream();
+              }
+              break;
+            case Hls.ErrorTypes.MEDIA_ERROR:
+              mediaErrRef.current += 1;
+              if (mediaErrRef.current <= 2) {
+                try { hls.recoverMediaError(); } catch { /* noop */ }
+              } else {
+                tryNextStream();
+              }
+              break;
+            default:
+              try { hls.destroy(); } catch { /* noop */ }
+              hlsRef.current = null;
+              tryNextStream();
+              break;
+          }
+        }
+      });
+
+      return () => {
+        video.removeEventListener('loadedmetadata', seekOnce);
+        teardown();
+      };
+    } else if (video.canPlayType('application/vnd.apple.mpegurl') || !isHls) {
+      video.src = activeUrl;
+      video.muted = true;
+      attemptPlay();
+      
+      // Handle video element errors for non-HLS streams
+      const handleVideoError = () => {
+        console.warn('Video element error:', video.error);
+        if (isUseProxy) {
+          tryNextStream();
+        } else {
+          setIsUseProxy(true);
+        }
+      };
+      
+      // Reset loading state when video starts playing
+      const handlePlaying = () => {
+        setIsLoadingStream(false);
+        setIsAutoSwitching(false);
+      };
+      
+      video.addEventListener('error', handleVideoError);
+      video.addEventListener('playing', handlePlaying);
+      
+      return () => {
+        video.removeEventListener('error', handleVideoError);
+        video.removeEventListener('playing', handlePlaying);
+        video.removeEventListener('loadedmetadata', seekOnce);
+        teardown();
+      };
+    }
+
+    return () => {
+      video.removeEventListener('loadedmetadata', seekOnce);
+      teardown();
+    };
+  }, [activeUrl, activeStream]);
+
+  // Periodic watch progress saver (throttled: at most one write per 5s)
+  const handleTimeUpdate = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const cur = video.currentTime;
+    const dur = video.duration || 0;
+    if (!(dur > 0)) return;
+
+    const now = Date.now();
+    if (now - lastSaveRef.current < 5000) return;
+    lastSaveRef.current = now;
+    const epSeason = clampSeasonEp(activeEpisode?.seasonNumber ?? activeSeason, 1);
+    const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
+
+    if (resumeKey) {
+      try {
+        localStorage.setItem(resumeKey, cur.toString());
+      } catch (e) {}
+
+      saveWatchProgress(
+        media,
+        cur,
+        dur,
+        activeEpisode?.id,
+        epSeason === 0 ? 1 : epSeason,
+        epNum
+      );
+
+      // Save to profile's continueWatching
+      if (profileId) {
+        try {
+          const profileData: ProfileData = getProfileData(profileId);
+          const continueWatching = (profileData.continueWatching || []) as ContinueWatchingItem[];
+          
+          // Create the continue watching item with progress info
+          const cwItem: ContinueWatchingItem = {
+            ...media,
+            currentTime: cur,
+            duration: dur,
+            episodeId: activeEpisode?.id,
+            seasonNumber: epSeason === 0 ? 1 : epSeason,
+            episodeNumber: epNum,
+            lastWatchedAt: Date.now(),
+          };
+
+          // Remove existing entry for this media/episode
+          const filtered = continueWatching.filter(
+            (item) => item.id !== media.id || (activeEpisode?.id && item.episodeId !== activeEpisode?.id)
+          );
+          
+          // Add to front
+          const updated = [cwItem, ...filtered].slice(0, 20);
+          
+          saveProfileData(profileId, { ...profileData, continueWatching: updated });
+        } catch (e) {
+          console.warn('Failed to save continue watching to profile:', e);
+        }
+      }
+    }
+  };
+
+  const handleGesturePlay = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = false;
+    video.play().then(() => {
+      setNeedsGesture(false);
+    }).catch(() => {
+      setNeedsGesture(true);
+    });
+  };
+
+  return (
+    <div className="flex flex-col w-full min-h-screen bg-[#000000] text-white select-none" data-testid="stream-screen">
+      
+      {/* Top Header Bar */}
+      <header className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-8 py-3.5 bg-[#000000]/95 backdrop-blur-md border-b border-white/10 shadow-lg">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 active:scale-95 rounded-xl transition-all shadow-sm"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <h1 className="text-sm sm:text-base font-bold text-white font-['Outfit'] line-clamp-1">
+              {media.title}
+            </h1>
+          </div>
+        </div>
+
+        {/* Action Controls */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          {isSeries && (
+            <div className="sm:flex hidden items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
+              <button
+                disabled={!hasPrevEpisode}
+                onClick={handlePrevEpisode}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-white/10 transition-all"
+                title="Previous Episode"
+              >
+                <SkipBack className="w-4 h-4" />
+              </button>
+              <button
+                disabled={!hasNextEpisode}
+                onClick={handleNextEpisode}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-white/10 transition-all"
+                title="Next Episode"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+        
+        {/* Video Player Box */}
+        <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/10 flex items-center justify-center">
+          
+          {isLoadingStream ? (
+            <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
+              {/* Background Poster */}
+              {(media.banner || media.poster) && (
+                <div className="absolute inset-0 -z-10">
+                  <img
+                    src={media.banner || media.poster}
+                    alt={media.title}
+                    className="w-full h-full object-cover filter brightness-10 blur-xl"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/30" />
+                </div>
+              )}
+              <div className="flex flex-col items-center justify-center gap-6 max-w-md text-center relative z-10">
+                {/* Media Poster */}
+                {(media.banner || media.poster) && (
+                  <img
+                    src={media.banner || media.poster}
+                    alt={media.title}
+                    className="w-full max-w-xs aspect-[2/3] rounded-xl shadow-2xl border border-white/10 object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+                {/* Media Info */}
+                <div className="flex flex-col items-center gap-2 w-full">
+                  <h2 className="text-xl sm:text-2xl font-black text-white font-['Outfit'] leading-tight">
+                    {media.title}
+                  </h2>
+                  {activeEpisode && (
+                    <p className="text-sm text-slate-400 font-medium">
+                      Season {activeEpisode.seasonNumber ?? activeSeason} • Episode {activeEpisode.episodeNumber ?? activeEpisode.number}
+                      {activeEpisode.title && <span className="ml-2">: {activeEpisode.title}</span>}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-center gap-3 text-xs text-slate-400">
+                    <span className="px-2 py-0.5 bg-white/10 rounded-full font-semibold">
+                      {media.type === 'series' ? 'Series' : 'Movie'}
+                    </span>
+                    {media.year && <span>{media.year}</span>}
+                    {media.rating && (
+                      <span className="flex items-center gap-1 text-emerald-400 font-bold">
+                        ★ {media.rating.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {/* Loading Indicator */}
+                <div className="flex flex-col items-center gap-4 mt-2">
+                  <LoaderOne size="lg" />
+                  <p className="text-sm font-semibold text-slate-300">Resolving HD Stream...</p>
+                  <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-[#E50914] to-red-500 rounded-full animate-pulse" style={{ width: '100%' }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : errorMsg ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-black/95 z-20 gap-3">
+              <AlertCircle className="w-12 h-12 text-red-500 animate-pulse" />
+              <p className="text-sm font-bold text-slate-200 max-w-md">{errorMsg}</p>
+              <div className="flex items-center gap-3 mt-2">
+                <button
+                  onClick={() => setIsUseProxy(!isUseProxy)}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition-all shadow-md active:scale-95"
+                >
+                  {isUseProxy ? 'Try Direct Connection' : 'Try Proxy Connection'}
+                </button>
+              </div>
+              {isAutoSwitching && (
+                <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
+                  <RotateCcw className="w-4 h-4 animate-spin" />
+                  <span>Auto-switching to next mirror...</span>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* Video Player Element */}
+          {isIframe ? (
+            <ScopedPlayer 
+              embedUrl={activeUrl} 
+              onLoad={() => {
+                loadedRef.current = true;
+                setIsLoadingStream(false);
+                setIsAutoSwitching(false);
+              }}
+            />
+          ) : (
+            <>
+            <video
+              ref={videoRef}
+              controls
+              autoPlay
+              muted
+              playsInline
+              crossOrigin="anonymous"
+              poster={media.banner || media.poster}
+              onTimeUpdate={handleTimeUpdate}
+              className="w-full h-full object-contain bg-black focus:outline-none"
+            />
+            {needsGesture && (
+              <button
+                onClick={handleGesturePlay}
+                className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/70 text-white"
+                aria-label="Tap to play with sound"
+              >
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 border border-white/20">
+                  <Play className="w-7 h-7" />
+                </span>
+                <span className="text-sm font-bold">Tap to play with sound</span>
+              </button>
+            )}
+            </>
+          )}
+        </div>
+
+        {/* Automatic Stream Status Indicator */}
+        {currentStreams.length > 1 && (
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 px-4 py-3 bg-[#141215] border border-white/[0.08] rounded-2xl text-xs sm:text-sm font-black text-[#e1e0ea] shadow-md">
+              <Server className={`w-4 h-4 text-[#E50914] ${isAutoSwitching ? 'animate-spin' : ''}`} />
+              <span>
+                {isAutoSwitching ? (
+                  <>
+                    <RotateCcw className="w-4 h-4 inline-block animate-spin mr-1" />
+                    Auto-switching to mirror {selectedStreamIndex + 1} of {currentStreams.length}...
+                  </>
+                ) : (
+                  <>Mirror {selectedStreamIndex + 1} of {currentStreams.length}</>
+                )}
+              </span>
+            </div>
+            {isAutoSwitching && (
+              <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                <WifiOff className="w-3 h-3" />
+                Trying next mirror automatically...
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Series Stream Navigation Tabs (as shown in images one.png and two.png) */}
+        {isSeries && (
+          <div className="flex flex-col gap-6">
+            
+            {/* 1. Season Navigation Tabs (exact style as in image one.png) */}
+            {seasonsCount > 1 && (
+              <div className="flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto pb-1 scrollbar-none">
+                {Array.from({ length: seasonsCount }, (_, i) => i + 1).map((sNum, idx) => {
+                  const isSelected = activeSeason === sNum;
+
+                  // Exact asymmetrical rounding from one.png
+                  let borderRoundness = 'rounded-[16px] sm:rounded-[18px]';
+                  if (idx === 0) {
+                    borderRoundness = 'rounded-l-[32px] sm:rounded-l-[36px] rounded-r-[16px] sm:rounded-r-[18px]';
+                  }
+
+                  return (
+                    <button
+                      key={sNum}
+                      onClick={() => handleSeasonChange(sNum)}
+                      className={`px-6 sm:px-8 py-3.5 sm:py-4 text-sm sm:text-base font-bold tracking-wide transition-all duration-300 whitespace-nowrap shrink-0 ${borderRoundness} ${
+                        isSelected
+                          ? 'bg-[#2f2740] text-white border-[2.5px] border-[#816da8] shadow-[0_8px_24px_rgba(129,109,168,0.32)] scale-[1.02]'
+                          : 'bg-[#1c1a25] text-[#e1e0ea] hover:text-white border border-white/[0.04] hover:bg-[#252233]'
+                      }`}
+                    >
+                      <span>Season {sNum}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* 2. Episode Navigation Tabs (exact capsule navigation design from one.png) */}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
+                  Select Episode
+                </h3>
+                <span className="text-xs font-semibold text-slate-400">
+                  {episodes.length} Episodes available
+                </span>
+              </div>
+
+              {isLoadingEpisodes ? (
+                <div className="flex items-center justify-center py-8 gap-2">
+                  <LoaderOne size="sm" />
+                  <span className="text-xs text-slate-400">Loading episodes...</span>
+                </div>
+              ) : (
+                <div
+                  ref={episodeScrollRef}
+                  className="flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto pb-3 pt-1 scrollbar-none scroll-smooth"
+                >
+                  {episodes.map((ep, idx) => {
+                    const epNum = clampSeasonEp(ep.episodeNumber ?? ep.number, 0);
+                    const isSelected = (activeEpisode?.episodeNumber ?? activeEpisode?.number) === epNum;
+                    const epFormatted = String(epNum).padStart(2, '0');
+
+                    // Exact asymmetrical rounding from one.png
+                    let borderRoundness = 'rounded-[16px] sm:rounded-[18px]';
+                    if (idx === 0) {
+                      borderRoundness = 'rounded-l-[32px] sm:rounded-l-[36px] rounded-r-[16px] sm:rounded-r-[18px]';
+                    }
+
+                    return (
+                      <button
+                        key={ep.id || epNum}
+                        onClick={() => handleSelectEpisode(ep)}
+                        className={`px-6 sm:px-8 py-3.5 sm:py-4 text-sm sm:text-base font-bold tracking-wide transition-all duration-300 whitespace-nowrap shrink-0 flex items-center justify-center gap-2.5 ${borderRoundness} ${
+                          isSelected
+                            ? 'bg-[#281316] text-white border-[2.5px] border-[#E50914] shadow-[0_0_24px_rgba(229,9,20,0.4)] scale-[1.02]'
+                            : 'bg-[#1c181a] text-[#e1e0ea] hover:text-white border border-white/[0.04] hover:bg-[#281c1f]'
+                        }`}
+                        title={ep.title || `Episode ${epNum}`}
+                      >
+                        <span>EP {epFormatted}</span>
+                        {/* Authentic smooth equalizer audio wave animation on the right */}
+                        {isSelected && (
+                          <span className="inline-flex items-end justify-center gap-[2.5px] h-4 w-3.5 shrink-0 pl-0.5" aria-hidden="true">
+                            <span className="w-[2.5px] bg-[#E50914] rounded-full animate-[eqBar1_0.8s_ease-in-out_infinite]" />
+                            <span className="w-[2.5px] bg-[#E50914] rounded-full animate-[eqBar2_0.8s_ease-in-out_infinite]" />
+                            <span className="w-[2.5px] bg-[#E50914] rounded-full animate-[eqBar3_0.8s_ease-in-out_infinite]" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Mobile-only Season/Episode and Navigation Panel (exactly under Select Episode scroll list) */}
+            {activeEpisode && (
+              <div className="flex sm:hidden items-center justify-between bg-[#141215] border border-white/[0.06] rounded-2xl p-4.5 mt-2 shadow-inner">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[10px] text-slate-500 font-bold tracking-wider uppercase">Active Episode</span>
+                  <span className="text-xs font-black text-[#e1e0ea] font-['Outfit']">
+                    Season {activeSeason} : Episode {activeEpisode.episodeNumber ?? activeEpisode.number}
+                  </span>
+                </div>
+
+                {/* Prev & Next episode navigation buttons on mobile */}
+                <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
+                  <button
+                    disabled={!hasPrevEpisode}
+                    onClick={handlePrevEpisode}
+                    className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-white/10 active:scale-95 transition-all"
+                    title="Previous Episode"
+                  >
+                    <SkipBack className="w-4 h-4" />
+                  </button>
+                  <button
+                    disabled={!hasNextEpisode}
+                    onClick={handleNextEpisode}
+                    className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-white/10 active:scale-95 transition-all"
+                    title="Next Episode"
+                  >
+                    <SkipForward className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </div>
+        )}
+
+      </main>
+
+    </div>
+  );
+};
+
+export const NormalChromePlayer = VideoPlayer;
+export default VideoPlayer;

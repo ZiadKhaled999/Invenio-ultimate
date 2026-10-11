@@ -1,0 +1,56 @@
+# wrangler — single Worker serving API + SPA static assets (no Pages split).
+# Docs: https://developers.cloudflare.com/workers/static-assets/
+
+"$schema" = "./node_modules/wrangler/config-schema.json"
+
+name = "invenio"
+main = "src/worker/entry.ts"
+compatibility_date = "2026-10-07"
+compatibility_flags = ["nodejs_compat"]
+
+# Frontend build output (vite build → ./dist). One `wrangler deploy`
+# uploads Worker code + these files as a single unit.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# API always hits Worker code first; everything else serves assets first
+# (cheaper + faster, no billable invocation for static files).
+run_worker_first = ["/api/*"]
+
+# Plaintext vars (non-secret). Secrets (TMDB_API_KEY) must be set via
+# `wrangler secret put TMDB_API_KEY` — never commit them here.
+[vars]
+APP_URL = "https://invenio.workers.dev"
+VITE_CLERK_PUBLISHABLE_KEY = "pk_test_cHJlcGFyZWQtc3RpbmtidWctNTUuY2xlcmsuYWNjb3VudHMuZGV2JA"
+
+# Uncomment to pin Smart Placement near a backend (optional).
+# [placement]
+# mode = "smart"
+
+# Uncomment for custom domain (or set in dashboard).
+# [[routes]]
+# pattern = "watch.example.com/*"
+# zone_name = "example.com"
+
+# Local dev (`wrangler dev`) reads .dev.vars — see .dev.vars.example.
+# Production secrets:
+#   wrangler secret put TMDB_API_KEY
+#   wrangler secret put GEMINI_API_KEY   # only if the Worker ever needs it
+# Verify:
+#   wrangler secret list
+# ...
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issue_detection]
+enabled = true
+# ...
