@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Globe, Languages } from 'lucide-react';
 import { getSettings, getInterfaceLanguageOptions, getContentRegionOptions, saveSettings, subscribeToSettings } from '../lib/settings.js';
 import type { InterfaceLanguageOption } from '../components/AuthScreen.js';
+import { RegionGlobe, type CountryData } from './RegionGlobe.js';
 
 interface PlatformSettingsScreenProps {
   onClose: () => void;
@@ -24,6 +25,53 @@ const SETTING_CARDS = [
 ] as const;
 
 type SettingId = typeof SETTING_CARDS[number]['id'];
+
+// Map region values to representative countries for the globe
+const REGION_TO_COUNTRY: Record<string, CountryData> = {
+  'Global / Standard': { name: 'United States', lat: 37.1, lng: -95.7 },
+  'Middle East & North Africa (RTL)': { name: 'Saudi Arabia', lat: 23.9, lng: 45.1 },
+  'Japan (Asia)': { name: 'Japan', lat: 36.2, lng: 138.3 },
+  'Germany, Austria & Switzerland': { name: 'Germany', lat: 51.2, lng: 10.5 },
+  'Spain & Latin America': { name: 'Spain', lat: 40.5, lng: -3.7 },
+  'Brazil & Portugal': { name: 'Brazil', lat: -14.2, lng: -51.9 },
+  'France, Canada & Belgium': { name: 'France', lat: 46.2, lng: 2.2 },
+};
+
+const COUNTRY_TO_REGION: Record<string, string> = {
+  'United States': 'Global / Standard',
+  'Saudi Arabia': 'Middle East & North Africa (RTL)',
+  'Japan': 'Japan (Asia)',
+  'Germany': 'Germany, Austria & Switzerland',
+  'Spain': 'Spain & Latin America',
+  'Brazil': 'Brazil & Portugal',
+  'France': 'France, Canada & Belgium',
+  // Additional countries that map to regions
+  'United Kingdom': 'Global / Standard',
+  'Canada': 'France, Canada & Belgium',
+  'Mexico': 'Spain & Latin America',
+  'Argentina': 'Spain & Latin America',
+  'Colombia': 'Spain & Latin America',
+  'Portugal': 'Brazil & Portugal',
+  'Belgium': 'France, Canada & Belgium',
+  'Austria': 'Germany, Austria & Switzerland',
+  'Switzerland': 'Germany, Austria & Switzerland',
+  'Egypt': 'Middle East & North Africa (RTL)',
+  'United Arab Emirates': 'Middle East & North Africa (RTL)',
+  'Morocco': 'Middle East & North Africa (RTL)',
+  'Algeria': 'Middle East & North Africa (RTL)',
+  'Tunisia': 'Middle East & North Africa (RTL)',
+  'South Korea': 'Japan (Asia)',
+  'China': 'Japan (Asia)',
+  'Taiwan': 'Japan (Asia)',
+  'Hong Kong': 'Japan (Asia)',
+  'Singapore': 'Japan (Asia)',
+  'India': 'Japan (Asia)',
+  'Australia': 'Global / Standard',
+  'New Zealand': 'Global / Standard',
+  'South Africa': 'Global / Standard',
+  'Nigeria': 'Global / Standard',
+  'Kenya': 'Global / Standard',
+};
 
 export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ onClose }) => {
   const [settings, setSettings] = useState(getSettings());
@@ -257,7 +305,15 @@ const ContentRegionSettingsScreen: React.FC<{
   onBack: () => void;
   onSave: (region: string) => void;
 }> = ({ currentRegion, onBack, onSave }) => {
-  const options = getContentRegionOptions();
+  const initialCountry = useMemo(() => REGION_TO_COUNTRY[currentRegion] || REGION_TO_COUNTRY['Global / Standard'], [currentRegion]);
+
+  const handleCountrySelect = useCallback((country: CountryData) => {
+    const region = COUNTRY_TO_REGION[country.name];
+    if (region) {
+      onSave(region);
+      onBack();
+    }
+  }, [onSave, onBack]);
 
   return (
     <motion.div
@@ -265,9 +321,9 @@ const ContentRegionSettingsScreen: React.FC<{
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.22 }}
-      className="fixed inset-0 z-[120] bg-black overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] select-none"
+      className="fixed inset-0 z-[120] bg-black font-['Plus_Jakarta_Sans',sans-serif] select-none"
     >
-      <div className="min-h-full w-full flex flex-col items-center justify-start px-4 sm:px-6 py-10 sm:py-16 relative">
+      <div className="min-h-full w-full flex flex-col relative">
         <button
           onClick={onBack}
           aria-label="Back"
@@ -276,44 +332,21 @@ const ContentRegionSettingsScreen: React.FC<{
           <X className="w-5 h-5" />
         </button>
 
-        <div className="w-full max-w-3xl">
-          <h1 className="text-white text-2xl xs:text-3xl sm:text-4xl font-black tracking-tight text-center mb-2">
-            Content Region
-          </h1>
-          <p className="text-white/50 text-sm text-center max-w-md mx-auto mb-10">
-            Choose the region for movies, series, and content catalog. This determines the primary language of content you'll see.
-          </p>
+        <div className="w-full max-w-7xl mx-auto flex-1 flex flex-col">
+          <div className="px-4 sm:px-6 py-10 sm:py-16 flex-1 flex flex-col items-center justify-center">
+            <h1 className="text-white text-2xl xs:text-3xl sm:text-4xl font-black tracking-tight text-center mb-2">
+              Content Region
+            </h1>
+            <p className="text-white/50 text-sm text-center max-w-md mx-auto mb-10">
+              Choose your region by selecting a country on the globe. This determines the primary language of content you'll see.
+            </p>
 
-          <div className="space-y-3">
-            {options.map((opt) => {
-              const isSelected = opt.value === currentRegion;
-              return (
-                <button
-                  key={opt.value}
-                  onClick={() => {
-                    onSave(opt.value);
-                    onBack();
-                  }}
-                  className={`w-full flex items-center justify-between p-5 sm:p-6 rounded-2xl border-2 transition-all duration-200 cursor-pointer ${
-                    isSelected
-                      ? 'border-[#E50914] bg-red-500/10 ring-2 ring-[#E50914]/20 shadow-[0_0_30px_rgba(229,9,20,0.15)]'
-                      : 'border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10'
-                  }`}
-                >
-                  <div className="flex items-center gap-4 min-w-0 flex-1">
-                    <span className="text-3xl shrink-0 select-none">🌍</span>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-lg sm:text-xl font-bold text-white tracking-tight">{opt.label}</span>
-                    </div>
-                  </div>
-                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                    isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/30 bg-transparent'
-                  }`}>
-                    {isSelected && <span className="text-[12px] font-bold leading-none">✓</span>}
-                  </div>
-                </button>
-              );
-            })}
+            <div className="w-full max-w-5xl h-[70vh] sm:h-[80vh]">
+              <RegionGlobe
+                initialCountry={initialCountry}
+                onChange={handleCountrySelect}
+              />
+            </div>
           </div>
         </div>
       </div>

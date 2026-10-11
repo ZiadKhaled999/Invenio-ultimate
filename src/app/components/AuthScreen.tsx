@@ -1,10 +1,11 @@
-import React, { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode, useCallback, useMemo } from 'react';
 import { useClerk, useUser } from '@clerk/react';
 import { useSignIn, useSignUp } from '@clerk/react/legacy';
 import { AUTH_NOT_CONFIGURED_MESSAGE, isClerkEnabled } from '../lib/clerk.js';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, Info } from 'lucide-react';
 import { TastePicker } from './TastePicker.js';
+import { RegionGlobe, type CountryData } from './RegionGlobe.js';
 import {
   MAX_PROFILES,
   buildHousehold,
@@ -633,6 +634,130 @@ export const SUPPORTED_INTERFACE_LANGUAGES: InterfaceLanguageOption[] = [
   { code: 'en', name: 'English', nativeName: 'English', region: 'Global / Standard', flag: '🌐' },
 ];
 
+// Map countries to language names for onboarding
+const COUNTRY_TO_ONBOARDING_LANGUAGE: Record<string, string> = {
+  'United States': 'English',
+  'United Kingdom': 'English',
+  'Canada': 'English',
+  'Australia': 'English',
+  'New Zealand': 'English',
+  'India': 'English',
+  'South Africa': 'English',
+  'Nigeria': 'English',
+  'Kenya': 'English',
+  'Saudi Arabia': 'Arabic',
+  'Egypt': 'Arabic',
+  'United Arab Emirates': 'Arabic',
+  'Morocco': 'Arabic',
+  'Algeria': 'Arabic',
+  'Tunisia': 'Arabic',
+  'Japan': 'Japanese',
+  'China': 'Japanese',
+  'Taiwan': 'Japanese',
+  'Hong Kong': 'Japanese',
+  'Singapore': 'Japanese',
+  'Germany': 'German',
+  'Austria': 'German',
+  'Switzerland': 'German',
+  'Spain': 'Spanish',
+  'Mexico': 'Spanish',
+  'Argentina': 'Spanish',
+  'Colombia': 'Spanish',
+  'Peru': 'Spanish',
+  'Chile': 'Spanish',
+  'Brazil': 'Portuguese',
+  'Portugal': 'Portuguese',
+  'France': 'French',
+  'Belgium': 'French',
+  'Italy': 'Italian',
+  'South Korea': 'Korean',
+  'Turkey': 'Turkish',
+  'Indonesia': 'Bahasa Indonesia',
+  'Malaysia': 'Bahasa Melayu',
+  'Vietnam': 'Tiếng Việt',
+  'Thailand': 'ไทย',
+  'Philippines': 'Filipino',
+  'Russia': 'Русский',
+  'Ukraine': 'Українська',
+  'Poland': 'Polish',
+  'Netherlands': 'Nederlands',
+  'Sweden': 'Svenska',
+  'Norway': 'Norsk',
+  'Denmark': 'Dansk',
+  'Finland': 'Suomi',
+  'Czech Republic': 'Čeština',
+  'Greece': 'Ελληνικά',
+  'Israel': 'עברית',
+  'Iran': 'فارسی',
+  'Hebrew': 'עברית',
+  'Arabic (Egypt)': 'العربية (مصر)',
+  'Tamil': 'தமிழ்',
+  'Telugu': 'తెలుగు',
+  'Hindi': 'हिन्दी',
+};
+
+// Map countries to content regions for onboarding
+const COUNTRY_TO_REGION: Record<string, string> = {
+  'United States': 'Global / Standard',
+  'United Kingdom': 'Global / Standard',
+  'Canada': 'France, Canada & Belgium',
+  'Australia': 'Global / Standard',
+  'New Zealand': 'Global / Standard',
+  'India': 'Global / Standard',
+  'South Africa': 'Global / Standard',
+  'Nigeria': 'Global / Standard',
+  'Kenya': 'Global / Standard',
+  'Saudi Arabia': 'Middle East & North Africa (RTL)',
+  'Egypt': 'Middle East & North Africa (RTL)',
+  'United Arab Emirates': 'Middle East & North Africa (RTL)',
+  'Morocco': 'Middle East & North Africa (RTL)',
+  'Algeria': 'Middle East & North Africa (RTL)',
+  'Tunisia': 'Middle East & North Africa (RTL)',
+  'Japan': 'Japan (Asia)',
+  'South Korea': 'Japan (Asia)',
+  'China': 'Japan (Asia)',
+  'Taiwan': 'Japan (Asia)',
+  'Hong Kong': 'Japan (Asia)',
+  'Singapore': 'Japan (Asia)',
+  'Germany': 'Germany, Austria & Switzerland',
+  'Austria': 'Germany, Austria & Switzerland',
+  'Switzerland': 'Germany, Austria & Switzerland',
+  'Spain': 'Spain & Latin America',
+  'Mexico': 'Spain & Latin America',
+  'Argentina': 'Spain & Latin America',
+  'Colombia': 'Spain & Latin America',
+  'Peru': 'Spain & Latin America',
+  'Chile': 'Spain & Latin America',
+  'Brazil': 'Brazil & Portugal',
+  'Portugal': 'Brazil & Portugal',
+  'France': 'France, Canada & Belgium',
+  'Belgium': 'France, Canada & Belgium',
+  'Italy': 'Global / Standard',
+  'Turkey': 'Global / Standard',
+  'Indonesia': 'Global / Standard',
+  'Malaysia': 'Global / Standard',
+  'Vietnam': 'Global / Standard',
+  'Thailand': 'Global / Standard',
+  'Philippines': 'Global / Standard',
+  'Russia': 'Global / Standard',
+  'Ukraine': 'Global / Standard',
+  'Poland': 'Global / Standard',
+  'Netherlands': 'Global / Standard',
+  'Sweden': 'Global / Standard',
+  'Norway': 'Global / Standard',
+  'Denmark': 'Global / Standard',
+  'Finland': 'Global / Standard',
+  'Czech Republic': 'Global / Standard',
+  'Greece': 'Global / Standard',
+  'Israel': 'Global / Standard',
+  'Iran': 'Global / Standard',
+  'Hebrew': 'Global / Standard',
+  'Arabic (Egypt)': 'Middle East & North Africa (RTL)',
+  'Tamil': 'Global / Standard',
+  'Telugu': 'Global / Standard',
+  'Hindi': 'Global / Standard',
+};
+
 /** A household is always six members, so onboarding offers five extra rows. */
 const EXTRA_PROFILE_SLOTS = MAX_PROFILES - 1;
 
@@ -844,6 +969,7 @@ function SignupFlowView({
   const [gender, setGender] = useState('Male');
   const [languages, setLanguages] = useState<string[]>(['English']);
   const [interfaceLanguage, setInterfaceLanguage] = useState<string>('English');
+  const [contentRegion, setContentRegion] = useState<string>('Global / Standard');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
@@ -1106,6 +1232,7 @@ function SignupFlowView({
         gender,
         languages,
         interfaceLanguage,
+        contentRegion,
         favorites,
         completedAt: new Date().toISOString(),
       });
@@ -1459,6 +1586,7 @@ function SignupFlowView({
                       onToggle={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === 'day' ? null : 'day'); }}
                       onSelect={(v) => { setDobDay(v); setOpenDropdown(null); }}
                       options={Array.from({ length: 31 }, (_, i) => `${i + 1}`)}
+                      theme="light"
                     />
                     <CustomDropdown
                       id="month"
@@ -1467,6 +1595,7 @@ function SignupFlowView({
                       onToggle={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === 'month' ? null : 'month'); }}
                       onSelect={(v) => { setDobMonth(v); setOpenDropdown(null); }}
                       options={MONTHS}
+                      theme="light"
                     />
                     <CustomDropdown
                       id="year"
@@ -1475,6 +1604,7 @@ function SignupFlowView({
                       onToggle={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === 'year' ? null : 'year'); }}
                       onSelect={(v) => { setDobYear(v); setOpenDropdown(null); }}
                       options={Array.from({ length: 97 }, (_, i) => `${2026 - i}`)}
+                      theme="light"
                     />
                   </div>
                 </div>
@@ -1488,6 +1618,7 @@ function SignupFlowView({
                     onToggle={(e) => { e.stopPropagation(); setOpenDropdown(openDropdown === 'gender' ? null : 'gender'); }}
                     onSelect={(v) => { setGender(v); setOpenDropdown(null); }}
                     options={['Male', 'Female', 'Non-binary', 'Prefer not to say']}
+                    theme="light"
                   />
                 </div>
 
@@ -1502,26 +1633,24 @@ function SignupFlowView({
               </div>
             </motion.section>
           ) : step === 4 ? (
-            /* STEP 5: CONTENT WATCH LANGUAGES — exact mock grid */
+            /* STEP 5: CONTENT REGION — Globe-based selection */
             <motion.section key="s4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-3xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 5 of 7 • Content Languages</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">What languages do you like to watch content in?</h1>
-                <p className="text-sm text-slate-500">Sets up default audio and subtitle tracks for streaming. You can select multiple languages.</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 5 of 7 • Content Region</span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Where do you want to watch content from?</h1>
+                <p className="text-sm text-slate-500">Select your region on the globe. This determines the primary language and content catalog you'll see.</p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-2 gap-x-6 gap-y-2.5 max-h-80 overflow-y-auto custom-scrollbar p-2 border border-slate-200 rounded-xl bg-slate-50/50">
-                {['English', ...LANGUAGES].map((lang) => (
-                  <label key={lang} className="flex items-center p-2 hover:bg-white rounded-lg cursor-pointer transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={languages.includes(lang)}
-                      onChange={() => setLanguages((prev) => (prev.includes(lang) ? prev.filter((l) => l !== lang) : [...prev, lang]))}
-                      className="w-4 h-4 rounded border-slate-300 accent-[#E50914] focus:ring-[#E50914]"
-                    />
-                    <span className="ml-3 text-xs font-medium text-slate-800">{lang}</span>
-                  </label>
-                ))}
+              <div className="w-full h-[500px] sm:h-[600px] bg-slate-50/50 border border-slate-200 rounded-2xl overflow-hidden">
+                <RegionGlobe
+                  initialCountry={{ name: 'United States', lat: 37.1, lng: -95.7 }}
+                  onChange={(country) => {
+                    const lang = COUNTRY_TO_ONBOARDING_LANGUAGE[country.name] || 'English';
+                    const region = COUNTRY_TO_REGION[country.name] || 'Global / Standard';
+                    setLanguages([lang]);
+                    setContentRegion(region);
+                  }}
+                />
               </div>
 
               <div className="flex items-center gap-3 pt-4 border-t border-slate-100">
@@ -1698,23 +1827,32 @@ function SignupFlowView({
 
 /* ---------------- Exact mock primitives ---------------- */
 
-function CustomDropdown({ value, open, onToggle, onSelect, options }: {
-  value: string; open: boolean; onToggle: (e: React.MouseEvent) => void; onSelect: (v: string) => void; options: string[]; id: string;
+function CustomDropdown({ value, open, onToggle, onSelect, options, theme = 'dark' }: {
+  value: string; open: boolean; onToggle: (e: React.MouseEvent) => void; onSelect: (v: string) => void; options: string[]; id: string; theme?: 'light' | 'dark';
 }) {
+  const isLight = theme === 'light';
   return (
     <div className="relative">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full px-3.5 py-2.5 bg-black/60 backdrop-blur-xl border border-slate-300/60 hover:bg-black/80 text-slate-900 font-semibold text-sm flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] cursor-pointer transition-all duration-150 rounded-xl"
+        className={`w-full px-3.5 py-2.5 border font-semibold text-sm flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] cursor-pointer transition-all duration-150 rounded-xl ${
+          isLight
+            ? 'bg-white border-slate-300 hover:bg-slate-50 text-slate-900'
+            : 'bg-black/60 backdrop-blur-xl border-slate-300/60 hover:bg-black/80 text-white'
+        }`}
       >
-        <span className="font-bold text-white">{value || 'Select'}</span>
-        <svg className={`w-4 h-4 text-white transition-transform duration-200 ${open ? 'rotate-180 text-white' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <span className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>{value || 'Select'}</span>
+        <svg className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''} ${isLight ? 'text-slate-500' : 'text-white'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
       {open && (
-        <div className="absolute left-0 right-0 top-full mt-2 bg-[#0c0e14]/90 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-[0_16px_50px_rgba(0,0,0,0.95)] z-[9999] max-h-48 overflow-y-auto scrollbar-none p-1.5 animate-fadeIn" onClick={(e) => e.stopPropagation()}>
+        <div className={`absolute left-0 right-0 top-full mt-2 rounded-2xl shadow-[0_16px_50px_rgba(0,0,0,0.95)] z-[9999] max-h-48 overflow-y-auto scrollbar-none p-1.5 animate-fadeIn ${
+          isLight
+            ? 'bg-white border border-slate-200'
+            : 'bg-[#0c0e14]/90 backdrop-blur-2xl border border-white/15'
+        }`} onClick={(e) => e.stopPropagation()}>
           <div className="flex flex-col gap-0.5">
             {options.map((o) => {
               const isSelected = o === value;
@@ -1725,7 +1863,9 @@ function CustomDropdown({ value, open, onToggle, onSelect, options }: {
                   className={`px-3 py-2 rounded-xl cursor-pointer text-xs font-semibold transition-all ${
                     isSelected
                       ? 'bg-[#E50914] text-white font-black shadow-md'
-                      : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                      : isLight
+                        ? 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                        : 'text-zinc-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   {o}
