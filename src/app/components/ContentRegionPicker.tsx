@@ -8,6 +8,7 @@ import {
   representativeCountry,
   type CountryData,
 } from '../lib/countries.js';
+import { useTranslation } from '../i18n/index.js';
 
 /**
  * Content-region picker: an efficient searchable country list that replaces
@@ -58,30 +59,33 @@ const GlobePanel: React.FC<{ country: CountryData; theme?: 'dark' | 'light'; onS
   country,
   theme = 'dark',
   onSelect,
-}) => (
-  <div className="hidden sm:block sm:w-[42%] lg:w-[46%] shrink-0">
-    <div
-      className={`w-full h-[46vh] lg:h-[54vh] rounded-[32px] overflow-hidden ${
-        theme === 'light' ? 'bg-white' : 'bg-black'
-      }`}
-    >
-      <React.Suspense
-        fallback={
-          <div
-            className={`w-full h-full flex flex-col items-center justify-center gap-3 ${
-              theme === 'light' ? 'text-slate-400' : 'text-white/30'
-            }`}
-          >
-            <Globe2 className="w-10 h-10 animate-pulse" />
-            <span className="text-xs font-medium">Loading globe…</span>
-          </div>
-        }
+}) => {
+  const { t } = useTranslation();
+  return (
+    <div className="hidden sm:block sm:w-[42%] lg:w-[46%] shrink-0">
+      <div
+        className={`w-full h-[46vh] lg:h-[54vh] rounded-[32px] overflow-hidden ${
+          theme === 'light' ? 'bg-white' : 'bg-black'
+        }`}
       >
-        <LazyGlobe showList={false} selection={country} theme={theme} onChange={onSelect} />
-      </React.Suspense>
+        <React.Suspense
+          fallback={
+            <div
+              className={`w-full h-full flex flex-col items-center justify-center gap-3 ${
+                theme === 'light' ? 'text-slate-400' : 'text-white/30'
+              }`}
+            >
+              <Globe2 className="w-10 h-10 animate-pulse" />
+              <span className="text-xs font-medium">{t('settings.loading_globe')}</span>
+            </div>
+          }
+        >
+          <LazyGlobe showList={false} selection={country} theme={theme} onChange={onSelect} />
+        </React.Suspense>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const CountryList: React.FC<{
   query: string;
@@ -91,6 +95,7 @@ const CountryList: React.FC<{
   theme?: 'dark' | 'light';
   className?: string;
 }> = ({ query, setQuery, selected, onSelect, theme = 'dark', className = '' }) => {
+  const { t } = useTranslation();
   const isLight = theme === 'light';
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -116,7 +121,7 @@ const CountryList: React.FC<{
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search countries…"
+          placeholder={t('settings.search_countries')}
           spellCheck={false}
           autoComplete="off"
           className={`flex-1 min-w-0 bg-transparent border-0 outline-0 text-sm font-medium ${
@@ -126,7 +131,7 @@ const CountryList: React.FC<{
         {query && (
           <button
             onClick={() => setQuery('')}
-            aria-label="Clear search"
+            aria-label={t('common.clear')}
             className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
               isLight
                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800'
@@ -141,7 +146,7 @@ const CountryList: React.FC<{
       <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1 region-scroll">
         {filtered.length === 0 && (
           <div className={`py-10 text-center text-sm ${isLight ? 'text-slate-400' : 'text-white/40'}`}>
-            No countries found
+            {t('settings.no_countries')}
           </div>
         )}
         {filtered.map((c) => {
@@ -223,6 +228,7 @@ export const ContentRegionPicker: React.FC<ContentRegionPickerProps> = ({
   embedded = false,
   theme = embedded ? 'light' : 'dark',
 }) => {
+  const { t } = useTranslation();
   const initial = useMemo(() => representativeCountry(currentRegion), [currentRegion]);
   const [selected, setSelected] = useState<CountryData>(initial);
   const [query, setQuery] = useState('');
@@ -247,18 +253,18 @@ export const ContentRegionPicker: React.FC<ContentRegionPickerProps> = ({
               isLight ? 'text-slate-900' : 'text-white'
             }`}
           >
-            Content Region
+            {t('settings.content_region')}
           </h1>
           <p className={`mt-1 text-xs sm:text-sm ${isLight ? 'text-slate-500' : 'text-white/45'}`}>
             {embedded
-              ? 'Pick a country — it sets your content region.'
-              : 'Pick a country — changes save automatically.'}
+              ? t('settings.region_subtitle_embedded')
+              : t('settings.region_subtitle_settings')}
           </p>
         </div>
         {!embedded && onClose && (
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('common.close')}
             className="w-11 h-11 rounded-full flex items-center justify-center text-white/70 hover:text-white bg-white/10 hover:bg-white/20 transition-all active:scale-90 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />

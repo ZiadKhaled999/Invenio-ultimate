@@ -8,41 +8,12 @@ import { GlassmorphicSelect } from '../components/GlassmorphicSelect.js';
 import { detectCollectionInQuery } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
+import { useTranslation } from '../i18n/index.js';
 
 interface SelectOption {
   value: string;
   label: string;
 }
-
-const GENRE_OPTIONS = [
-  { value: 'all', label: 'All Genres' },
-  { value: 'Action', label: 'Action' },
-  { value: 'Comedy', label: 'Comedy' },
-  { value: 'Drama', label: 'Drama' },
-  { value: 'Science Fiction', label: 'Sci-Fi' },
-  { value: 'Thriller', label: 'Thriller' },
-  { value: 'Horror', label: 'Horror' },
-];
-
-const DECADE_OPTIONS = [
-  { value: 'all', label: 'All Release Dates' },
-  { value: '2020s', label: '2020s (New)' },
-  { value: '2010s', label: '2010s' },
-  { value: '2000s', label: '2000s' },
-  { value: '90s', label: '90s Classics' },
-];
-
-const CONTENT_TYPE_OPTIONS = [
-  { value: 'all', label: 'All', icon: null },
-  { value: 'movie', label: 'Movies', icon: Film },
-  { value: 'series', label: 'Series', icon: Tv },
-];
-
-const RATING_OPTIONS = [
-  { value: 'all', label: 'All Ratings' },
-  { value: 'family', label: 'Family Friendly' },
-  { value: 'mature', label: 'Mature (18+)' },
-];
 
 interface SearchRouteProps {
   query: string;
@@ -69,11 +40,42 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   onSearchChange,
   onClose,
 }) => {
+  const { t } = useTranslation();
   const [contentType, setContentType] = useState<'all' | 'movie' | 'series'>('all');
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [releaseDecade, setReleaseDecade] = useState<string>('all');
   const [ratingFilter, setRatingFilter] = useState<'all' | 'family' | 'mature'>('all');
   const [showFilters, setShowFilters] = useState(false);
+
+  const genreOptions = useMemo(() => [
+    { value: 'all', label: t('search.all_genres') },
+    { value: 'Action', label: t('home.action') },
+    { value: 'Comedy', label: t('home.comedy') },
+    { value: 'Drama', label: t('home.drama') },
+    { value: 'Science Fiction', label: t('home.sci_fi') },
+    { value: 'Thriller', label: 'Thriller' },
+    { value: 'Horror', label: 'Horror' },
+  ], [t]);
+
+  const decadeOptions = useMemo(() => [
+    { value: 'all', label: t('search.all_release_dates') },
+    { value: '2020s', label: t('filter.decade_2020s') },
+    { value: '2010s', label: t('filter.decade_2010s') },
+    { value: '2000s', label: t('filter.decade_2000s') },
+    { value: '90s', label: t('filter.decade_90s') },
+  ], [t]);
+
+  const contentTypeOptions = useMemo(() => [
+    { value: 'all', label: t('filter.all'), icon: null },
+    { value: 'movie', label: t('nav.films'), icon: Film },
+    { value: 'series', label: t('nav.series'), icon: Tv },
+  ], [t]);
+
+  const ratingOptions = useMemo(() => [
+    { value: 'all', label: t('search.all_ratings') },
+    { value: 'family', label: t('filter.family_friendly') },
+    { value: 'mature', label: t('filter.mature') },
+  ], [t]);
 
   const filteredItems = useMemo(() => {
     let result = [...items];
@@ -214,7 +216,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                 value={query}
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 className="w-full pl-13 pr-12 py-3.5 sm:py-4 bg-zinc-900/60 hover:bg-zinc-900/80 focus:bg-zinc-950/90 border border-white/10 focus:border-white/25 rounded-full text-white placeholder:text-zinc-500 font-medium text-base sm:text-lg outline-none transition-all shadow-inner backdrop-blur-md"
-                placeholder="Search movies, tv shows, franchises..."
+                placeholder={t('search.input_placeholder')}
                 autoFocus
                 autoComplete="off"
               />
@@ -242,7 +244,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               {/* Content Type Filter */}
               <div className="flex items-center bg-white/5 border border-white/5 p-1 rounded-full gap-1 shrink-0">
-                {CONTENT_TYPE_OPTIONS.map((opt) => (
+                {contentTypeOptions.map((opt) => (
                   <button
                     key={opt.value}
                     onClick={() => setContentType(opt.value as 'all' | 'movie' | 'series')}
@@ -262,14 +264,14 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
               <GlassmorphicSelect
                 value={selectedGenre}
                 onChange={setSelectedGenre}
-                options={GENRE_OPTIONS}
+                options={genreOptions}
               />
 
               {/* Release Decade Filter */}
               <GlassmorphicSelect
                 value={releaseDecade}
                 onChange={setReleaseDecade}
-                options={DECADE_OPTIONS}
+                options={decadeOptions}
               />
 
               {/* Rating Filter (Only shown for non-kids) */}
@@ -277,7 +279,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                 <GlassmorphicSelect
                   value={ratingFilter}
                   onChange={(val) => setRatingFilter(val as 'all' | 'family' | 'mature')}
-                  options={RATING_OPTIONS}
+                  options={ratingOptions}
                 />
               )}
 
@@ -310,16 +312,16 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                 className="w-28 sm:w-36 h-auto max-h-36 object-contain drop-shadow-xl select-none pointer-events-none"
               />
             </div>
-            <p className="text-base font-bold text-white">Start your search</p>
-            <p className="text-sm text-slate-400 max-w-xs">Explore movies and series by title, genre, or release year.</p>
+            <p className="text-base font-bold text-white">{t('search.start_search')}</p>
+            <p className="text-sm text-slate-400 max-w-xs">{t('search.start_subtitle')}</p>
           </div>
         ) : filteredItems.length > 0 ? (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <p className="text-sm text-slate-400">
-                {filteredItems.length} result{filteredItems.length !== 1 ? 's' : ''} found
+                {filteredItems.length === 1 ? t('search.results_found').replace('{count}', '1') : t('search.results_found_plural').replace('{count}', String(filteredItems.length))}
                 {activeFiltersCount > 0 && (
-                  <span className="ml-2 text-[#E50914]">(filtered)</span>
+                  <span className="ml-2 text-[#E50914]">{t('search.filtered_badge')}</span>
                 )}
               </p>
               {activeFiltersCount > 0 && (
@@ -327,7 +329,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                   onClick={clearAllFilters}
                   className="text-xs font-bold text-[#E50914] hover:text-red-400 transition-colors"
                 >
-                  Clear filters
+                  {t('search.clear_filters')}
                 </button>
               )}
             </div>
@@ -346,7 +348,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
             {/* Top Results - Horizontal Row */}
             {filteredItems.slice(0, 6).length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-sm font-extrabold text-white uppercase tracking-wider px-1 font-['Outfit']">Top Results</h3>
+                <h3 className="text-sm font-extrabold text-white uppercase tracking-wider px-1 font-['Outfit']">{t('search.top_results')}</h3>
                 <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-none -mx-1 px-1">
                   {filteredItems.slice(0, 6).map((item) => {
                     const cardImg = item.banner || item.poster;
@@ -391,7 +393,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
             {/* Movies & Shows - Grid */}
             {filteredItems.length > 0 && (
               <div className="space-y-3 pt-2">
-                <h3 className="text-sm font-extrabold text-white uppercase tracking-wider px-1 font-['Outfit']">Movies & Shows</h3>
+                <h3 className="text-sm font-extrabold text-white uppercase tracking-wider px-1 font-['Outfit']">{t('search.movies_and_shows')}</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-3 sm:gap-4">
                   {filteredItems.map((item) => (
                     <MediaCard
@@ -412,12 +414,12 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
             <div className="relative flex items-center justify-center">
               <img
                 src="/oti3.png"
-                alt="No titles found"
+                alt={t('search.no_titles_found')}
                 className="w-28 sm:w-36 h-auto max-h-36 object-contain drop-shadow-xl select-none pointer-events-none"
               />
             </div>
-            <p className="text-base font-bold text-white">No titles found</p>
-            <p className="text-sm text-slate-400 max-w-xs">Try adjusting your filters or search query to find something else.</p>
+            <p className="text-base font-bold text-white">{t('search.no_titles_found')}</p>
+            <p className="text-sm text-slate-400 max-w-xs">{t('search.no_titles_subtitle')}</p>
             {activeFiltersCount > 0 && (
               <button
                 onClick={clearAllFilters}

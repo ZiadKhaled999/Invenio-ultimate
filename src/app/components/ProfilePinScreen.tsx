@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { X, Lock } from 'lucide-react';
 import { getProfiles, type Profile } from '../lib/profiles.js';
+import { useTranslation } from '../i18n/index.js';
 
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS = 30_000;
@@ -17,9 +18,10 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
   onVerify,
   onBack,
 }) => {
+  const { t } = useTranslation();
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
-  const [errorText, setErrorText] = useState('Incorrect PIN');
+  const [errorText, setErrorText] = useState(() => t('pin.incorrect'));
   const [inputs, setInputs] = useState<string[]>(['', '', '', '']);
   const [attempts, setAttempts] = useState(0);
   const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
@@ -60,10 +62,12 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
     setAttempts(next);
     if (next >= MAX_PIN_ATTEMPTS) {
       setLockoutUntil(Date.now() + PIN_LOCKOUT_MS);
-      setErrorText(`Too many attempts. Try again in 30s.`);
+      setErrorText(t('pin.too_many_attempts'));
     } else {
       setErrorText(
-        next >= 3 ? `Incorrect PIN (${MAX_PIN_ATTEMPTS - next} left)` : 'Incorrect PIN'
+        next >= 3
+          ? `${t('pin.incorrect')} (${t('pin.attempts_left_plural', { count: MAX_PIN_ATTEMPTS - next })})`
+          : t('pin.incorrect')
       );
     }
     setError(true);
@@ -131,7 +135,7 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
     >
       <button
         onClick={onBack}
-        aria-label="Back to profile selection"
+        aria-label={t('pin.back')}
         className="absolute top-5 right-5 sm:top-7 sm:right-8 w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-90 cursor-pointer"
       >
         <X className="w-5 h-5" />
@@ -155,11 +159,11 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
         <Lock className="w-12 h-12 mx-auto text-[#E50914] mb-4" strokeWidth={2} />
 
         <h1 className="text-white text-2xl sm:text-3xl font-black tracking-tight">
-          Enter PIN for {profile.name}
+          {t('pin.enter_for', { name: profile.name })}
         </h1>
 
         <p className="mt-2 text-white/50 text-sm">
-          This profile is protected by a 4-digit PIN.
+          {t('pin.subtitle')}
         </p>
 
         {/* PIN Input */}
@@ -195,17 +199,19 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
         </div>
 
         {isLocked ? (
-          <p className="mt-4 text-red-400 text-sm">Locked. Try again in {lockoutSecs}s.</p>
+          <p className="mt-4 text-red-400 text-sm">{t('pin.locked_msg', { seconds: lockoutSecs })}</p>
         ) : error ? (
           <p className="mt-4 text-red-400 text-sm animate-pulse">{errorText}</p>
         ) : attempts > 0 ? (
           <p className="mt-4 text-white/40 text-xs">
-            {MAX_PIN_ATTEMPTS - attempts} attempt{MAX_PIN_ATTEMPTS - attempts === 1 ? '' : 's'} left
+            {MAX_PIN_ATTEMPTS - attempts === 1
+              ? t('pin.attempts_left', { count: 1 })
+              : t('pin.attempts_left_plural', { count: MAX_PIN_ATTEMPTS - attempts })}
           </p>
         ) : null}
 
         <p className="mt-6 text-white/40 text-xs">
-          Forgot PIN? Contact the profile owner.
+          {t('pin.forgot_pin')}
         </p>
       </motion.div>
 

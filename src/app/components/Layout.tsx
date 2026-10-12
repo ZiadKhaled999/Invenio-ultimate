@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { Profile } from '../lib/profiles.js';
 import type { MediaItem, MaturityAudience } from '../types.js';
+import { useTranslation } from '../i18n/index.js';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -35,6 +36,7 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenProfileSelector,
   onOpenSettings,
 }) => {
+  const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(true);
   const [isAtAbsoluteTop, setIsAtAbsoluteTop] = useState(true);
   const lastScrollY = useRef(0);
@@ -115,7 +117,7 @@ export const Layout: React.FC<LayoutProps> = ({
             ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto' 
             : 'opacity-0 translate-y-16 scale-[0.93] pointer-events-none'
         }`}
-        aria-label="Bottom Navigation Dock"
+        aria-label={t('nav.dock_label')}
       >
         {/* HOME Button */}
         <button
@@ -129,7 +131,7 @@ export const Layout: React.FC<LayoutProps> = ({
               ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
               : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
-          title="Home"
+          title={t('nav.home')}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -156,7 +158,7 @@ export const Layout: React.FC<LayoutProps> = ({
               ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
               : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
-          title="Search Library"
+          title={t('nav.search')}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -181,7 +183,7 @@ export const Layout: React.FC<LayoutProps> = ({
               ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
               : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
-          title="Watchlist"
+          title={t('nav.watchlist')}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -203,7 +205,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'
             }`}
-            title="Settings"
+            title={t('nav.settings')}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -231,7 +233,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'
             } group shrink-0`}
-            title={`Switch Profile (Active: ${activeProfile.name})`}
+            title={`${t('nav.switch_profile')} (${t('common.active')}: ${activeProfile.name})`}
           >
             <img
               src={activeProfile.avatar}
@@ -259,14 +261,14 @@ export const Layout: React.FC<LayoutProps> = ({
         <div className="w-full max-w-5xl px-8 sm:px-16 md:px-24 flex items-center justify-center select-none pointer-events-none relative z-0 opacity-25 mix-blend-screen py-4">
           <img 
             src="/invenio-logo-CV1SI3oe.png" 
-            alt="INVENIO Logo" 
+            alt={t('nav.logo_alt')} 
             className="w-full h-auto object-contain max-h-[14vh] sm:max-h-[22vh] filter brightness-110" 
           />
         </div>
 
         {/* Small aesthetic caption */}
         <div className="absolute bottom-8 text-[9px] sm:text-[10px] font-black tracking-[0.25em] text-[#3e3e48]/90 uppercase z-20">
-          © 2026 INVENIO • STREAMS DELIVERED DIRECT
+          {t('footer.tagline')}
         </div>
       </footer>
 

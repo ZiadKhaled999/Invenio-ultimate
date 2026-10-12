@@ -8,6 +8,7 @@ import { fetchSearch, fetchCollections } from '../lib/api.js';
 import { filterForAudience } from '../lib/maturity.js';
 import { getCollectionAsMediaItems } from '../lib/collections.js';
 import { useProfileCollections } from '../hooks/useProfileCollections.js';
+import { useTranslation } from '../i18n/index.js';
 import { ChevronLeft, ChevronDown, Sparkles, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import type { MediaItem, MaturityAudience } from '../types.js';
 
@@ -26,35 +27,35 @@ interface HomeProps {
   profileId: string | null;
 }
 
-const HOME_ROWS_DEFS = [
-  { id: 'upcoming', title: 'Upcoming Releases', type: 'upcoming' as const },
-  { id: 'series', title: 'Series', type: 'landscape' as const },
-  { id: 'top10', title: 'Top 10 Films on Stream', type: 'top10' as const },
-  { id: 'most-liked', title: 'Most Liked on Stream', type: 'landscape' as const },
-  { id: 'genre-action', title: 'Action', type: 'landscape' as const },
-  { id: 'genre-comedy', title: 'Comedy', type: 'poster' as const },
-  { id: 'collections', title: 'Movies Collection', type: 'collections' as const },
-  { id: 'genre-sci-fi', title: 'Science Fiction', type: 'landscape' as const },
-  { id: 'genre-animation', title: 'Animation', type: 'landscape' as const },
-  { id: 'genre-drama', title: 'Drama', type: 'landscape' as const },
-  { id: 'kdrama', title: 'K-Drama Collection', type: 'landscape' as const }
+const RAW_HOME_ROWS = [
+  { id: 'upcoming', key: 'home.upcoming_releases', type: 'upcoming' as const },
+  { id: 'series', key: 'home.series', type: 'landscape' as const },
+  { id: 'top10', key: 'home.top_10_films', type: 'top10' as const },
+  { id: 'most-liked', key: 'home.most_liked', type: 'landscape' as const },
+  { id: 'genre-action', key: 'home.action', type: 'landscape' as const },
+  { id: 'genre-comedy', key: 'home.comedy', type: 'poster' as const },
+  { id: 'collections', key: 'home.movies_collection', type: 'collections' as const },
+  { id: 'genre-sci-fi', key: 'home.sci_fi', type: 'landscape' as const },
+  { id: 'genre-animation', key: 'home.animation', type: 'landscape' as const },
+  { id: 'genre-drama', key: 'home.drama', type: 'landscape' as const },
+  { id: 'kdrama', key: 'home.kdrama', type: 'landscape' as const }
 ];
 
-const KIDS_HOME_ROWS_DEFS = [
-  { id: 'studio-3', title: 'Pixar Animation', type: 'landscape' as const },
-  { id: 'genre-disney', title: 'Disney Magic', type: 'landscape' as const },
+const RAW_KIDS_ROWS = [
+  { id: 'studio-3', key: 'home.pixar', type: 'landscape' as const },
+  { id: 'genre-disney', key: 'home.disney', type: 'landscape' as const },
   { id: 'search:frozen', title: 'Frozen & Friends', type: 'landscape' as const },
   { id: 'search:toy story', title: 'Toy Story Collection', type: 'landscape' as const },
-  { id: 'studio-521', title: 'DreamWorks Wonders', type: 'landscape' as const },
-  { id: 'search:how to train your dragon', title: 'Dragon Riders', type: 'landscape' as const },
+  { id: 'studio-521', key: 'home.dreamworks', type: 'landscape' as const },
+  { id: 'search:how to train your dragon', key: 'home.dragon_riders', type: 'landscape' as const },
   { id: 'studio-3341', title: 'Illumination Favorites', type: 'landscape' as const },
-  { id: 'search:despicable me', title: 'Minion Madness', type: 'landscape' as const },
+  { id: 'search:despicable me', key: 'home.minion_madness', type: 'landscape' as const },
   { id: 'studio-4338', title: 'Nickelodeon Fun', type: 'landscape' as const },
   { id: 'studio-5013', title: 'Cartoon Network Classics', type: 'landscape' as const },
   { id: 'search:spongebob', title: 'Bikini Bottom Adventures', type: 'landscape' as const },
   { id: 'search:shrek', title: 'Ogre-sized Fun', type: 'landscape' as const },
   { id: 'search:kung fu panda', title: 'Panda Power', type: 'landscape' as const },
-  { id: 'studio-10342', title: 'Studio Ghibli Wonders', type: 'landscape' as const },
+  { id: 'studio-10342', key: 'home.ghibli', type: 'landscape' as const },
   { id: 'search:brother bear', title: 'Brother Bear & Friends', type: 'landscape' as const },
   { id: 'search:tangled', title: 'Tangled & Magic', type: 'landscape' as const },
   { id: 'search:moana', title: 'Voyager Quests', type: 'landscape' as const },
@@ -63,7 +64,6 @@ const KIDS_HOME_ROWS_DEFS = [
   { id: 'search:peppa pig', title: 'Playtime Stories', type: 'landscape' as const },
 ];
 
-// Rows a kids profile never sees — they only contain adult-rated genres.
 const ADULT_ONLY_ROWS = new Set<string>([]);
 
 export const HomeRoute: React.FC<HomeProps> = ({
@@ -80,20 +80,21 @@ export const HomeRoute: React.FC<HomeProps> = ({
   continueWatching,
   profileId,
 }) => {
+  const { t } = useTranslation();
   const isKids = audience === 'kids';
   const [rowItems, setRowItems] = useState<Record<string, MediaItem[]>>({});
   const [loadingRows, setLoadingRows] = useState<boolean>(true);
 
-  // Dedicated screen filter states
-  const [activeSort, setActiveSort] = useState<string>('recent'); // 'recent' | 'rating' | 'title'
+  const [activeSort, setActiveSort] = useState<string>('recent');
   const [hideWatched, setHideWatched] = useState<boolean>(false);
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [selectedRating, setSelectedRating] = useState<string>('all');
   const [selectedLength, setSelectedLength] = useState<string>('all');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
 
-  // Load all genre row data dynamically from TMDB API on mount and whenever the
-  // active profile changes audience — a kids profile gets a different catalogue.
+  const homeRowsDefs = useMemo(() => RAW_HOME_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : (r.title || '') })), [t]);
+  const kidsHomeRowsDefs = useMemo(() => RAW_KIDS_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : (r.title || '') })), [t]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -101,7 +102,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
       setLoadingRows(true);
       const results: Record<string, MediaItem[]> = {};
 
-      const currentDefs = isKids ? KIDS_HOME_ROWS_DEFS : HOME_ROWS_DEFS;
+      const currentDefs = isKids ? RAW_KIDS_ROWS : RAW_HOME_ROWS;
 
       try {
         await Promise.all(
@@ -154,7 +155,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 results[row.id] = filterForAudience(res.items, audience);
               }
             } catch (err) {
-              console.warn(`Failed to dynamically pull TMDB API rows for "${row.title}":`, err);
+              console.warn(`Failed to dynamically pull TMDB API rows for row "${row.id}":`, err);
             }
           })
         );
@@ -172,33 +173,30 @@ export const HomeRoute: React.FC<HomeProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [audience]);
+  }, [audience, isKids]);
 
   const isAllView = selectedProvider === 'all';
 
-  // Kids profiles drop the adult-only rows entirely.
   const visibleRows = useMemo(
     () => {
-      const defs = isKids ? KIDS_HOME_ROWS_DEFS : HOME_ROWS_DEFS;
+      const defs = isKids ? kidsHomeRowsDefs : homeRowsDefs;
       return defs.filter((row) => !ADULT_ONLY_ROWS.has(row.id));
     },
-    [isKids]
+    [isKids, homeRowsDefs, kidsHomeRowsDefs]
   );
 
-  // Format the display title of the active full-screen genre screen to match screenshot
   const getSelectedCategoryName = () => {
-    if (selectedProvider === 'movie') return 'Films';
-    if (selectedProvider === 'series') return 'Series';
+    if (selectedProvider === 'movie') return t('nav.films');
+    if (selectedProvider === 'series') return t('nav.series');
 
     const activeRow = visibleRows.find((r) => r.id === selectedProvider);
-    return activeRow ? activeRow.title : 'Films';
+    return activeRow ? activeRow.title : t('nav.films');
   };
 
-  // Generate realistic count for the header (e.g. "1,684 films")
   const getSubtitleCount = (count: number) => {
-    const noun = selectedProvider === 'series' ? 'series' : 'films';
+    const noun = selectedProvider === 'series' ? t('home.series_count').replace('{count}', '') : t('home.films_count').replace('{count}', '');
     const totalCount = count > 0 ? count * 47 : 1684;
-    return `${totalCount.toLocaleString()} ${noun}`;
+    return `${totalCount.toLocaleString()} ${selectedProvider === 'series' ? t('nav.series').toLowerCase() : t('nav.films').toLowerCase()}`;
   };
 
   // Handles clicking "Surprise Me" (Selects a random item from the list and opens details)

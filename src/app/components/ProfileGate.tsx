@@ -11,6 +11,7 @@ import {
 } from '../lib/profiles.js';
 import { ProfileCustomizationScreen } from './ProfileCustomizationScreen.js';
 import { ProfilePinScreen } from './ProfilePinScreen.js';
+import { useTranslation } from '../i18n/index.js';
 
 /**
  * Full-screen black profile gate.
@@ -57,6 +58,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   dismissible = false,
   footer,
 }) => {
+  const { t } = useTranslation();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [isManageMode, setIsManageMode] = useState(false);
   const [customizingProfile, setCustomizingProfile] = useState<Profile | null>(null);
@@ -253,12 +255,12 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
         )}
 
         <h1 className="text-white text-2xl xs:text-3xl sm:text-5xl font-black tracking-tight text-center">
-          {isManageMode ? 'Manage Profiles' : "Who's watching?"}
+          {isManageMode ? t('profiles.manage_profiles') : t('profiles.whos_watching')}
         </h1>
 
         {isManageMode && (
           <p className="mt-2 sm:mt-3 text-white/50 text-xs sm:text-sm text-center max-w-md px-4">
-            Each profile keeps its own watchlist, likes and settings. Exactly one kids profile — 5 normal + 1 kids.
+            {t('profiles.manage_subtitle')}
           </p>
         )}
 
@@ -310,8 +312,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                       {/* Edit SVG */}
                       <span
                         className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-white/25 active:scale-90 flex items-center justify-center text-white transition-all cursor-pointer shadow-sm"
-                        title={`Edit ${profile.name}`}
-                        aria-label={`Edit ${profile.name}`}
+                        title={t('profiles.edit', { name: profile.name })}
+                        aria-label={t('profiles.edit', { name: profile.name })}
                       >
                         <EditPenIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white drop-shadow" />
                       </span>
@@ -322,8 +324,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                           onClick={(e) => handleDeleteClick(profile, e)}
                           role="button"
                           tabIndex={0}
-                          aria-label={`Delete ${profile.name}`}
-                          title={`Delete ${profile.name}`}
+                          aria-label={t('profiles.delete', { name: profile.name })}
+                          title={t('profiles.delete', { name: profile.name })}
                           className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-[#E50914] active:scale-90 flex items-center justify-center text-white transition-all cursor-pointer shadow-sm"
                         >
                           <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white drop-shadow" />
@@ -336,7 +338,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 {/* Kids indicator pill (positioned cleanly under circular avatar) */}
                 {profile.isKids && (
                   <span className="-mt-2 z-10 inline-block px-2.5 py-0.5 rounded-full bg-[#E50914] text-white text-[8px] sm:text-[9px] font-black uppercase tracking-wider shadow-md border border-black/50">
-                    Kids
+                    {t('profiles.kids_badge')}
                   </span>
                 )}
 
@@ -353,8 +355,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 {profile.pin && (
                   <div
                     className="mt-1 sm:mt-1.5 flex items-center justify-center text-white/50 group-hover:text-white/90 transition-colors"
-                    title="PIN protected"
-                    aria-label="Locked Profile"
+                    title={t('profiles.pin_protected')}
+                    aria-label={t('profiles.locked')}
                   >
                     <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
                   </div>
@@ -382,13 +384,13 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.94 }}
                 className="group flex flex-col items-center w-[84px] xs:w-[96px] sm:w-[124px] md:w-[136px] cursor-pointer text-center bg-transparent border-0 p-0 focus-visible:outline-none"
-                aria-label="Add profile"
+                aria-label={t('profiles.add_profile')}
               >
                 <div className="w-[76px] h-[76px] xs:w-[86px] xs:h-[86px] sm:w-[110px] sm:h-[110px] rounded-full bg-white/5 border-2 border-dashed border-white/20 flex items-center justify-center transition-all duration-200 group-hover:bg-white/15 group-hover:border-white/50">
                   <Plus className="w-7 h-7 sm:w-9 sm:h-9 text-white/70 group-hover:text-white transition-colors" strokeWidth={2.5} />
                 </div>
                 <span className="mt-2.5 sm:mt-3 text-xs sm:text-base font-semibold text-white/70 group-hover:text-white transition-colors">
-                  Add Profile
+                  {t('profiles.add_profile')}
                 </span>
               </motion.button>
             )}
@@ -401,7 +403,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
             onClick={() => (isManageMode ? exitManage() : setIsManageMode(true))}
             className="min-h-[44px] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-white/80 hover:text-white border border-white/30 hover:border-white rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
           >
-            {isManageMode ? 'Done' : 'Manage Profiles'}
+            {isManageMode ? t('profiles.done') : t('profiles.manage_profiles')}
           </button>
           {footer}
         </div>
@@ -435,12 +437,10 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <h2 id="delete-profile-title" className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                    Delete Profile?
+                    {t('profiles.delete_title')}
                   </h2>
                   <p className="mt-1.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                    This will permanently delete{' '}
-                    <span className="font-semibold text-white">{pendingDeleteProfile.name}</span> and all associated data,
-                    including watchlist, viewing history, and ratings. This action cannot be undone.
+                    {t('profiles.delete_confirm', { name: pendingDeleteProfile.name })}
                   </p>
                 </div>
               </div>
@@ -455,8 +455,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-white truncate">{pendingDeleteProfile.name}</p>
                   <p className="text-xs text-zinc-400">
-                    {pendingDeleteProfile.isKids ? 'Kids Profile' : 'Standard Profile'}
-                    {pendingDeleteProfile.pin ? ' • PIN Protected' : ''}
+                    {pendingDeleteProfile.isKids ? t('profiles.kids_profile') : t('profiles.standard_badge')}
+                    {pendingDeleteProfile.pin ? ` • ${t('profiles.pin_protected')}` : ''}
                   </p>
                 </div>
               </div>
@@ -468,7 +468,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                   onClick={() => setPendingDeleteProfile(null)}
                   className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 backdrop-blur-md transition-all cursor-pointer active:scale-95 text-center"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="button"
@@ -476,7 +476,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                   className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-red-600/90 hover:bg-red-600 border border-red-500/30 backdrop-blur-md transition-all shadow-[0_4px_20px_rgba(220,38,38,0.4)] cursor-pointer active:scale-95 flex items-center justify-center gap-2 text-center"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Delete Profile</span>
+                  <span>{t('profiles.delete_cta')}</span>
                 </button>
               </div>
             </motion.div>

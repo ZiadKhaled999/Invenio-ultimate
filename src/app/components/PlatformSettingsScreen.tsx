@@ -10,6 +10,7 @@ import {
 } from '../lib/settings.js';
 import { ContentRegionPicker } from './ContentRegionPicker.js';
 import { regionOfCountry } from '../lib/countries.js';
+import { useTranslation } from '../i18n/index.js';
 
 /**
  * Platform settings, styled to match the profile switcher: full-screen black,
@@ -37,6 +38,7 @@ const SETTING_CARDS = [
 type SettingId = (typeof SETTING_CARDS)[number]['id'];
 
 export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ onClose }) => {
+  const { t } = useTranslation();
   const { signOut } = useClerk();
   const [settings, setSettings] = useState(getSettings());
   const [activeScreen, setActiveScreen] = useState<SettingId | null>(null);
@@ -120,7 +122,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
       <div className="min-h-full w-full flex flex-col items-center justify-center px-4 sm:px-6 py-10 sm:py-16 relative">
         <button
           onClick={onClose}
-          aria-label="Close settings"
+          aria-label={t('settings.close')}
           className="absolute top-4 right-4 sm:top-7 sm:right-8 w-11 h-11 rounded-full flex items-center justify-center text-white/70 hover:text-white bg-white/10 sm:bg-transparent hover:bg-white/20 transition-all active:scale-90 cursor-pointer z-30"
         >
           <X className="w-5 h-5" />
@@ -132,38 +134,41 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           className="text-white text-2xl xs:text-3xl sm:text-5xl font-black tracking-tight text-center"
         >
-          Platform Settings
+          {t('settings.title')}
         </motion.h1>
 
         <div className="mt-10 sm:mt-14 w-full max-w-3xl px-2 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-          {cards.map((card, index) => (
-            <motion.button
-              key={card.id}
-              layout
-              initial={{ opacity: 0, y: 18, scale: 0.92 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
-              transition={{
-                duration: 0.35,
-                delay: index * 0.05,
-                ease: [0.16, 1, 0.3, 1],
-                layout: { type: 'spring', stiffness: 400, damping: 28 },
-              }}
-              onClick={() => setActiveScreen(card.id)}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              className="group relative flex flex-col w-full rounded-[32px] bg-white/[0.04] border border-white/10 p-6 sm:p-7 text-left cursor-pointer transition-colors duration-200 hover:border-[#E50914]/50 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50"
-              aria-label={card.title}
-            >
-              <div className="w-14 h-14 rounded-2xl bg-white/[0.07] border border-white/10 flex items-center justify-center mb-5 transition-colors group-hover:border-[#E50914]/40">
-                <card.icon className="w-7 h-7 text-white/90" strokeWidth={2} />
-              </div>
-              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">{card.title}</h2>
-              <p className="mt-1 text-sm text-white/50 truncate">
-                {card.id === 'interface-language' ? settings.interfaceLanguage : settings.contentRegion}
-              </p>
-            </motion.button>
-          ))}
+          {cards.map((card, index) => {
+            const cardTitle = card.id === 'interface-language' ? t('settings.interface_language') : t('settings.content_region');
+            return (
+              <motion.button
+                key={card.id}
+                layout
+                initial={{ opacity: 0, y: 18, scale: 0.92 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
+                transition={{
+                  duration: 0.35,
+                  delay: index * 0.05,
+                  ease: [0.16, 1, 0.3, 1],
+                  layout: { type: 'spring', stiffness: 400, damping: 28 },
+                }}
+                onClick={() => setActiveScreen(card.id)}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                className="group relative flex flex-col w-full rounded-[32px] bg-white/[0.04] border border-white/10 p-6 sm:p-7 text-left cursor-pointer transition-colors duration-200 hover:border-[#E50914]/50 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50"
+                aria-label={cardTitle}
+              >
+                <div className="w-14 h-14 rounded-2xl bg-white/[0.07] border border-white/10 flex items-center justify-center mb-5 transition-colors group-hover:border-[#E50914]/40">
+                  <card.icon className="w-7 h-7 text-white/90" strokeWidth={2} />
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">{cardTitle}</h2>
+                <p className="mt-1 text-sm text-white/50 truncate">
+                  {card.id === 'interface-language' ? settings.interfaceLanguage : settings.contentRegion}
+                </p>
+              </motion.button>
+            );
+          })}
         </div>
 
         <div className="mt-10 sm:mt-12 flex justify-center px-4">
@@ -178,7 +183,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
             className="min-h-[44px] flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-400 hover:text-red-300 border border-red-500/40 hover:border-red-500 rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
+            <span>{t('settings.sign_out')}</span>
           </button>
         </div>
       </div>
@@ -191,6 +196,7 @@ const InterfaceLanguageSettingsScreen: React.FC<{
   onBack: () => void;
   onSave: (lang: string) => void;
 }> = ({ currentLanguage, onBack, onSave }) => {
+  const { t } = useTranslation();
   const options = getInterfaceLanguageOptions();
   const [selected, setSelected] = useState(currentLanguage);
 
@@ -206,7 +212,7 @@ const InterfaceLanguageSettingsScreen: React.FC<{
       <div className="min-h-full w-full flex flex-col items-center justify-center px-4 sm:px-6 py-10 sm:py-16 relative">
         <button
           onClick={onBack}
-          aria-label="Back"
+          aria-label={t('common.back')}
           className="absolute top-4 left-4 sm:top-7 sm:left-8 w-11 h-11 rounded-full flex items-center justify-center text-white/70 hover:text-white bg-white/10 sm:bg-transparent hover:bg-white/20 transition-all active:scale-90 cursor-pointer z-30"
         >
           <X className="w-5 h-5" />
@@ -218,10 +224,10 @@ const InterfaceLanguageSettingsScreen: React.FC<{
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           className="text-white text-2xl xs:text-3xl sm:text-4xl font-black tracking-tight text-center"
         >
-          Interface Language
+          {t('settings.interface_language')}
         </motion.h1>
         <p className="mt-2 text-white/45 text-xs sm:text-sm text-center">
-          Menus, controls, navigation — changes save automatically
+          {t('settings.language_subtitle')}
         </p>
 
         <div className="mt-8 sm:mt-10 w-full max-w-md space-y-2.5">

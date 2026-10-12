@@ -12,6 +12,7 @@ import {
   type StyleSchema,
 } from '../lib/dicebear.js';
 import type { Profile } from '../lib/profiles.js';
+import { useTranslation } from '../i18n/index.js';
 
 /**
  * Exact design port of invenio_avatar_customizer.html.
@@ -33,6 +34,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
   onBack,
   onSave,
 }) => {
+  const { t } = useTranslation();
   const [config, setConfig] = useState<AvatarConfig>(
     profile.avatarConfig ?? createConfig('adventurer', profile.id)
   );
@@ -283,11 +285,11 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             <div className="flex items-center justify-center gap-3 pt-1">
               <button onClick={handleRandomise} className="px-5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer">
                 <svg className="w-4 h-4 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                <span>Shuffle</span>
+                <span>{t('customizer.randomise')}</span>
               </button>
               <button onClick={handleReset} className="px-5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                <span>Reset</span>
+                <span>{t('customizer.reset')}</span>
               </button>
             </div>
           </div>
@@ -298,9 +300,9 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
           {/* Top Redesigned Navigation Tabs */}
           <div className="flex items-center border-b border-[#27272A] bg-black/40 px-4 pt-3 gap-2 shrink-0">
             {([
-              ['face', 'Face'],
-              ['extras', 'Extras'],
-              ['colours', 'Colours'],
+              ['face', t('customizer.tab_face')],
+              ['extras', t('customizer.tab_extras')],
+              ['colours', t('customizer.tab_colours')],
             ] as [Tab, string][]).map(([id, label]) => (
               <button
                 key={id}
@@ -318,12 +320,12 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
           {/* Scrollable Customization Content Area */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8 min-h-0">
             {error && <p className="text-red-400 text-sm">{error}</p>}
-            {!schema && !error && <p className="text-slate-500 text-sm">Loading mascot style…</p>}
+            {!schema && !error && <p className="text-slate-500 text-sm">{t('customizer.loading')}</p>}
 
             {schema && tab !== 'colours' && (
               <div className="space-y-6">
                 {visibleComponents.length === 0 ? (
-                  <p className="text-slate-500 text-sm">Nothing to customise here.</p>
+                  <p className="text-slate-500 text-sm">{t('customizer.nothing_here')}</p>
                 ) : (
                   visibleComponents.map((component) => (
                     <ComponentControl
@@ -603,7 +605,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
 
       {/* Notification Toast Container */}
       <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#E50914] text-white text-xs font-bold px-6 py-3 rounded-full shadow-2xl transition-all duration-300 z-50 flex items-center gap-2 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 pointer-events-none translate-y-4'}`}>
-        <span>Avatar settings saved successfully!</span>
+        <span>{t('customizer.saved_toast')}</span>
       </div>
     </motion.div>
   );

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { WatchlistCard } from '../components/WatchlistCard.js';
 import { Plus, Folder, FolderPlus, ArrowLeft, Pencil, Trash2, Check, X } from 'lucide-react';
 import type { MediaItem, MediaList } from '../types.js';
+import { useTranslation } from '../i18n/index.js';
 
 interface WatchlistRouteProps {
   watchlist: MediaItem[];
@@ -57,6 +58,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
   renameListById,
   removeItemFromListById,
 }) => {
+  const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<ViewMode>('large-grid');
   const [filterType, setFilterType] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -321,14 +323,14 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b border-slate-800/60 pb-6">
         <div>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-['Outfit'] tracking-tight">
-              {profileName ? `${profileName}'s Watchlist` : 'My Watchlist'}
+              {profileName ? t('watchlist.profile_watchlist').replace('{name}', profileName) : t('watchlist.title')}
             </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-2 flex items-center gap-2">
-            <span>{watchlist.length} {watchlist.length === 1 ? 'title' : 'titles'} saved</span>
+            <span>{t('watchlist.saved_count').replace('{count}', String(watchlist.length)).replace('{noun}', watchlist.length === 1 ? t('watchlist.title_noun') : t('watchlist.title_noun_plural'))}</span>
             <span className="text-slate-600">•</span>
-            <span>{movieCount} Movies</span>
+            <span>{movieCount} {t('watchlist.filter_movies')}</span>
             <span className="text-slate-600">•</span>
-            <span>{seriesCount} Series</span>
+            <span>{seriesCount} {t('watchlist.filter_series')}</span>
           </p>
         </div>
 
@@ -482,7 +484,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
       {/* YOUR LISTS — folders, independent from watchlist */}
       <div data-testid="your-lists-section">
         <h2 className="text-xl sm:text-2xl font-black text-white font-['Outfit'] tracking-tight mb-5">
-          Your Lists
+          {t('lists.title')}
         </h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5">
@@ -491,12 +493,12 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
             <button
               onClick={() => setShowNewListForm(true)}
               className="aspect-[2/3] w-full border-2 border-dashed border-white/10 hover:border-white/30 rounded-2xl flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-white transition-all duration-300 group hover:scale-105 active:scale-95"
-              title="Create new list"
+              title={t('lists.create_new')}
             >
               <span className="w-12 h-12 rounded-full bg-white/5 group-hover:bg-white/15 flex items-center justify-center transition-colors">
                 <Plus className="w-6 h-6" />
               </span>
-              <span className="text-xs font-bold">New List</span>
+              <span className="text-xs font-bold">{t('lists.new_list')}</span>
             </button>
             <div className="mt-3 px-1">
               <p className="text-sm font-bold text-transparent select-none">.</p>
@@ -518,7 +520,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                 </button>
                 <div className="mt-3 px-1">
                   <p className="text-sm font-bold text-white truncate" title={list.name}>{list.name}</p>
-                  <p className="text-xs text-slate-500">{count} {count === 1 ? 'title' : 'titles'}</p>
+                  <p className="text-xs text-slate-500">{count} {count === 1 ? t('watchlist.title_noun') : t('watchlist.title_noun_plural')}</p>
                 </div>
               </div>
             );
@@ -527,7 +529,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
 
         {lists.length === 0 && !showNewListForm && (
           <p className="text-xs text-slate-500 mt-4">
-            Lists are personal folders — e.g. favorites, comfort shows. They are separate from your Watchlist.
+            {t('lists.subtitle')}
           </p>
         )}
       </div>
