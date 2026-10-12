@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, Trash2, X, LogOut, Lock, AlertTriangle } from 'lucide-react';
-import { useClerk } from '@clerk/react';
+import { Plus, Trash2, X, Lock, AlertTriangle } from 'lucide-react';
 import {
   MAX_PROFILES,
   MIN_PROFILES,
@@ -58,7 +57,6 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   dismissible = false,
   footer,
 }) => {
-  const { signOut } = useClerk();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [isManageMode, setIsManageMode] = useState(false);
   const [customizingProfile, setCustomizingProfile] = useState<Profile | null>(null);
@@ -404,19 +402,6 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
             className="min-h-[44px] px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-white/80 hover:text-white border border-white/30 hover:border-white rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
           >
             {isManageMode ? 'Done' : 'Manage Profiles'}
-          </button>
-          <button
-            onClick={() => {
-              try {
-                signOut({ redirectUrl: '/' });
-              } catch {
-                window.location.reload();
-              }
-            }}
-            className="min-h-[44px] flex items-center gap-2 px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-400 hover:text-red-300 border border-red-500/40 hover:border-red-500 rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
           </button>
           {footer}
         </div>

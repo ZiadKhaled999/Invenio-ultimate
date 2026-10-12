@@ -1582,6 +1582,7 @@ function SignupFlowView({
 
               <ContentRegionPicker
                 embedded
+                theme="light"
                 currentRegion={contentRegion}
                 onSelect={(country) => {
                   const lang = COUNTRY_TO_ONBOARDING_LANGUAGE[country.name] || 'English';
@@ -1610,8 +1611,8 @@ function SignupFlowView({
                 </p>
               </div>
 
-              {/* Platform interface languages — dark selection panel */}
-              <div className="rounded-3xl bg-black border border-white/10 p-5 sm:p-6">
+              {/* Platform interface languages — light selection panel */}
+              <div className="rounded-3xl bg-slate-50 border border-slate-200 p-5 sm:p-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[46vh] overflow-y-auto region-scroll pr-1">
                   {SUPPORTED_INTERFACE_LANGUAGES.map((opt, index) => {
                     const isSelected = interfaceLanguage === opt.name || (opt.code === 'ar' && interfaceLanguage === 'Arabic');
@@ -1635,25 +1636,25 @@ function SignupFlowView({
                         whileTap={{ scale: 0.97 }}
                         onClick={applyLanguage}
                         aria-pressed={isSelected}
-                        className={`flex items-center gap-3.5 p-4 rounded-3xl border text-left transition-colors duration-150 cursor-pointer ${
+                        className={`flex items-center gap-3.5 p-4 rounded-2xl border text-left transition-colors duration-150 cursor-pointer ${
                           isSelected
-                            ? 'border-[#E50914] bg-[#E50914]/10'
-                            : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-white/20'
+                            ? 'border-[#E50914] bg-red-500/10 ring-2 ring-[#E50914]/20'
+                            : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300'
                         }`}
                       >
                         <span className="text-2xl shrink-0 select-none" aria-hidden="true">{opt.flag}</span>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-bold text-white tracking-tight truncate">{opt.nativeName}</span>
-                          <span className="block text-xs text-white/45 truncate">{opt.name}</span>
+                          <span className="block text-sm font-bold text-slate-900 tracking-tight truncate">{opt.nativeName}</span>
+                          <span className="block text-xs text-slate-500 truncate">{opt.name}</span>
                         </span>
                         {opt.isRtl && (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
                             RTL
                           </span>
                         )}
                         <span
                           className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/25'
+                            isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-slate-300 bg-white'
                           }`}
                         >
                           {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
@@ -1666,7 +1667,7 @@ function SignupFlowView({
 
               {/* Dynamic RTL information note when Arabic is selected */}
               {(interfaceLanguage === 'Arabic' || interfaceLanguage === 'Arabic (RTL)') && (
-                <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-200 flex items-center gap-2">
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center gap-2">
                   <span className="font-bold shrink-0">⇄ RTL Active:</span>
                   <span>The platform interface will adapt to right-to-left layout for Arabic reading and navigation.</span>
                 </div>

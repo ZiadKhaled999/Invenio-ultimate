@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { X, Globe, Languages, Check } from 'lucide-react';
+import { X, Globe, Languages, Check, LogOut } from 'lucide-react';
+import { useClerk } from '@clerk/react';
 import {
   getSettings,
   getInterfaceLanguageOptions,
@@ -8,6 +9,7 @@ import {
   subscribeToSettings,
 } from '../lib/settings.js';
 import { ContentRegionPicker } from './ContentRegionPicker.js';
+import { regionOfCountry } from '../lib/countries.js';
 
 /**
  * Platform settings, styled to match the profile switcher: full-screen black,
@@ -35,6 +37,7 @@ const SETTING_CARDS = [
 type SettingId = (typeof SETTING_CARDS)[number]['id'];
 
 export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ onClose }) => {
+  const { signOut } = useClerk();
   const [settings, setSettings] = useState(getSettings());
   const [activeScreen, setActiveScreen] = useState<SettingId | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -92,9 +95,13 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
     return (
       <ContentRegionPicker
         currentRegion={settings.contentRegion}
+        theme="dark"
+        onSelect={(country) => {
+          const region = regionOfCountry(country.name);
+          setSettings(saveSettings({ contentRegion: region }));
+        }}
         onConfirm={(region) => {
           setSettings(saveSettings({ contentRegion: region }));
-          setActiveScreen(null);
         }}
         onClose={() => setActiveScreen(null)}
       />
@@ -161,10 +168,17 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
 
         <div className="mt-10 sm:mt-12 flex justify-center px-4">
           <button
-            onClick={onClose}
-            className="min-h-[44px] px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-white/80 hover:text-white border border-white/30 hover:border-white rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
+            onClick={() => {
+              try {
+                signOut({ redirectUrl: '/' });
+              } catch {
+                window.location.reload();
+              }
+            }}
+            className="min-h-[44px] flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-400 hover:text-red-300 border border-red-500/40 hover:border-red-500 rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
           >
-            Done
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
           </button>
         </div>
       </div>
@@ -206,7 +220,9 @@ const InterfaceLanguageSettingsScreen: React.FC<{
         >
           Interface Language
         </motion.h1>
-        <p className="mt-2 text-white/45 text-xs sm:text-sm text-center">Menus, controls, navigation</p>
+        <p className="mt-2 text-white/45 text-xs sm:text-sm text-center">
+          Menus, controls, navigation — changes save automatically
+        </p>
 
         <div className="mt-8 sm:mt-10 w-full max-w-md space-y-2.5">
           {options.map((opt, index) => {
@@ -218,7 +234,10 @@ const InterfaceLanguageSettingsScreen: React.FC<{
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: 0.05 + index * 0.04, ease: [0.16, 1, 0.3, 1] }}
                 whileTap={{ scale: 0.97 }}
-                onClick={() => setSelected(opt.name)}
+                onClick={() => {
+                  setSelected(opt.name);
+                  onSave(opt.name);
+                }}
                 aria-pressed={isSelected}
                 className={`w-full flex items-center gap-4 p-4 rounded-3xl border transition-colors duration-150 cursor-pointer text-left ${
                   isSelected
@@ -246,19 +265,6 @@ const InterfaceLanguageSettingsScreen: React.FC<{
               </motion.button>
             );
           })}
-        </div>
-
-        <div className="mt-8 flex justify-center w-full max-w-md px-2">
-          <button
-            onClick={() => {
-              onSave(selected);
-              onBack();
-            }}
-            className="w-full min-h-[44px] px-8 py-2.5 rounded-full bg-[#E50914] hover:bg-[#C11119] text-white text-xs sm:text-sm font-bold uppercase tracking-wider transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
-          >
-            <Check className="w-4 h-4" />
-            <span>Done</span>
-          </button>
         </div>
       </div>
     </motion.div>

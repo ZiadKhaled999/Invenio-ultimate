@@ -15,6 +15,8 @@ export interface RegionGlobeProps {
   showList?: boolean;
   /** Externally controlled selection; flies the globe when it changes. */
   selection?: CountryData | null;
+  /** Visual theme for the globe: 'dark' (default) or 'light' (for onboarding) */
+  theme?: 'dark' | 'light';
   className?: string;
 }
 
@@ -50,11 +52,11 @@ const STARS = Array.from({ length: 46 }, (_, i) => {
   return { x: r(1) * 100, y: r(2) * 100, s: 1 + r(3) * 1.6, o: 0.15 + r(4) * 0.4 };
 });
 
-function makeLabel(d: any) {
+function makeLabel(d: any, theme: 'dark' | 'light' = 'dark') {
   const el = document.createElement("div");
   el.style.pointerEvents = "none";
   el.innerHTML = `
-    <div class="rg-label">
+    <div class="rg-label rg-label-${theme}">
       <span class="rg-label-dot"></span>
       <div>
         <div class="rg-label-name"></div>
@@ -83,6 +85,7 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
   initialCountry,
   showList = true,
   selection,
+  theme = 'dark',
   className = "",
 }) => {
   const globeRef = useRef<any>(null);
@@ -116,11 +119,21 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
       if (o.geometry?.type === "SphereGeometry" && o.geometry.parameters?.radius === 100) m = o.material;
     });
     if (m) {
-      m.color.set("#000000");
-      m.emissive?.set("#000000");
+      if (theme === 'light') {
+        m.color.set("#ffffff");
+        m.emissive?.set("#ffffff");
+      } else {
+        m.color.set("#000000");
+        m.emissive?.set("#000000");
+      }
       m.specular?.set("#000000");
       m.shininess = 0;
     }
+  }, [ready, theme]);
+
+  useEffect(() => {
+    const g = globeRef.current;
+    if (!g) return;
     const c = g.controls();
     c.autoRotate = true;
     c.autoRotateSpeed = 0.45;
@@ -179,7 +192,7 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
   const markers = useMemo(() => (active ? [active] : []), [active]);
 
   return (
-    <div className={`rg-root ${className}`}>
+    <div className={`rg-root rg-${theme} ${className}`}>
       <style>{CSS}</style>
 
       {showList && (
@@ -225,8 +238,14 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
         {STARS.map((s, i) => (
           <i
             key={i}
-            className="rg-star"
-            style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, opacity: s.o }}
+            className={`rg-star ${theme === 'light' ? 'rg-star-light' : 'rg-star-dark'}`}
+            style={{
+              left: `${s.x}%`,
+              top: `${s.y}%`,
+              width: s.s,
+              height: s.s,
+              opacity: theme === 'light' ? s.o * 0.35 : s.o,
+            }}
           />
         ))}
         {ready && (
@@ -241,9 +260,9 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
             hexPolygonResolution={3}
             hexPolygonMargin={0.38}
             hexPolygonUseDots
-            hexPolygonColor={() => "rgba(190,190,195,0.5)"}
+            hexPolygonColor={() => (theme === 'light' ? "rgba(15,23,42,0.85)" : "rgba(190,190,195,0.5)")}
             arcsData={arcs}
-            arcColor={() => [RED, "#ff8a8a"]}
+            arcColor={() => (theme === 'light' ? [RED, "#ff4d4d"] : [RED, "#ff8a8a"])}
             arcStroke={0.55}
             arcAltitudeAutoScale={0.45}
             arcDashLength={0.32}
@@ -264,7 +283,7 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
             htmlLat="lat"
             htmlLng="lng"
             htmlAltitude={0.02}
-            htmlElement={makeLabel}
+            htmlElement={(d) => makeLabel(d, theme)}
           />
         )}
       </div>
@@ -273,7 +292,9 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
 };
 
 const CSS = `
-.rg-root{display:flex;width:100%;height:100%;background:#000000;color:#ececec;font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden}
+.rg-root{display:flex;width:100%;height:100%;font-family:Inter,system-ui,-apple-system,sans-serif;overflow:hidden;border:none!important;outline:none!important}
+.rg-root.rg-dark{background:#000000;color:#ececec}
+.rg-root.rg-light{background:#ffffff;color:#0f172a}
 .rg-left{flex:0 0 33.333%;display:flex;flex-direction:column;padding:0 24px;border-right:1px solid rgba(255,255,255,.06);position:relative;z-index:2;overflow:hidden}
 .rg-search{width:100%;max-width:380px;height:100%;display:flex;flex-direction:column}
 .rg-search-header{display:flex;align-items:center;gap:12px;height:54px;padding:0 18px;border-radius:16px;
@@ -299,15 +320,24 @@ const CSS = `
 .rg-country-coords{font-size:12px;color:rgba(255,255,255,.35);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0}
 .rg-check{color:${RED};font-weight:700;font-size:16px;flex-shrink:0}
 
-.rg-globe{flex:1;min-width:0;position:relative;overflow:hidden}
-.rg-globe canvas{position:relative;z-index:1}
-.rg-star{position:absolute;border-radius:50%;background:#fff;pointer-events:none}
+.rg-globe{flex:1;min-width:0;position:relative;overflow:hidden;border:none!important;outline:none!important}
+.rg-globe canvas{position:relative;z-index:1;border:none!important;outline:none!important}
+.rg-globe canvas:focus{border:none!important;outline:none!important}
+.rg-star{position:absolute;border-radius:50%;pointer-events:none}
+.rg-star-dark{background:#fff}
+.rg-star-light{background:#64748b}
 
 .rg-label{position:absolute;left:18px;top:-24px;display:flex;align-items:center;gap:10px;white-space:nowrap;
-  padding:7px 12px 7px 10px;border-radius:7px;background:rgba(10,10,11,.88);border:1px solid rgba(255,255,255,.16);
+  padding:7px 12px 7px 10px;border-radius:7px;
   animation:rg-in .55s cubic-bezier(.2,.8,.2,1) both}
+.rg-label-dark{background:rgba(10,10,11,.88);border:1px solid rgba(255,255,255,.16);color:#fff}
+.rg-label-dark .rg-label-name{font-size:12px;font-weight:600;color:#fff;line-height:1.2}
+.rg-label-dark .rg-label-sub{font-size:11px;color:rgba(255,255,255,.45);line-height:1.2;margin-top:2px}
+
+.rg-label-light{background:rgba(255,255,255,.96);border:1px solid rgba(0,0,0,.12);box-shadow:0 6px 20px rgba(0,0,0,.1);color:#0f172a}
+.rg-label-light .rg-label-name{font-size:12px;font-weight:600;color:#0f172a;line-height:1.2}
+.rg-label-light .rg-label-sub{font-size:11px;color:rgba(15,23,42,.55);line-height:1.2;margin-top:2px}
+
 .rg-label-dot{width:9px;height:9px;border-radius:50%;background:${RED}}
-.rg-label-name{font-size:12px;font-weight:600;color:#fff;line-height:1.2}
-.rg-label-sub{font-size:11px;color:rgba(255,255,255,.45);line-height:1.2;margin-top:2px}
 @keyframes rg-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 `;
