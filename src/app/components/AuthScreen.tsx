@@ -909,6 +909,8 @@ function SignupFlowView({
   const [languages, setLanguages] = useState<string[]>(['English']);
   const [interfaceLanguage, setInterfaceLanguage] = useState<string>('English');
   const [contentRegion, setContentRegion] = useState<string>('Global / Standard');
+  const [selectedCountryName, setSelectedCountryName] = useState<string>('United States');
+  const [selectedCountryIso, setSelectedCountryIso] = useState<string>('US');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
@@ -1588,6 +1590,8 @@ function SignupFlowView({
                   const lang = COUNTRY_TO_ONBOARDING_LANGUAGE[country.name] || 'English';
                   setLanguages([lang]);
                   setContentRegion(regionOfCountry(country.name));
+                  setSelectedCountryName(country.name);
+                  setSelectedCountryIso(country.iso);
                 }}
               />
 
@@ -1702,6 +1706,8 @@ function SignupFlowView({
                 onChange={setFavorites}
                 seed={email.trim() || displayName}
                 languages={languages}
+                countryIso={selectedCountryIso}
+                countryName={selectedCountryName}
               />
 
               <div className="flex items-center justify-between pt-4 border-t border-slate-100">

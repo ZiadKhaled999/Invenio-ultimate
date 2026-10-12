@@ -34,13 +34,17 @@ export async function fetchTaste(
   count = 8,
   audience: MaturityAudience = 'mature',
   seed = '',
-  languages: string[] = []
+  languages: string[] = [],
+  countryIso = '',
+  countryName = ''
 ): Promise<TasteResponse> {
   const params = new URLSearchParams({ count: String(count), audience });
   if (seed) params.set('seed', seed);
   if (languages && languages.length > 0) {
     params.set('languages', languages.join(','));
   }
+  if (countryIso) params.set('countryIso', countryIso);
+  if (countryName) params.set('countryName', countryName);
   const res = await fetch(`/api/taste?${params.toString()}`, { signal: timeoutSignal() });
   if (!res.ok) throw new Error('Failed to load taste picks');
   return res.json();

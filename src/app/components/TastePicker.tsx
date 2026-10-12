@@ -57,13 +57,15 @@ interface TastePickerProps {
   onChange: (ids: string[]) => void;
   seed: string;
   languages?: string[];
+  countryIso?: string;
+  countryName?: string;
 }
 
 interface Pick extends MediaItem {
   match: number;
 }
 
-export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, onChange, seed, languages = [] }) => {
+export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, onChange, seed, languages = [], countryIso = '', countryName = '' }) => {
   const [picks, setPicks] = useState<Pick[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, o
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchTaste(PICKS, audience, `${seed}-${nonce}`, languages);
+        const res = await fetchTaste(PICKS, audience, `${seed}-${nonce}`, languages, countryIso, countryName);
         if (cancelled) return;
         const items = (res.items || []).slice(0, PICKS);
         setPicks(items.map((item, i) => ({ ...item, match: 96 - i * 3 })));
@@ -97,7 +99,7 @@ export const TastePicker: React.FC<TastePickerProps> = ({ audience, favorites, o
     return () => {
       cancelled = true;
     };
-  }, [audience, seed, nonce, languagesKey]);
+  }, [audience, seed, nonce, languagesKey, countryIso, countryName]);
 
   const toggle = useCallback(
     (id: string) => {

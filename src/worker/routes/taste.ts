@@ -27,10 +27,12 @@ export function registerTasteRoute(app: Express): void {
       const languages = rawLanguages
         ? rawLanguages.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
+      const countryIso = (req.query.countryIso as string) || '';
+      const countryName = (req.query.countryName as string) || '';
 
       const reqUrl = req.originalUrl || req.url;
       const response = await cachedResponse(reqUrl, 120, async () => {
-        const picks = filterForAudience(await getTastePicks(count, audience, seed, languages), audience);
+        const picks = filterForAudience(await getTastePicks(count, audience, seed, languages, countryIso, countryName), audience);
 
         const items = picks.filter((item) => Boolean(item.poster));
         const body = items.length > 0 ? items : (await fallbackTaste(audience, languages)).slice(0, count);

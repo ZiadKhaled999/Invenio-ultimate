@@ -428,7 +428,9 @@ export async function getTastePicks(
   count: number,
   audience: MaturityAudience = 'mature',
   seed = '',
-  languages: string[] = []
+  languages: string[] = [],
+  countryIso = '',
+  countryName = ''
 ): Promise<MediaItem[]> {
   const key = apiKey();
 
@@ -438,6 +440,20 @@ export async function getTastePicks(
     const filter = resolveLanguageFilter(lang);
     if (filter && !resolvedConfigs.some((c) => c.code === filter.code)) {
       resolvedConfigs.push(filter);
+    }
+  }
+
+  // If specific country ISO is provided from the globe, ensure its origin country filter is prioritized
+  if (countryIso) {
+    const langCode = resolvedConfigs[0]?.code || 'en';
+    const customConfig: LanguageCountryFilter = {
+      code: langCode,
+      country: countryIso,
+      countryName: countryName || countryIso,
+      name: countryName || countryIso,
+    };
+    if (!resolvedConfigs.some((c) => c.country === countryIso)) {
+      resolvedConfigs.unshift(customConfig);
     }
   }
 

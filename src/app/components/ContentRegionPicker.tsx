@@ -54,9 +54,10 @@ const LazyGlobe = React.lazy(() =>
   import('./RegionGlobe.js').then((m) => ({ default: m.RegionGlobe }))
 );
 
-const GlobePanel: React.FC<{ country: CountryData; theme?: 'dark' | 'light' }> = ({
+const GlobePanel: React.FC<{ country: CountryData; theme?: 'dark' | 'light'; onSelect?: (country: CountryData) => void }> = ({
   country,
   theme = 'dark',
+  onSelect,
 }) => (
   <div className="hidden sm:block sm:w-[42%] lg:w-[46%] shrink-0">
     <div
@@ -76,7 +77,7 @@ const GlobePanel: React.FC<{ country: CountryData; theme?: 'dark' | 'light' }> =
           </div>
         }
       >
-        <LazyGlobe showList={false} selection={country} theme={theme} />
+        <LazyGlobe showList={false} selection={country} theme={theme} onChange={onSelect} />
       </React.Suspense>
     </div>
   </div>
@@ -274,7 +275,7 @@ export const ContentRegionPicker: React.FC<ContentRegionPickerProps> = ({
           theme={theme}
           className="flex-1 min-w-0"
         />
-        {isDesktop && <GlobePanel country={selected} theme={theme} />}
+        {isDesktop && <GlobePanel country={selected} theme={theme} onSelect={handleSelect} />}
       </div>
     </>
   );
