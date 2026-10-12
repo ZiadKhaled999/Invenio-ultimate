@@ -44,6 +44,9 @@ const FLY_MS = 1600;
 const ARRIVE_MS = 1500;
 const ARC_MS = 2400;
 
+// Solid gray 1x1 PNG data URI for the globe sphere in light theme (#cbd5e1 slate-300 gray)
+const GRAY_GLOBE_TEXTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4ffUhAATwAoLSC4yKAAAAAElFTkSuQmCC";
+
 const STARS = Array.from({ length: 46 }, (_, i) => {
   const r = (n: number) => {
     const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453;
@@ -111,24 +114,41 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
 
   const ready = size.w > 0;
   useEffect(() => {
-    const g = globeRef.current;
-    if (!g) return;
-    let m: any = null;
-    // @ts-ignore - Three.js internal types
-    g.scene().traverse((o: any) => {
-      if (o.geometry?.type === "SphereGeometry" && o.geometry.parameters?.radius === 100) m = o.material;
-    });
-    if (m) {
-      if (theme === 'light') {
-        m.color.set("#ffffff");
-        m.emissive?.set("#ffffff");
-      } else {
-        m.color.set("#000000");
-        m.emissive?.set("#000000");
-      }
-      m.specular?.set("#000000");
-      m.shininess = 0;
-    }
+    const updateMaterial = () => {
+      const g = globeRef.current;
+      if (!g) return;
+      try {
+        const scene = g.scene ? g.scene() : null;
+        if (scene) {
+          scene.traverse((o: any) => {
+            if (o.isMesh && (o.geometry?.type === "SphereGeometry" || o.name === 'globe')) {
+              if (o.material) {
+                if (theme === 'light') {
+                  o.material.color?.set("#cbd5e1");
+                  o.material.emissive?.set("#cbd5e1");
+                } else {
+                  o.material.color?.set("#000000");
+                  o.material.emissive?.set("#000000");
+                }
+                o.material.specular?.set("#000000");
+                o.material.shininess = 0;
+                o.material.needsUpdate = true;
+              }
+            }
+          });
+        }
+      } catch {}
+    };
+
+    updateMaterial();
+    const t1 = setTimeout(updateMaterial, 60);
+    const t2 = setTimeout(updateMaterial, 250);
+    const t3 = setTimeout(updateMaterial, 700);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
   }, [ready, theme]);
 
   useEffect(() => {
@@ -254,13 +274,14 @@ export const RegionGlobe: React.FC<RegionGlobeProps> = ({
             width={size.w}
             height={size.h}
             backgroundColor="rgba(0,0,0,0)"
+            globeImageUrl={theme === 'light' ? GRAY_GLOBE_TEXTURE : undefined}
             showAtmosphere={false}
             showGraticules
             hexPolygonsData={LAND}
             hexPolygonResolution={3}
             hexPolygonMargin={0.38}
             hexPolygonUseDots
-            hexPolygonColor={() => (theme === 'light' ? "rgba(15,23,42,0.85)" : "rgba(190,190,195,0.5)")}
+            hexPolygonColor={() => (theme === 'light' ? "rgba(71,85,105,0.9)" : "rgba(190,190,195,0.5)")}
             arcsData={arcs}
             arcColor={() => (theme === 'light' ? [RED, "#ff4d4d"] : [RED, "#ff8a8a"])}
             arcStroke={0.55}

@@ -31,6 +31,7 @@ export function useSearch(
   audience: MaturityAudience = 'mature',
   languages: string[] = []
 ) {
+  const languagesKey = languages.join(',');
   const [allItems, setAllItems] = useState<MediaItem[]>([]);
   const [items, setItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -77,9 +78,9 @@ export function useSearch(
     setItems([]);
     setPage(1);
     setHasMore(true);
-  }, [query, selectedGenre, audience, languages]);
+  }, [query, selectedGenre, audience, languagesKey]);
 
-// Initial load effect
+  // Initial load effect
   useEffect(() => {
     let isCancelled = false;
 
@@ -117,7 +118,7 @@ export function useSearch(
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [query, selectedGenre, audience, languages]);
+  }, [query, selectedGenre, audience, languagesKey]);
 
   // Real-time pagination loader triggers on scroll matches
   const loadMore = useCallback(async () => {
@@ -143,7 +144,7 @@ export function useSearch(
     } finally {
       setLoadingMore(false);
     }
-  }, [page, loading, loadingMore, hasMore, query, selectedGenre, audience, languages]);
+  }, [page, loading, loadingMore, hasMore, query, selectedGenre, audience, languagesKey]);
 
   // Dynamic filtering and seeded bucket shuffling of currently loaded items
   useEffect(() => {

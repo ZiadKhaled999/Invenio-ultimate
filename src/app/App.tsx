@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useUser, useAuth, useClerk } from '@clerk/react';
 import { Layout } from './components/Layout.js';
 import { HomeRoute } from './routes/Home.js';
@@ -68,12 +68,13 @@ export function App() {
 
   const settings = getSettings();
   const contentLanguageISO = getContentLanguageISO(settings);
+  const contentLanguages = useMemo(() => [contentLanguageISO], [contentLanguageISO]);
 
   const { items, loading, loadingMore, hasMore, loadMore } = useSearch(
     searchQuery,
     selectedCategory,
     audience,
-    [contentLanguageISO]
+    contentLanguages
   );
   const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
 
