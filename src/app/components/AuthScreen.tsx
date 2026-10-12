@@ -5,7 +5,8 @@ import { AUTH_NOT_CONFIGURED_MESSAGE, isClerkEnabled } from '../lib/clerk.js';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, Info } from 'lucide-react';
 import { TastePicker } from './TastePicker.js';
-import { RegionGlobe, type CountryData } from './RegionGlobe.js';
+import { ContentRegionPicker } from './ContentRegionPicker.js';
+import { regionOfCountry } from '../lib/countries.js';
 import {
   MAX_PROFILES,
   buildHousehold,
@@ -74,10 +75,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   return (
     <div className="fixed inset-0 bg-white z-[99] overflow-y-auto select-none font-['Plus_Jakarta_Sans',sans-serif] text-slate-900 antialiased">
       <style>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 8px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 8px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+        .region-scroll::-webkit-scrollbar { width: 6px; }
+        .region-scroll::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 8px; }
+        .region-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 8px; }
+        .region-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
       `}</style>
       <AuthErrorBoundary onReset={() => setView('landing')}>
         <AnimatePresence mode="wait">
@@ -694,68 +695,6 @@ const COUNTRY_TO_ONBOARDING_LANGUAGE: Record<string, string> = {
   'Tamil': 'தமிழ்',
   'Telugu': 'తెలుగు',
   'Hindi': 'हिन्दी',
-};
-
-// Map countries to content regions for onboarding
-const COUNTRY_TO_REGION: Record<string, string> = {
-  'United States': 'Global / Standard',
-  'United Kingdom': 'Global / Standard',
-  'Canada': 'France, Canada & Belgium',
-  'Australia': 'Global / Standard',
-  'New Zealand': 'Global / Standard',
-  'India': 'Global / Standard',
-  'South Africa': 'Global / Standard',
-  'Nigeria': 'Global / Standard',
-  'Kenya': 'Global / Standard',
-  'Saudi Arabia': 'Middle East & North Africa (RTL)',
-  'Egypt': 'Middle East & North Africa (RTL)',
-  'United Arab Emirates': 'Middle East & North Africa (RTL)',
-  'Morocco': 'Middle East & North Africa (RTL)',
-  'Algeria': 'Middle East & North Africa (RTL)',
-  'Tunisia': 'Middle East & North Africa (RTL)',
-  'Japan': 'Japan (Asia)',
-  'South Korea': 'Japan (Asia)',
-  'China': 'Japan (Asia)',
-  'Taiwan': 'Japan (Asia)',
-  'Hong Kong': 'Japan (Asia)',
-  'Singapore': 'Japan (Asia)',
-  'Germany': 'Germany, Austria & Switzerland',
-  'Austria': 'Germany, Austria & Switzerland',
-  'Switzerland': 'Germany, Austria & Switzerland',
-  'Spain': 'Spain & Latin America',
-  'Mexico': 'Spain & Latin America',
-  'Argentina': 'Spain & Latin America',
-  'Colombia': 'Spain & Latin America',
-  'Peru': 'Spain & Latin America',
-  'Chile': 'Spain & Latin America',
-  'Brazil': 'Brazil & Portugal',
-  'Portugal': 'Brazil & Portugal',
-  'France': 'France, Canada & Belgium',
-  'Belgium': 'France, Canada & Belgium',
-  'Italy': 'Global / Standard',
-  'Turkey': 'Global / Standard',
-  'Indonesia': 'Global / Standard',
-  'Malaysia': 'Global / Standard',
-  'Vietnam': 'Global / Standard',
-  'Thailand': 'Global / Standard',
-  'Philippines': 'Global / Standard',
-  'Russia': 'Global / Standard',
-  'Ukraine': 'Global / Standard',
-  'Poland': 'Global / Standard',
-  'Netherlands': 'Global / Standard',
-  'Sweden': 'Global / Standard',
-  'Norway': 'Global / Standard',
-  'Denmark': 'Global / Standard',
-  'Finland': 'Global / Standard',
-  'Czech Republic': 'Global / Standard',
-  'Greece': 'Global / Standard',
-  'Israel': 'Global / Standard',
-  'Iran': 'Global / Standard',
-  'Hebrew': 'Global / Standard',
-  'Arabic (Egypt)': 'Middle East & North Africa (RTL)',
-  'Tamil': 'Global / Standard',
-  'Telugu': 'Global / Standard',
-  'Hindi': 'Global / Standard',
 };
 
 /** A household is always six members, so onboarding offers five extra rows. */
@@ -1633,25 +1572,23 @@ function SignupFlowView({
               </div>
             </motion.section>
           ) : step === 4 ? (
-            /* STEP 5: CONTENT REGION — Globe-based selection */
+            /* STEP 5: CONTENT REGION — searchable country list */
             <motion.section key="s4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-3xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 5 of 7 • Content Region</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Where do you want to watch content from?</h1>
-                <p className="text-sm text-slate-500">Select your region on the globe. This determines the primary language and content catalog you'll see.</p>
+                <p className="text-sm text-slate-500">Search your country — it sets your content region.</p>
               </div>
 
-              <div className="w-full h-[500px] sm:h-[600px] bg-slate-50/50 border border-slate-200 rounded-2xl overflow-hidden">
-                <RegionGlobe
-                  initialCountry={{ name: 'United States', lat: 37.1, lng: -95.7 }}
-                  onChange={(country) => {
-                    const lang = COUNTRY_TO_ONBOARDING_LANGUAGE[country.name] || 'English';
-                    const region = COUNTRY_TO_REGION[country.name] || 'Global / Standard';
-                    setLanguages([lang]);
-                    setContentRegion(region);
-                  }}
-                />
-              </div>
+              <ContentRegionPicker
+                embedded
+                currentRegion={contentRegion}
+                onSelect={(country) => {
+                  const lang = COUNTRY_TO_ONBOARDING_LANGUAGE[country.name] || 'English';
+                  setLanguages([lang]);
+                  setContentRegion(regionOfCountry(country.name));
+                }}
+              />
 
               <div className="flex items-center gap-3 pt-4 border-t border-slate-100">
                 <button type="button" onClick={goBack} className="w-1/3 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-lg transition-all cursor-pointer">
@@ -1673,86 +1610,63 @@ function SignupFlowView({
                 </p>
               </div>
 
-              {/* Supported Languages Notice */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">Supported platform languages:</span>
-                <span className="text-slate-500">Arabic (RTL), Japanese, German, Spanish, Portuguese, French & English</span>
-              </div>
-
-              {/* Interface Languages Selection Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-96 overflow-y-auto custom-scrollbar p-1">
-                {SUPPORTED_INTERFACE_LANGUAGES.map((opt) => {
-                  const isSelected = interfaceLanguage === opt.name || (opt.code === 'ar' && interfaceLanguage === 'Arabic');
-
-                  return (
-                    <div
-                      key={opt.code}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        setInterfaceLanguage(opt.name);
-                        if (opt.isRtl) {
-                          document.documentElement.dir = 'rtl';
-                          document.documentElement.lang = 'ar';
-                        } else {
-                          document.documentElement.dir = 'ltr';
-                          document.documentElement.lang = opt.code;
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setInterfaceLanguage(opt.name);
-                          if (opt.isRtl) {
-                            document.documentElement.dir = 'rtl';
-                            document.documentElement.lang = 'ar';
-                          } else {
-                            document.documentElement.dir = 'ltr';
-                            document.documentElement.lang = opt.code;
-                          }
-                        }
-                      }}
-                      className={`relative flex items-center justify-between p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
-                        isSelected
-                          ? 'border-[#E50914] bg-red-50/40 shadow-sm ring-2 ring-[#E50914]/15'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
+              {/* Platform interface languages — dark selection panel */}
+              <div className="rounded-3xl bg-black border border-white/10 p-5 sm:p-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[46vh] overflow-y-auto region-scroll pr-1">
+                  {SUPPORTED_INTERFACE_LANGUAGES.map((opt, index) => {
+                    const isSelected = interfaceLanguage === opt.name || (opt.code === 'ar' && interfaceLanguage === 'Arabic');
+                    const applyLanguage = () => {
+                      setInterfaceLanguage(opt.name);
+                      if (opt.isRtl) {
+                        document.documentElement.dir = 'rtl';
+                        document.documentElement.lang = 'ar';
+                      } else {
+                        document.documentElement.dir = 'ltr';
+                        document.documentElement.lang = opt.code;
+                      }
+                    };
+                    return (
+                      <motion.button
+                        key={opt.code}
+                        type="button"
+                        initial={{ opacity: 0, y: 14 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.3, delay: index * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={applyLanguage}
+                        aria-pressed={isSelected}
+                        className={`flex items-center gap-3.5 p-4 rounded-3xl border text-left transition-colors duration-150 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#E50914] bg-[#E50914]/10'
+                            : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-white/20'
+                        }`}
+                      >
                         <span className="text-2xl shrink-0 select-none" aria-hidden="true">{opt.flag}</span>
-                        <div className="flex flex-col min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-slate-900 tracking-tight">{opt.nativeName}</span>
-                            <span className="text-xs text-slate-500 font-medium">({opt.name})</span>
-                          </div>
-                          <span className="text-[11px] text-slate-500 truncate">{opt.region}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-bold text-white tracking-tight truncate">{opt.nativeName}</span>
+                          <span className="block text-xs text-white/45 truncate">{opt.name}</span>
+                        </span>
                         {opt.isRtl && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
                             RTL
                           </span>
                         )}
-                        <div
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                            isSelected
-                              ? 'border-[#E50914] bg-[#E50914] text-white'
-                              : 'border-slate-300 bg-white'
+                        <span
+                          className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected ? 'border-[#E50914] bg-[#E50914] text-white' : 'border-white/25'
                           }`}
                         >
                           {isSelected && <span className="text-[10px] font-bold leading-none">✓</span>}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Dynamic RTL information note when Arabic is selected */}
               {(interfaceLanguage === 'Arabic' || interfaceLanguage === 'Arabic (RTL)') && (
-                <div className="p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 flex items-center gap-2">
+                <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-200 flex items-center gap-2">
                   <span className="font-bold shrink-0">⇄ RTL Active:</span>
                   <span>The platform interface will adapt to right-to-left layout for Arabic reading and navigation.</span>
                 </div>
