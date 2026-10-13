@@ -1,12 +1,14 @@
 import React, { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode, useCallback, useMemo } from 'react';
 import { useClerk, useUser } from '@clerk/react';
+import { PosterWall } from './PosterWall.js';
 import { useSignIn, useSignUp } from '@clerk/react/legacy';
 import { AUTH_NOT_CONFIGURED_MESSAGE, isClerkEnabled } from '../lib/clerk.js';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, Info } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, Info, ChevronLeft, ChevronRight, Tv, Globe, Languages, Baby } from 'lucide-react';
 import { TastePicker } from './TastePicker.js';
 import { ContentRegionPicker } from './ContentRegionPicker.js';
 import { regionOfCountry } from '../lib/countries.js';
+import { fetchSearch } from '../lib/api.js';
 import {
   MAX_PROFILES,
   buildHousehold,
@@ -15,6 +17,7 @@ import {
   setActiveProfile,
   writeOnboarding,
 } from '../lib/profiles.js';
+import { MobilePWAInstallCard } from './MobilePWAInstallCard.js';
 
 /* Error Boundary to prevent any blank screen crash */
 class AuthErrorBoundary extends Component<{ children: ReactNode; onReset: () => void }, { hasError: boolean; errorText: string }> {
@@ -541,7 +544,7 @@ function friendlySignInError(err: unknown): string {
   return 'Incorrect email or password. Please try again.';
 }
 
-/* ---------------- Landing — same light system ---------------- */
+/* ---------------- Landing — Redesigned Netflix-style ---------------- */
 
 function LandingView({
   initialEmail,
@@ -557,6 +560,50 @@ function LandingView({
   const [email, setEmail] = useState(initialEmail);
   const [emailError, setEmailError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const handleScroll = () => {
+      const header = document.querySelector('header');
+      if (header) {
+        if (window.scrollY > 50) {
+          header.classList.add('header-scrolled');
+        } else {
+          header.classList.remove('header-scrolled');
+        }
+      }
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+  const [trendingItems, setTrendingItems] = useState<MediaItem[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    async function loadTrending() {
+      try {
+        const res = await fetchSearch('', 'all', 1, 'top10', 'mature');
+        if (res && res.items && res.items.length > 0) {
+          setTrendingItems(res.items.slice(0, 10));
+        } else {
+          const res2 = await fetchSearch('', 'all', 1, 'all', 'mature');
+          if (res2 && res2.items) {
+            setTrendingItems(res2.items.slice(0, 10));
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to load trending items on landing:', e);
+      }
+    }
+    loadTrending();
+  }, []);
+
+  const scroll = (direction: 'left' | 'right') => {
+    if (scrollRef.current) {
+      const { clientWidth } = scrollRef.current;
+      const offset = direction === 'left' ? -clientWidth / 2 : clientWidth / 2;
+      scrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
+    }
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -569,37 +616,172 @@ function LandingView({
   };
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="min-h-full flex flex-col bg-white">
-      <MockHeader rightLabel="Sign In" onRight={onSignIn} />
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:py-12 flex flex-col justify-center">
-        <section className="flex flex-col space-y-6 max-w-xl mx-auto w-full text-center sm:text-left">
-          <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Welcome • Membership</span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Unlimited films, TV programmes and more</h1>
-            <p className="text-sm text-slate-500">Watch anywhere. Cancel at any time. Ready to watch? Enter your email to create or restart your membership.</p>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="min-h-full flex flex-col bg-[#000000] text-white relative pb-28 sm:pb-8 overflow-x-hidden" style={{ position: 'relative', overflow: 'hidden', isolation: 'isolate' }}>
+      
+
+
+      {/* Cinematic ambient background glow & collage */}
+      {/* Old background removed, now handled by PosterWall */}
+
+      {/* Header */}
+
+
+      {/* Header */}
+      <header className="w-full sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <img src="/invenio-logo-CV1SI3oe.png" alt="Invenio" className="h-7 sm:h-8 object-contain" />
           </div>
-          <form onSubmit={submit} className="space-y-4 pt-2">
-            <div className="space-y-1.5 text-left">
-              <label className="text-xs font-semibold text-slate-700">Email address</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); setEmailError(null); }}
-                placeholder="Email address"
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
-              />
-              {emailError && <p className="text-xs text-red-600">{emailError}</p>}
+          <div className="flex items-center space-x-4">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-white">
+              <Globe className="w-3.5 h-3.5 text-slate-300" />
+              <span>English</span>
             </div>
-            <button type="submit" className="w-full mt-4 py-3 bg-[#E50914] hover:bg-[#C11119] text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all duration-200 cursor-pointer">
-              Get Started
+            <button onClick={onSignIn} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-[0_2px_12px_rgba(229,9,20,0.4)]">
+              Sign In
             </button>
-          </form>
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Already have an account?</span>
-            <button onClick={onSignIn} className="font-semibold text-[#E50914] hover:underline cursor-pointer">Sign In</button>
           </div>
-        </section>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <main className="flex-1 w-full flex flex-col justify-center items-center relative z-10 text-center" style={{ position: 'relative' }}>
+        <PosterWall trending={trendingItems.map(t => ({ id: t.id, path: t.poster || '' }))} />
+        <div className="max-w-5xl w-full mx-auto px-4 py-16 sm:py-28">
+          <section className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
+            <div className="space-y-4">
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
+                Entertainment for every moment
+              </h1>
+              <p className="text-base sm:text-lg text-slate-300 max-w-lg mx-auto font-medium">
+                Ready to watch? Enter your email to create or restart your membership.
+              </p>
+            </div>
+
+            <form onSubmit={submit} className="flex flex-col sm:flex-row gap-3 pt-2 max-w-xl mx-auto w-full">
+              <div className="flex-1 space-y-1 text-left">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setEmailError(null); }}
+                  placeholder="Email address"
+                  className="w-full px-4 py-4 bg-black/70 border border-white/25 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E50914]/50 focus:border-[#E50914] transition-all shadow-inner backdrop-blur-md"
+                />
+                {emailError && <p className="text-xs text-red-400 text-left">{emailError}</p>}
+              </div>
+              <button type="submit" className="px-8 py-4 bg-[#E50914] hover:bg-[#C11119] text-white font-bold text-sm uppercase tracking-wider rounded-xl shadow-[0_4px_25px_rgba(229,9,20,0.5)] transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shrink-0 group">
+                <span>Get Started</span>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              </button>
+            </form>
+          </section>
+        </div>
       </main>
+
+      {/* Trending Now Section (Exactly 10 items with desktop scroll buttons & outline numbers) */}
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 relative z-10">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Trending Now</h2>
+          {/* Desktop scroll buttons */}
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              onClick={() => scroll('left')}
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
+              aria-label="Scroll left"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => scroll('right')}
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
+              aria-label="Scroll right"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={scrollRef}
+          className="flex gap-6 overflow-x-auto pb-6 pt-2 scrollbar-none snap-x snap-mandatory"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {trendingItems.map((item, index) => (
+            <div
+              key={item.id || index}
+              className="flex-shrink-0 w-[160px] sm:w-[200px] snap-start relative group cursor-pointer"
+              onClick={() => onGetStarted(email || '')}
+            >
+              <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-slate-900 border border-white/10 shadow-lg group-hover:border-[#E50914]/60 transition-all duration-300">
+                {item.poster ? (
+                  <img
+                    src={item.poster}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center p-4 text-center text-xs text-slate-400 bg-slate-950">
+                    {item.title}
+                  </div>
+                )}
+                {/* Large outline number overlay matching screenshot */}
+                <span className="absolute -bottom-3 -left-2 sm:-bottom-4 sm:-left-3 text-[90px] sm:text-[110px] font-black text-black leading-none select-none pointer-events-none" style={{ WebkitTextStroke: '3px rgba(255,255,255,0.8)' }}>
+                  {index + 1}
+                </span>
+              </div>
+              <div className="mt-3">
+                <h3 className="text-sm font-bold text-white truncate px-1">{item.title}</h3>
+                <div className="flex items-center gap-2 px-1 text-[11px] text-slate-400">
+                  <span>{item.year || '2026'}</span>
+                  {item.rating && <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-white font-semibold">{item.rating}</span>}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* More Reasons to Join Section */}
+      <section className="max-w-7xl mx-auto w-full px-[32px] py-[40px] bg-black text-white font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] relative z-10">
+        <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-[28px] text-white m-0">More Reasons to Join</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-[16px]">
+          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
+            <div className="text-[36px] leading-[1] mb-[20px]">📺</div>
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Enjoy on your TV</h3>
+            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
+              Watch on smart TVs, PlayStation, Xbox, Chromecast, Apple TV, Blu-ray players and more with stunning 4K HLS streaming quality.
+            </p>
+          </article>
+
+          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%), radial-gradient(50% 50% at 100% 0%,rgba(90,10,15,.18),transparent 70%)' }}>
+            <div className="text-[36px] leading-[1] mb-[20px]">🗣️</div>
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Localized Content</h3>
+            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
+              Stream with multi-language audio tracks, professional regional dubbing, and localized subtitles worldwide.
+            </p>
+          </article>
+
+          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 80% at 0% 100%,rgba(90,10,15,.2),transparent 65%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%)' }}>
+            <div className="text-[36px] leading-[1] mb-[20px]">🌐</div>
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Watch everywhere</h3>
+            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
+              Stream unlimited movies and TV shows on your phone, tablet, laptop and TV.
+            </p>
+          </article>
+
+          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
+            <div className="text-[36px] leading-[1] mb-[20px]">👶</div>
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Create profiles for kids</h3>
+            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
+              Send children on adventures with their favourite characters in a space made just for them — included free with your membership.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      {/* Sticky Mobile PWA Install Card — Only visible on mobile devices */}
+      <MobilePWAInstallCard />
     </motion.div>
   );
 }

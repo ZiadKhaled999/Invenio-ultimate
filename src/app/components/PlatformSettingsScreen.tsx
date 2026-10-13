@@ -116,14 +116,14 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.22 }}
-      className="fixed inset-0 z-[120] bg-black overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] select-none"
+      className="fixed inset-0 z-[120] bg-white text-slate-900 overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] select-none"
       data-testid="platform-settings-screen"
     >
       <div className="min-h-full w-full flex flex-col items-center justify-center px-4 sm:px-6 py-10 sm:py-16 relative">
         <button
           onClick={onClose}
           aria-label={t('settings.close')}
-          className="absolute top-4 right-4 sm:top-7 sm:right-8 w-11 h-11 rounded-full flex items-center justify-center text-white/70 hover:text-white bg-white/10 sm:bg-transparent hover:bg-white/20 transition-all active:scale-90 cursor-pointer z-30"
+          className="absolute top-4 right-4 sm:top-7 sm:right-8 w-11 h-11 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-all active:scale-90 cursor-pointer z-30"
         >
           <X className="w-5 h-5" />
         </button>
@@ -132,12 +132,12 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="text-white text-2xl xs:text-3xl sm:text-5xl font-black tracking-tight text-center"
+          className="text-slate-900 text-2xl xs:text-3xl sm:text-4xl font-black tracking-tight text-center"
         >
           {t('settings.title')}
         </motion.h1>
 
-        <div className="mt-10 sm:mt-14 w-full max-w-3xl px-2 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+        <div className="mt-8 sm:mt-12 w-full max-w-xl px-2 grid grid-cols-1 gap-4">
           {cards.map((card, index) => {
             const cardTitle = card.id === 'interface-language' ? t('settings.interface_language') : t('settings.content_region');
             return (
@@ -154,24 +154,31 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
                   layout: { type: 'spring', stiffness: 400, damping: 28 },
                 }}
                 onClick={() => setActiveScreen(card.id)}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                className="group relative flex flex-col w-full rounded-[32px] bg-white/[0.04] border border-white/10 p-6 sm:p-7 text-left cursor-pointer transition-colors duration-200 hover:border-[#E50914]/50 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50"
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.99 }}
+                className="group relative flex items-center justify-between w-full rounded-2xl bg-slate-50 border border-slate-200 p-5 text-left cursor-pointer transition-all duration-200 hover:border-slate-300 hover:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50 shadow-sm"
                 aria-label={cardTitle}
               >
-                <div className="w-14 h-14 rounded-2xl bg-white/[0.07] border border-white/10 flex items-center justify-center mb-5 transition-colors group-hover:border-[#E50914]/40">
-                  <card.icon className="w-7 h-7 text-white/90" strokeWidth={2} />
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
+                    <card.icon className="w-6 h-6 text-[#E50914]" strokeWidth={2} />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">{cardTitle}</h2>
+                    <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
+                      {card.id === 'interface-language' ? settings.interfaceLanguage : settings.contentRegion}
+                    </p>
+                  </div>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">{cardTitle}</h2>
-                <p className="mt-1 text-sm text-white/50 truncate">
-                  {card.id === 'interface-language' ? settings.interfaceLanguage : settings.contentRegion}
-                </p>
+                <div className="text-slate-400 group-hover:text-slate-600 transition-colors">
+                  <span className="text-xs font-semibold">Change</span>
+                </div>
               </motion.button>
             );
           })}
         </div>
 
-        <div className="mt-10 sm:mt-12 flex justify-center px-4">
+        <div className="mt-8 sm:mt-10 flex justify-center px-4">
           <button
             onClick={() => {
               try {
@@ -180,7 +187,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
                 window.location.reload();
               }
             }}
-            className="min-h-[44px] flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-400 hover:text-red-300 border border-red-500/40 hover:border-red-500 rounded-full transition-all cursor-pointer bg-transparent active:scale-95"
+            className="min-h-[40px] flex items-center gap-2 px-6 py-2 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 rounded-full transition-all cursor-pointer bg-red-50/50 active:scale-95"
           >
             <LogOut className="w-4 h-4" />
             <span>{t('settings.sign_out')}</span>

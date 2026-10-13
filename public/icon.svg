@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#111625"/>
+      <stop offset="100%" stop-color="#07090e"/>
+    </linearGradient>
+    <linearGradient id="redRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF2E38"/>
+      <stop offset="50%" stop-color="#E50914"/>
+      <stop offset="100%" stop-color="#99040C"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFA8A8"/>
+      <stop offset="100%" stop-color="#E50914"/>
+    </linearGradient>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#E50914" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <!-- Background with subtle rounded corners -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  
+  <!-- Outer subtle glowing ring -->
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
+  
+  <!-- Stylized cinematic 'I' monogram for INVENIO -->
+  <g filter="url(#drop)">
+    <!-- Left vertical red stem -->
+    <path d="M 160 120 L 224 120 L 224 392 L 160 392 Z" fill="url(#redRibbon)" rx="8" />
+    
+    <!-- Dynamic diagonal slash folding through -->
+    <path d="M 224 120 L 352 392 L 288 392 L 160 120 Z" fill="url(#accentGrad)" opacity="0.95" />
+    
+    <!-- Right vertical red stem -->
+    <path d="M 288 120 L 352 120 L 352 392 L 288 392 Z" fill="url(#redRibbon)" rx="8" />
+  </g>
+  
+  <!-- Lens flare dot -->
+  <circle cx="352" cy="120" r="14" fill="#ffffff" opacity="0.9" filter="drop-shadow(0 0 10px #FF2E38)" />
+</svg>

@@ -1,6 +1,7 @@
 import { ClerkProvider } from '@clerk/react';
 import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.js';
 import './index.css';
 import {
@@ -8,6 +9,24 @@ import {
   getClerkPublishableKey,
   isClerkEnabled,
 } from './app/lib/clerk.js';
+
+// Auto-register PWA service worker
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, r) {
+      if (r) {
+        setInterval(() => {
+          r.update();
+        }, 60 * 60 * 1000);
+      }
+    },
+    onRegisterError(error) {
+      console.warn('[PWA] Service Worker registration failed:', error);
+    },
+  });
+}
+
 
 /**
  * Fail-closed crash guard: if Clerk (or anything above App) throws during
