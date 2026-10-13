@@ -29,7 +29,8 @@ export function useSearch(
   query: string,
   selectedGenre = 'all',
   audience: MaturityAudience = 'mature',
-  languages: string[] = []
+  languages: string[] = [],
+  countryIso = ''
 ) {
   const languagesKey = languages.join(',');
   const [allItems, setAllItems] = useState<MediaItem[]>([]);
@@ -72,13 +73,13 @@ export function useSearch(
     return () => clearInterval(interval);
   }, [query]);
 
-  // Reset catalog when query, genre or profile audience changes
+  // Reset catalog when query, genre, profile audience or countryIso changes
   useEffect(() => {
     setAllItems([]);
     setItems([]);
     setPage(1);
     setHasMore(true);
-  }, [query, selectedGenre, audience, languagesKey]);
+  }, [query, selectedGenre, audience, languagesKey, countryIso]);
 
   // Initial load effect
   useEffect(() => {
@@ -88,7 +89,7 @@ export function useSearch(
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchSearch(query, selectedGenre, 1, 'all', audience, languages);
+        const res = await fetchSearch(query, selectedGenre, 1, 'all', audience, languages, countryIso);
         if (!isCancelled) {
           // Filter again locally so a kids profile never sees a mature title.
           const fetched = filterForAudience(res.items || [], audience);
@@ -118,7 +119,7 @@ export function useSearch(
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [query, selectedGenre, audience, languagesKey]);
+  }, [query, selectedGenre, audience, languagesKey, countryIso]);
 
   // Real-time pagination loader triggers on scroll matches
   const loadMore = useCallback(async () => {
@@ -127,7 +128,7 @@ export function useSearch(
     const nextPage = page + 1;
 
     try {
-      const res = await fetchSearch(query, selectedGenre, nextPage, 'all', audience, languages);
+      const res = await fetchSearch(query, selectedGenre, nextPage, 'all', audience, languages, countryIso);
       const newItems = filterForAudience(res.items || [], audience);
       if (newItems.length === 0) {
         setHasMore(false);
@@ -144,7 +145,7 @@ export function useSearch(
     } finally {
       setLoadingMore(false);
     }
-  }, [page, loading, loadingMore, hasMore, query, selectedGenre, audience, languagesKey]);
+  }, [page, loading, loadingMore, hasMore, query, selectedGenre, audience, languagesKey, countryIso]);
 
   // Dynamic filtering and seeded bucket shuffling of currently loaded items
   useEffect(() => {

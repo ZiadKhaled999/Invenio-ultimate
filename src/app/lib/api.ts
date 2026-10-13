@@ -18,11 +18,15 @@ export async function fetchSearch(
   page = 1,
   category = 'all',
   audience: MaturityAudience = 'mature',
-  languages: string[] = []
+  languages: string[] = [],
+  countryIso = ''
 ): Promise<SearchResponse> {
   const params = new URLSearchParams({ q: query, provider, page: page.toString(), category, audience });
   if (languages.length > 0) {
     params.set('languages', languages.join(','));
+  }
+  if (countryIso) {
+    params.set('countryIso', countryIso);
   }
   const res = await fetch(`/api/search?${params.toString()}`, { signal: timeoutSignal() });
   if (!res.ok) throw new Error('Search failed');

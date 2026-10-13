@@ -5,6 +5,8 @@ const SETTINGS_KEY = 'invenio_platform_settings';
 export interface PlatformSettings {
   interfaceLanguage: string;
   contentRegion: string;
+  contentCountry?: string;
+  countryIso?: string;
 }
 
 const SUPPORTED_INTERFACE_LANGUAGES: InterfaceLanguageOption[] = [
@@ -25,6 +27,16 @@ const REGION_TO_LANGUAGE_CODE: Record<string, string> = {
   'Spain & Latin America': 'es',
   'Brazil & Portugal': 'pt',
   'France, Canada & Belgium': 'fr',
+};
+
+const REGION_TO_DEFAULT_COUNTRY_ISO: Record<string, string> = {
+  'Global / Standard': 'US',
+  'Middle East & North Africa (RTL)': 'EG',
+  'Japan (Asia)': 'JP',
+  'Germany, Austria & Switzerland': 'DE',
+  'Spain & Latin America': 'ES',
+  'Brazil & Portugal': 'BR',
+  'France, Canada & Belgium': 'FR',
 };
 
 function readJSON<T>(key: string, fallback: T): T {
@@ -59,22 +71,34 @@ function getDefaultSettings(): PlatformSettings {
   const savedInterfaceLang = localStorage.getItem('invenio_interface_language');
   const onboarding = readJSON<Record<string, unknown> | null>('invenio_onboarding', null);
   const onboardingInterfaceLang = onboarding?.interfaceLanguage as string | undefined;
+  const onboardingRegion = onboarding?.contentRegion as string | undefined;
+  const onboardingCountry = (onboarding?.contentCountry || onboarding?.country) as string | undefined;
+  const onboardingIso = onboarding?.countryIso as string | undefined;
 
   const interfaceLanguage = savedInterfaceLang || onboardingInterfaceLang || 'English';
-  const contentRegion = SUPPORTED_INTERFACE_LANGUAGES.find(l => l.name === interfaceLanguage)?.region || 'Global / Standard';
+  const contentRegion = onboardingRegion || SUPPORTED_INTERFACE_LANGUAGES.find(l => l.name === interfaceLanguage)?.region || 'Global / Standard';
+  const contentCountry = onboardingCountry;
+  const countryIso = onboardingIso || REGION_TO_DEFAULT_COUNTRY_ISO[contentRegion] || '';
 
-  return { interfaceLanguage, contentRegion };
+  return { interfaceLanguage, contentRegion, contentCountry, countryIso };
 }
 
 export function getSettings(): PlatformSettings {
   const stored = readJSON<Partial<PlatformSettings> | null>(SETTINGS_KEY, null);
   const defaults = getDefaultSettings();
-  return { ...defaults, ...(stored || {}) };
+  const merged = { ...defaults, ...(stored || {}) };
+  if (!merged.countryIso && merged.contentRegion) {
+    merged.countryIso = REGION_TO_DEFAULT_COUNTRY_ISO[merged.contentRegion] || '';
+  }
+  return merged;
 }
 
 export function saveSettings(patch: Partial<PlatformSettings>): PlatformSettings {
   const current = getSettings();
   const next = { ...current, ...patch };
+  if (patch.contentRegion && !patch.countryIso) {
+    next.countryIso = REGION_TO_DEFAULT_COUNTRY_ISO[patch.contentRegion] || '';
+  }
   writeJSON(SETTINGS_KEY, next);
 
   if (patch.interfaceLanguage) {
@@ -115,4 +139,8 @@ export function contentRegionToLanguageCode(region: string): string {
 
 export function getContentLanguageISO(settings: PlatformSettings): string {
   return contentRegionToLanguageCode(settings.contentRegion);
+}
+
+export function getContentCountryISO(settings: PlatformSettings): string {
+  return settings.countryIso || REGION_TO_DEFAULT_COUNTRY_ISO[settings.contentRegion] || '';
 }

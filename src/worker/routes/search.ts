@@ -14,6 +14,7 @@ export function registerSearchRoute(app: Express): void {
         req.query.audience === 'kids' || req.query.kids === '1' ? 'kids' : 'mature';
       const languagesParam = req.query.languages as string | undefined;
       const languages = languagesParam ? languagesParam.split(',').filter(Boolean) : [];
+      const countryIso = (req.query.countryIso as string) || '';
       const reqUrl = req.originalUrl || req.url;
 
       const response = await cachedResponse(reqUrl, 300, async () => {
@@ -37,18 +38,18 @@ export function registerSearchRoute(app: Express): void {
           // Direct fast TMDB search with page and type support
           const tmdbProvider = getProvider('tmdb');
           if (tmdbProvider) {
-            items = await tmdbProvider.search(q, page, typeFilter, audience, languages).catch(() => []);
+            items = await tmdbProvider.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []);
           } else {
             // Fallback if TMDB is not found
             const results = await Promise.all(
-              enabledProviders().map((p) => p.search(q, page, typeFilter, audience, languages).catch(() => []))
+              enabledProviders().map((p) => p.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []))
             );
             items = results.flat();
           }
         } else {
           const p = getProvider(effectiveProvider);
           if (p) {
-            items = await p.search(q, page, typeFilter, audience, languages).catch(() => []);
+            items = await p.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []);
           }
         }
 

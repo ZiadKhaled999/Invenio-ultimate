@@ -53,8 +53,8 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
     { value: 'Comedy', label: t('home.comedy') },
     { value: 'Drama', label: t('home.drama') },
     { value: 'Science Fiction', label: t('home.sci_fi') },
-    { value: 'Thriller', label: 'Thriller' },
-    { value: 'Horror', label: 'Horror' },
+    { value: 'Thriller', label: t('genre.thriller') },
+    { value: 'Horror', label: t('genre.horror') },
   ], [t]);
 
   const decadeOptions = useMemo(() => [
@@ -197,7 +197,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                 className="flex items-center gap-2 px-3.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full text-xs font-bold text-white transition-all"
               >
                 <Filter className="w-3.5 h-3.5" />
-                <span>Filters</span>
+                <span>{t('common.filters')}</span>
                 {activeFiltersCount > 0 && (
                   <span className="w-4 h-4 rounded-full bg-[#E50914] text-white text-[9px] font-black flex items-center justify-center">
                     {activeFiltersCount}
@@ -226,8 +226,8 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                 {query && (
                   <button
                     onClick={() => onSearchChange?.('')}
-                    className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white transition-all active:scale-90"
-                    aria-label="Clear search"
+                    className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white transition-all active:scale-90 cursor-pointer"
+                    aria-label={t('search.clear')}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -248,7 +248,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                   <button
                     key={opt.value}
                     onClick={() => setContentType(opt.value as 'all' | 'movie' | 'series')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
                       contentType === opt.value
                         ? 'bg-white text-black font-extrabold shadow-sm'
                         : 'text-slate-400 hover:text-white'
@@ -286,9 +286,9 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
               {activeFiltersCount > 0 && (
                 <button
                   onClick={clearAllFilters}
-                  className="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-400 hover:text-red-300 text-xs font-bold rounded-full transition-all shrink-0"
+                  className="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-400 hover:text-red-300 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer"
                 >
-                  Clear All
+                  {t('common.clear_all')}
                 </button>
               )}
             </div>
@@ -301,7 +301,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-4">
             <LoaderOne size="lg" />
-            <p className="text-sm font-semibold text-slate-300">Searching...</p>
+            <p className="text-sm font-semibold text-slate-300">{t('common.loading')}</p>
           </div>
         ) : !query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center gap-4">

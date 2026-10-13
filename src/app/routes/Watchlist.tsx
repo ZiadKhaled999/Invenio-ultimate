@@ -159,7 +159,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
             className="flex items-center gap-2 text-xs font-bold tracking-wider text-slate-200 hover:text-white bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-2 rounded-full transition-all active:scale-95 cursor-pointer shadow-md group"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform text-[#E50914]" />
-            <span>Back to Watchlist</span>
+            <span>{t('watchlist.back_to_watchlist')}</span>
           </button>
         </div>
 
@@ -178,10 +178,10 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                     className="bg-zinc-900 border border-white/15 rounded-xl px-3 py-1.5 text-white text-lg font-black font-['Outfit'] focus:outline-none focus:border-red-500"
                     autoFocus
                   />
-                  <button onClick={handleRenameSave} className="p-2 rounded-full bg-white text-black hover:bg-slate-200" title="Save">
+                  <button onClick={handleRenameSave} className="p-2 rounded-full bg-white text-black hover:bg-slate-200" title={t('common.save')}>
                     <Check className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setIsRenaming(false)} className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20" title="Cancel">
+                  <button onClick={() => setIsRenaming(false)} className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20" title={t('common.cancel')}>
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -192,7 +192,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                     <button
                       onClick={() => { setRenameValue(openList.name); setIsRenaming(true); }}
                       className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors"
-                      title="Rename list"
+                      title={t('lists.rename')}
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -200,9 +200,9 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                 </h1>
               )}
               <p className="text-xs sm:text-sm text-slate-400 mt-2">
-                {openListItems.length} {openListItems.length === 1 ? 'title' : 'titles'} in this list
+                {openListItems.length} {openListItems.length === 1 ? t('watchlist.title_noun') : t('watchlist.title_noun_plural')} {t('watchlist.in_this_list')}
                 <span className="text-slate-600"> • </span>
-                <span>Independent from Watchlist</span>
+                <span>{t('lists.independent_note')}</span>
               </p>
             </div>
           </div>
@@ -213,7 +213,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
               className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-red-500/10 border border-white/10 hover:border-red-500/40 text-slate-300 hover:text-red-400 text-xs font-bold transition-all cursor-pointer w-fit active:scale-95"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Delete list</span>
+              <span>{t('watchlist.delete_list')}</span>
             </button>
           )}
         </div>
@@ -238,7 +238,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
               <button
                 onClick={() => setShowDeleteModal(false)}
                 className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer z-10"
-                title="Close"
+                title={t('common.close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -249,18 +249,18 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   <Trash2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black font-['Outfit'] text-white tracking-tight">Delete Collection?</h3>
-                  <p className="text-xs text-red-400 font-semibold">Irreversible Action</p>
+                  <h3 className="text-xl font-black font-['Outfit'] text-white tracking-tight">{t('lists.delete_title')}</h3>
+                  <p className="text-xs text-red-400 font-semibold">{t('lists.irreversible')}</p>
                 </div>
               </div>
 
               {/* Warning Content */}
               <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex flex-col gap-2 relative z-10">
                 <p className="text-sm text-slate-200 leading-snug">
-                  Are you sure you want to delete <span className="font-bold text-white font-['Outfit']">"{openList.name}"</span>?
+                  {t('lists.delete_warning').replace('{name}', openList.name)}
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  This will permanently delete this collection and all <span className="text-white font-semibold">{openListItems.length} {openListItems.length === 1 ? 'title' : 'titles'}</span> stored inside it.
+                  {t('lists.delete_subwarning').replace('{count}', String(openListItems.length)).replace('{noun}', openListItems.length === 1 ? t('watchlist.title_noun') : t('watchlist.title_noun_plural'))}
                 </p>
               </div>
 
@@ -271,7 +271,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   onClick={() => setShowDeleteModal(false)}
                   className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="button"
@@ -285,7 +285,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg shadow-red-950/50 transition-all active:scale-95 cursor-pointer flex items-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Delete List</span>
+                  <span>{t('lists.delete_cta')}</span>
                 </button>
               </div>
             </div>
@@ -308,8 +308,8 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
         ) : (
           <div className="py-20 flex flex-col items-center justify-center text-center bg-[#161618] border border-slate-800 rounded-3xl p-8">
             <FolderIcon className="w-12 h-12 text-slate-600 mb-4" />
-            <p className="text-lg font-bold text-slate-300">This list is empty.</p>
-            <p className="text-xs text-slate-500 mt-1">Open any title → … → Add to a List → {openList.name}</p>
+            <p className="text-lg font-bold text-slate-300">{t('lists.empty_title')}</p>
+            <p className="text-xs text-slate-500 mt-1">{t('lists.empty_subtitle').replace('{name}', openList.name)}</p>
           </div>
         )}
       </div>
@@ -346,7 +346,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              All
+              {t('watchlist.filter_all')}
             </button>
             <button
               onClick={() => setFilterType('movie')}
@@ -356,7 +356,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              Movies
+              {t('watchlist.filter_movies')}
             </button>
             <button
               onClick={() => setFilterType('series')}
@@ -366,7 +366,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              Series
+              {t('watchlist.filter_series')}
             </button>
           </div>
 
@@ -379,7 +379,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   ? 'text-red-400 bg-red-500/10 scale-105 shadow-inner'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
-              title="Poster Grid"
+              title={t('watchlist.view_poster_grid')}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -392,7 +392,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   fillRule="evenodd"
                 />
               </svg>
-</button>
+            </button>
             <button
               onClick={() => setViewMode('wide-covers')}
               className={`p-1.5 sm:p-2 rounded-full text-xs transition-all duration-300 ${
@@ -400,7 +400,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   ? 'text-red-400 bg-red-500/10 scale-105 shadow-inner'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
-              title="Wide Covers"
+              title={t('watchlist.view_wide_covers')}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -408,7 +408,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                 fill="currentColor"
                 className="w-4 h-4"
               >
-                <path d="m82.961 10.938h-22.172c-3.3672 0-6.1016 2.7344-6.1016 6.1016v22.172c0 3.3594 2.7344 6.1016 6.1016 6.1016h22.172c3.3594 0 6.1016-2.7344 6.1016-6.1016zm2.9766 28.273c0 1.6406-1.3359 2.9766-2.9766 2.9766h-22.172c-1.6406 0-2.9766-1.3359-2.9766-2.9766v-22.172c0-1.6406 1.3359-2.9766 2.9766-2.9766h22.172c1.6406 0 2.9766 1.3359 2.9766 2.9766zm3.125 21.578v22.172c0 3.3594-2.7344 6.1016-6.1016 6.1016h-22.172c-3.3594 0-6.1016-2.7344-6.1016-6.1016v-22.172c0-3.3594 2.7344-6.1016 6.1016-6.1016h22.172c3.3672 0 6.1016 2.7344 6.1016 6.1016zm-49.852-6.1016h-22.172c-3.3672 0-6.1016 2.7344-6.1016 6.1016v22.172c0 3.3594 2.7344 6.1016 6.1016 6.1016h22.172c3.3594 0 6.1016-2.7344-6.1016-6.1016v-22.172c0-3.3672-2.7344-6.1016-6.1016-6.1016zm2.9766 28.273c0 1.6406-1.3359 2.9766-2.9766-2.9766h-22.172c-1.6406 0-2.9766-1.3359-2.9766-2.9766v-22.172c0-1.6406 1.3359-2.9766 2.9766-2.9766h22.172c1.6406 0 2.9766 1.3359 2.9766 2.9766zm3.125-65.922v22.172c0 3.3594-2.7344 6.1016-6.1016-6.1016h-22.172c-3.3672 0-6.1016-2.7344-6.1016-6.1016v-22.172c0-3.3594 2.7344-6.1016 6.1016-6.1016h22.172c3.3672 0 6.1016 2.7344 6.1016 6.1016z"/>
+                <path d="m82.961 10.938h-22.172c-3.3672 0-6.1016 2.7344-6.1016 6.1016v22.172c0 3.3594 2.7344 6.1016 6.1016 6.1016h22.172c3.3594 0 6.1016-2.7344 6.1016-6.1016zm2.9766 28.273c0 1.6406-1.3359 2.9766-2.9766 2.9766h-22.172c-1.6406 0-2.9766-1.3359-2.9766-2.9766v-22.172c0-1.6406 1.3359-2.9766 2.9766-2.9766h22.172c1.6406 0 2.9766 1.3359 2.9766 2.9766zm3.125 21.578v22.172c0 3.3594-2.7344 6.1016-6.1016 6.1016h-22.172c-3.3594 0-6.1016-2.7344-6.1016-6.1016v-22.172c0-3.3594 2.7344-6.1016 6.1016-6.1016h22.172c3.3672 0 6.1016 2.7344 6.1016 6.1016zm-49.852-6.1016h-22.172c-3.3672 0-6.1016 2.7344-6.1016 6.1016v22.172c0 3.3594 2.7344 6.1016 6.1016 6.1016h22.172c3.3594 0 6.1016-2.7344-6.1016-6.1016v-22.172c0-3.3672-2.7344-6.1016-6.1016-6.1016zm2.9766 28.273c0 1.6406-1.3359 2.9766-2.9766 2.9766h-22.172c-1.6406 0-2.9766-1.3359-2.9766-2.9766v-22.172c0-1.6406 1.3359-2.9766 2.9766-2.9766h22.172c1.6406 0 2.9766 1.3359 2.9766 2.9766zm3.125-65.922v22.172c0 3.3594-2.7344 6.1016-6.1016-6.1016h-22.172c-3.3672 0-6.1016-2.7344-6.1016-6.1016v-22.172c0-3.3594 2.7344-6.1016 6.1016-6.1016h22.172c3.3672 0 6.1016 2.7344 6.1016 6.1016z"/>
               </svg>
             </button>
           </div>
@@ -440,17 +440,17 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
       ) : watchlist.length > 0 ? (
         /* Empty filter results */
         <div className="py-20 flex flex-col items-center justify-center text-center bg-[#161618] border border-slate-800 rounded-3xl p-8">
-          <p className="text-lg font-bold text-slate-300">No titles match your filter criteria.</p>
-          <p className="text-xs text-slate-500 mt-1">Try resetting search or category filters.</p>
+          <p className="text-lg font-bold text-slate-300">{t('watchlist.no_match')}</p>
+          <p className="text-xs text-slate-500 mt-1">{t('watchlist.no_match_hint')}</p>
           <button
             onClick={() => {
               setSearchQuery('');
               setFilterType('all');
               setSelectedProviderFilter('all');
             }}
-            className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl transition-colors"
+            className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
           >
-            Reset Filters
+            {t('watchlist.reset_filters')}
           </button>
         </div>
       ) : (
@@ -470,10 +470,10 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
               const homeBtn = document.querySelector('button[title="Home"]') as HTMLButtonElement;
               if (homeBtn) homeBtn.click();
             }}
-            className="px-6 py-2.5 rounded-full bg-[#E50914] hover:bg-red-700 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-red-950/50 transition-all hover:scale-105 active:scale-95"
+            className="px-6 py-2.5 rounded-full bg-[#E50914] hover:bg-red-700 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-red-950/50 transition-all hover:scale-105 active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Discover Titles</span>
+            <span>{t('watchlist.discover_cta')}</span>
           </button>
         </div>
       )}
@@ -492,7 +492,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
           <div className="flex flex-col">
             <button
               onClick={() => setShowNewListForm(true)}
-              className="aspect-[2/3] w-full border-2 border-dashed border-white/10 hover:border-white/30 rounded-2xl flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-white transition-all duration-300 group hover:scale-105 active:scale-95"
+              className="aspect-[2/3] w-full border-2 border-dashed border-white/10 hover:border-white/30 rounded-2xl flex flex-col items-center justify-center gap-3 text-slate-400 hover:text-white transition-all duration-300 group hover:scale-105 active:scale-95 cursor-pointer"
               title={t('lists.create_new')}
             >
               <span className="w-12 h-12 rounded-full bg-white/5 group-hover:bg-white/15 flex items-center justify-center transition-colors">
@@ -513,7 +513,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
               <div key={list.id} className="flex flex-col">
                 <button
                   onClick={() => setOpenListId(list.id)}
-                  className="aspect-[2/3] w-full flex flex-col items-center justify-center p-2 text-slate-400 hover:text-white transition-all duration-300 group relative hover:scale-105 active:scale-95"
+                  className="aspect-[2/3] w-full flex flex-col items-center justify-center p-2 text-slate-400 hover:text-white transition-all duration-300 group relative hover:scale-105 active:scale-95 cursor-pointer"
                   title={`Open ${list.name}`}
                 >
                   <FolderIcon className="w-36 h-36 sm:w-44 sm:h-44 max-w-full max-h-full text-slate-400 group-hover:text-white transition-all duration-300 drop-shadow-xl group-hover:drop-shadow-[0_16px_32px_rgba(255,255,255,0.25)]" />
@@ -554,7 +554,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
             <button
               onClick={() => { setShowNewListForm(false); setNewListName(''); }}
               className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer z-10"
-              title="Close"
+              title={t('common.close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -565,8 +565,8 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                 <FolderIcon className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-xl font-black font-['Outfit'] text-white">Create New List</h3>
-                <p className="text-xs text-slate-400">Give your collection a name</p>
+                <h3 className="text-xl font-black font-['Outfit'] text-white">{t('lists.create_new')}</h3>
+                <p className="text-xs text-slate-400">{t('lists.give_name')}</p>
               </div>
             </div>
 
@@ -579,7 +579,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                   if (e.key === 'Enter') handleCreateList();
                   if (e.key === 'Escape') { setShowNewListForm(false); setNewListName(''); }
                 }}
-                placeholder="e.g. Weekend Binge, Favorites..."
+                placeholder={t('lists.list_name_placeholder')}
                 className="w-full bg-black/50 border border-white/15 focus:border-white/40 rounded-2xl px-4 py-3.5 text-white placeholder:text-slate-500 font-medium text-base focus:outline-none focus:ring-2 focus:ring-red-500/40 transition-all shadow-inner"
                 autoFocus
               />
@@ -592,7 +592,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                 onClick={() => { setShowNewListForm(false); setNewListName(''); }}
                 className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -600,7 +600,7 @@ export const WatchlistRoute: React.FC<WatchlistRouteProps> = ({
                 disabled={!newListName.trim()}
                 className="px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-lg shadow-red-950/50 transition-all active:scale-95 cursor-pointer"
               >
-                Create List
+                {t('lists.create_cta')}
               </button>
             </div>
           </div>

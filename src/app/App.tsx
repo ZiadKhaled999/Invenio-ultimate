@@ -14,7 +14,7 @@ import { ProfileGate } from './components/ProfileGate.js';
 import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { filterForAudience } from './lib/maturity.js';
-import { getSettings, getContentLanguageISO, subscribeToSettings } from './lib/settings.js';
+import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
 import {
   getActiveProfile,
   getAudience,
@@ -49,8 +49,8 @@ export function App() {
     return () => clearTimeout(timer);
   }, [isLoaded]);
 
-  // Profile States — the active profile owns every piece of user data below.
-  const [activeProfile, setActiveProfileState] = useState<Profile | null>(null);
+  // Profile States — initialized synchronously from localStorage to prevent unneeded re-render loops
+  const [activeProfile, setActiveProfileState] = useState<Profile | null>(() => getActiveProfile());
   const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
@@ -68,13 +68,15 @@ export function App() {
 
   const settings = getSettings();
   const contentLanguageISO = getContentLanguageISO(settings);
+  const contentCountryISO = getContentCountryISO(settings);
   const contentLanguages = useMemo(() => [contentLanguageISO], [contentLanguageISO]);
 
   const { items, loading, loadingMore, hasMore, loadMore } = useSearch(
     searchQuery,
     selectedCategory,
     audience,
-    contentLanguages
+    contentLanguages,
+    contentCountryISO
   );
   const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
 
@@ -121,10 +123,10 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
-  // Scroll handler for infinite scroll pagination on home screen
+  // Scroll handler for infinite scroll pagination on dedicated category screens
   useEffect(() => {
     const handleScroll = () => {
-      if (activeTab !== 'home' || searchQuery) return;
+      if (activeTab !== 'home' || searchQuery || selectedCategory === 'all') return;
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 300) {
         loadMore();
       }
@@ -132,7 +134,7 @@ export function App() {
 
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [activeTab, searchQuery, loadMore]);
+  }, [activeTab, searchQuery, selectedCategory, loadMore]);
 
   // Play handler
   const handlePlayMedia = async (media: MediaItem, episode?: Episode) => {
@@ -308,6 +310,9 @@ export function App() {
             isInWatchlist={isInWatchlist}
             continueWatching={visibleContinueWatching}
             profileId={activeProfile?.id ?? null}
+            contentLanguages={contentLanguages}
+            countryIso={contentCountryISO}
+            settingsVersion={settingsVersion}
           />
         )}
 

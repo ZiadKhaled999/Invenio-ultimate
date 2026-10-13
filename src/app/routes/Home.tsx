@@ -25,7 +25,13 @@ interface HomeProps {
   isInWatchlist: (id: string) => boolean;
   continueWatching: MediaItem[];
   profileId: string | null;
+  contentLanguages?: string[];
+  countryIso?: string;
+  settingsVersion?: number;
 }
+
+// In-memory cache across navigation to eliminate loading loops/glitches
+const genreRowsCache = new Map<string, Record<string, MediaItem[]>>();
 
 const RAW_HOME_ROWS = [
   { id: 'upcoming', key: 'home.upcoming_releases', type: 'upcoming' as const },
@@ -79,11 +85,20 @@ export const HomeRoute: React.FC<HomeProps> = ({
   isInWatchlist,
   continueWatching,
   profileId,
+  contentLanguages = [],
+  countryIso = '',
+  settingsVersion = 0,
 }) => {
   const { t } = useTranslation();
   const isKids = audience === 'kids';
-  const [rowItems, setRowItems] = useState<Record<string, MediaItem[]>>({});
-  const [loadingRows, setLoadingRows] = useState<boolean>(true);
+  const cacheKey = `${audience}-${isKids}-${countryIso}-${contentLanguages.join(',')}`;
+
+  const [rowItems, setRowItems] = useState<Record<string, MediaItem[]>>(() => {
+    return genreRowsCache.get(cacheKey) || {};
+  });
+  const [loadingRows, setLoadingRows] = useState<boolean>(() => {
+    return !genreRowsCache.has(cacheKey);
+  });
 
   const [activeSort, setActiveSort] = useState<string>('recent');
   const [hideWatched, setHideWatched] = useState<boolean>(false);
@@ -92,14 +107,17 @@ export const HomeRoute: React.FC<HomeProps> = ({
   const [selectedLength, setSelectedLength] = useState<string>('all');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
 
-  const homeRowsDefs = useMemo(() => RAW_HOME_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : (r.title || '') })), [t]);
-  const kidsHomeRowsDefs = useMemo(() => RAW_KIDS_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : (r.title || '') })), [t]);
+  const homeRowsDefs = useMemo(() => RAW_HOME_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : ((r as any).title || '') })), [t]);
+  const kidsHomeRowsDefs = useMemo(() => RAW_KIDS_ROWS.map(r => ({ ...r, title: (r as any).key ? t((r as any).key) : ((r as any).title || '') })), [t]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadAllGenreRows() {
-      setLoadingRows(true);
+      // Only show full loader if not already present in memory cache
+      if (!genreRowsCache.has(cacheKey)) {
+        setLoadingRows(true);
+      }
       const results: Record<string, MediaItem[]> = {};
 
       const currentDefs = isKids ? RAW_KIDS_ROWS : RAW_HOME_ROWS;
@@ -136,20 +154,20 @@ export const HomeRoute: React.FC<HomeProps> = ({
               }
               if (row.id.startsWith('search:')) {
                 const query = row.id.replace('search:', '');
-                const res = await fetchSearch(query, 'all', 1, 'all', audience);
+                const res = await fetchSearch(query, 'all', 1, 'all', audience, contentLanguages, countryIso);
                 if (!cancelled && res && res.items) {
                    results[row.id] = filterForAudience(res.items, audience);
                 }
                 return;
               }
               if (row.id.startsWith('studio-')) {
-                const res = await fetchSearch('', row.id, 1, 'all', audience);
+                const res = await fetchSearch('', row.id, 1, 'all', audience, contentLanguages, countryIso);
                 if (!cancelled && res && res.items) {
                    results[row.id] = filterForAudience(res.items, audience);
                 }
                 return;
               }
-              const res = await fetchSearch('', row.id, 1, 'all', audience);
+              const res = await fetchSearch('', row.id, 1, 'all', audience, contentLanguages, countryIso);
               if (cancelled) return;
               if (res && res.items) {
                 results[row.id] = filterForAudience(res.items, audience);
@@ -163,6 +181,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
         console.error('Failed executing parallel TMDB row requests:', e);
       } finally {
         if (!cancelled) {
+          genreRowsCache.set(cacheKey, results);
           setRowItems(results);
           setLoadingRows(false);
         }
@@ -173,7 +192,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [audience, isKids]);
+  }, [audience, isKids, countryIso, contentLanguages.join(','), settingsVersion]);
 
   const isAllView = selectedProvider === 'all';
 
@@ -289,7 +308,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
         <button
           onClick={() => onSelectProvider('all')}
           className="fixed top-6 left-6 z-[60] bg-[#121212]/80 hover:bg-[#E50914] text-white p-3 rounded-full backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.6)] transition-all duration-300 active:scale-95 border border-white/10 hover:border-transparent group"
-          title="Back to Home Feed"
+          title={t('home.back_to_feed')}
         >
           <ChevronLeft className="w-6 h-6 transition-transform group-hover:-translate-x-0.5" />
         </button>
@@ -309,7 +328,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
       {/* Continue Watching Row - per profile */}
       {isAllView && continueWatching.length > 0 && (
         <MultiStyleRow
-          title="Continue Watching"
+          title={t('home.continue_watching')}
           type="continue"
           items={continueWatching}
           onPlay={onPlay}
@@ -365,7 +384,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 className="bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white border border-slate-800/80 hover:border-slate-700 px-4.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transition-all duration-300 active:scale-95 shadow-md shadow-black/20 hover:text-red-400"
               >
                 <Sparkles className="w-4 h-4 text-red-500 animate-pulse" />
-                <span>Surprise Me</span>
+                <span>{t('home.surprise_me')}</span>
               </button>
             </div>
 
@@ -379,9 +398,9 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 onChange={onSelectProvider}
                 options={(() => {
                   const list = [
-                    { value: 'all', label: 'All Categories' },
-                    { value: 'movie', label: 'Films' },
-                    { value: 'series', label: 'Series' }
+                    { value: 'all', label: t('home.all_categories') },
+                    { value: 'movie', label: t('nav.films') },
+                    { value: 'series', label: t('nav.series') }
                   ];
                   visibleRows.forEach((row) => {
                     if (row.id !== 'movie' && row.id !== 'series') {
@@ -400,9 +419,9 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 value={activeSort}
                 onChange={setActiveSort}
                 options={[
-                  { value: 'recent', label: 'Recently Added' },
-                  { value: 'rating', label: 'Top Rated' },
-                  { value: 'title', label: 'Title A-Z' }
+                  { value: 'recent', label: t('filter.sort_recent') },
+                  { value: 'rating', label: t('filter.sort_rating') },
+                  { value: 'title', label: t('filter.sort_title') }
                 ]}
                 className="bg-[#1c1c1e] border-slate-800/80 hover:bg-[#2c2c2e] hover:border-slate-700/80 rounded-xl"
               />
@@ -413,7 +432,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 value={selectedYear}
                 onChange={setSelectedYear}
                 options={[
-                  { value: 'all', label: 'Year' },
+                  { value: 'all', label: t('filter.year') },
                   { value: '2026', label: '2026' },
                   { value: '2025', label: '2025' },
                   { value: '2024', label: '2024' },
@@ -428,10 +447,10 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 value={selectedLength}
                 onChange={setSelectedLength}
                 options={[
-                  { value: 'all', label: 'Length' },
-                  { value: 'under-90', label: 'Under 90m' },
-                  { value: '90-120', label: '90m - 120m' },
-                  { value: 'over-120', label: 'Over 120m' }
+                  { value: 'all', label: t('filter.length') },
+                  { value: 'under-90', label: t('filter.length_under_90') },
+                  { value: '90-120', label: t('filter.length_90_120') },
+                  { value: 'over-120', label: t('filter.length_over_120') }
                 ]}
                 className="bg-[#1c1c1e] border-slate-800/80 hover:bg-[#2c2c2e] hover:border-slate-700/80 rounded-xl"
               />
@@ -441,11 +460,11 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 value={selectedRating}
                 onChange={setSelectedRating}
                 options={[
-                  { value: 'all', label: 'Rating' },
-                  { value: '8.5', label: '8.5+ Stars' },
-                  { value: '8.0', label: '8.0+ Stars' },
-                  { value: '7.5', label: '7.5+ Stars' },
-                  { value: '7.0', label: '7.0+ Stars' }
+                  { value: 'all', label: t('filter.rating') },
+                  { value: '8.5', label: t('filter.rating_stars').replace('{rating}', '8.5') },
+                  { value: '8.0', label: t('filter.rating_stars').replace('{rating}', '8.0') },
+                  { value: '7.5', label: t('filter.rating_stars').replace('{rating}', '7.5') },
+                  { value: '7.0', label: t('filter.rating_stars').replace('{rating}', '7.0') }
                 ]}
                 className="bg-[#1c1c1e] border-slate-800/80 hover:bg-[#2c2c2e] hover:border-slate-700/80 rounded-xl"
               />
@@ -455,11 +474,11 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 value={selectedLanguage}
                 onChange={setSelectedLanguage}
                 options={[
-                  { value: 'all', label: 'Language' },
-                  { value: 'en', label: 'English' },
-                  { value: 'ko', label: 'Korean' },
-                  { value: 'es', label: 'Spanish' },
-                  { value: 'fr', label: 'French' }
+                  { value: 'all', label: t('filter.language') },
+                  { value: 'en', label: t('language.english') },
+                  { value: 'ko', label: t('language.korean') },
+                  { value: 'es', label: t('language.spanish') },
+                  { value: 'fr', label: t('language.french') }
                 ]}
                 className="bg-[#1c1c1e] border-slate-800/80 hover:bg-[#2c2c2e] hover:border-slate-700/80 rounded-xl"
               />
@@ -473,7 +492,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
                     : 'bg-[#1c1c1e] hover:bg-[#2c2c2e] border-slate-800/80 text-[#e1e0ea]'
                 }`}
               >
-                <span>Hide Watched</span>
+                <span>{t('filter.hide_watched')}</span>
               </button>
 
               {/* Clear filters trigger */}
@@ -481,10 +500,10 @@ export const HomeRoute: React.FC<HomeProps> = ({
                 <button
                   onClick={handleClearFilters}
                   className="text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1.5 ml-2 transition-colors cursor-pointer"
-                  title="Reset all filters"
+                  title={t('watchlist.reset_filters')}
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>Clear</span>
+                  <span>{t('common.clear')}</span>
                 </button>
               )}
 
@@ -507,7 +526,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
           <div className="flex flex-col items-center justify-center py-8 gap-2 mt-8">
             <LoaderOne size="sm" />
             <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">
-              Fetching more titles...
+              {t('home.fetching_more')}
             </span>
           </div>
         )}

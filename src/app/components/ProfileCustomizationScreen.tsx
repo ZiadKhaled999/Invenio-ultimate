@@ -197,12 +197,12 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
       {/* Navigation / Header */}
       <header className="w-full min-h-16 py-2.5 border-b border-[#27272A] bg-black/70 backdrop-blur-md sticky top-0 z-50 flex items-center justify-between px-4 sm:px-8 gap-3 shrink-0">
         <div className="flex items-center space-x-3">
-          <button onClick={onBack} aria-label="Back to profiles" className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#18181B] transition-all flex items-center justify-center cursor-pointer">
+          <button onClick={onBack} aria-label={t('pin.back')} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#18181B] transition-all flex items-center justify-center cursor-pointer">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
           </button>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-white leading-tight flex items-center gap-2">
-              <span>Edit</span>
+              <span>{t('customizer.edit')}</span>
               <span className="text-[#E50914] font-black truncate max-w-[140px] sm:max-w-none">{name.trim() || profile.name}</span>
             </h1>
           </div>
@@ -215,7 +215,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             type="button"
             onClick={() => setShowSettingsModal(true)}
             className="flex items-center gap-2.5 px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-slate-500 rounded-xl text-xs font-bold text-white transition-all shadow-sm active:scale-95 cursor-pointer"
-            title="Edit Profile Name & PIN Security"
+            title={t('customizer.modal_title')}
           >
             <span className="truncate max-w-[110px] sm:max-w-[140px]">{name.trim() || profile.name}</span>
             {pinEnabled && (
@@ -230,7 +230,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
           {/* Save Button */}
           <button onClick={handleSave} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg red-glow-sm transition-all flex items-center gap-2 active:scale-95 cursor-pointer">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
-            <span>Save</span>
+            <span>{t('customizer.save_button')}</span>
           </button>
         </div>
       </header>
@@ -244,7 +244,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             <div className="absolute w-64 h-64 sm:w-80 sm:h-80 bg-[#E50914]/10 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center p-4 transition-transform duration-300 hover:scale-105">
               {preview ? (
-                <img src={preview} alt={`${profile.name} mascot preview`} className="w-full h-full object-contain rounded-3xl shadow-2xl transition-all duration-300" referrerPolicy="no-referrer" />
+                <img src={preview} alt={t('customizer.mascot_preview').replace('{name}', profile.name)} className="w-full h-full object-contain rounded-3xl shadow-2xl transition-all duration-300" referrerPolicy="no-referrer" />
               ) : (
                 <div className="w-full h-full rounded-3xl bg-[#121215] animate-pulse" />
               )}
@@ -343,7 +343,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
               <div className="space-y-6">
                 <ColorControl
                   name="background"
-                  label="Background Stage Color"
+                  label={t('customizer.background_color')}
                   icon="🎨"
                   palette={['#121215', '#1E1B4B', '#831843', '#064E3B', '#1E293B', '#7C2D12', '#E50914', '#312E81', '#0F172A', '#2E1065']}
                   value={options.backgroundColor}
@@ -382,7 +382,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             {/* MODAL HEADER */}
             <div className="px-6 pt-4 sm:pt-6 pb-4 flex items-center justify-between border-b border-white/5">
               <div className="flex items-center space-x-3">
-                <h2 className="text-lg font-bold text-white tracking-tight">Profile Settings</h2>
+                <h2 className="text-lg font-bold text-white tracking-tight">{t('customizer.modal_title')}</h2>
               </div>
 
               <div className="flex items-center space-x-3">
@@ -391,7 +391,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                   type="button"
                   onClick={() => setShowSettingsModal(false)}
                   className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
-                  title="Close"
+                  title={t('common.close')}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -410,7 +410,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Identity
+                  {t('customizer.tab_identity')}
                 </button>
                 <button
                   type="button"
@@ -421,7 +421,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  PIN & Security
+                  {t('customizer.tab_security')}
                 </button>
               </div>
             </div>
@@ -451,13 +451,13 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
 
                     <div className="space-y-1">
                       <h3 className="text-sm font-bold text-white">{name.trim() || profile.name}</h3>
-                      <p className="text-xs text-slate-400">Primary Profile</p>
+                      <p className="text-xs text-slate-400">{t('customizer.primary_profile')}</p>
                       <button
                         type="button"
                         onClick={() => setShowSettingsModal(false)}
                         className="text-xs font-semibold text-[#FF1E27] hover:underline pt-0.5 block cursor-pointer"
                       >
-                        Change Avatar
+                        {t('customizer.change_avatar')}
                       </button>
                     </div>
                   </div>
@@ -465,7 +465,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                   {/* Name Input */}
                   <div className="space-y-2">
                     <div className="flex justify-between items-center text-xs">
-                      <label htmlFor="display-name" className="font-medium text-slate-300">Display Name</label>
+                      <label htmlFor="display-name" className="font-medium text-slate-300">{t('customizer.display_name')}</label>
                       <span className="font-mono text-[11px] text-slate-500">{name.length} / 24</span>
                     </div>
                     <div className="relative">
@@ -475,7 +475,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                         value={name} 
                         maxLength={24}
                         onChange={(e) => setName(e.target.value.slice(0, 24))}
-                        placeholder="Enter name..."
+                        placeholder={t('customizer.enter_name_placeholder')}
                         className="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-2xl text-sm font-medium text-white placeholder-slate-600 focus:outline-none focus:border-[#E50914] focus:bg-black/40 transition-all duration-200"
                         autoFocus
                       />
@@ -501,9 +501,9 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                     {/* Toggle Row */}
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
-                        <h4 className="text-sm font-semibold text-white">Require PIN</h4>
+                        <h4 className="text-sm font-semibold text-white">{t('customizer.require_pin')}</h4>
                         <p className={`text-xs ${pinEnabled ? 'text-[#FF1E27]' : 'text-slate-400'}`}>
-                          {pinEnabled ? 'Passcode lock activated' : 'Disabled for this profile'}
+                          {pinEnabled ? t('customizer.pin_activated') : t('customizer.pin_disabled')}
                         </p>
                       </div>
 
@@ -523,13 +523,13 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                     {pinEnabled && (
                       <div className="space-y-3 pt-3 border-t border-white/5 animate-fadeIn">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="text-slate-300 font-medium">Enter 4-digit PIN</span>
+                          <span className="text-slate-300 font-medium">{t('customizer.enter_pin_prompt')}</span>
                           <button
                             type="button"
                             onClick={() => setPin('')}
                             className="text-[11px] text-slate-500 hover:text-[#FF1E27] transition-colors cursor-pointer"
                           >
-                            Reset digits
+                            {t('customizer.reset_digits')}
                           </button>
                         </div>
 
@@ -572,7 +572,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                   </div>
 
                   <p className="text-xs text-slate-500 leading-relaxed px-1">
-                    When active, entering this PIN will be required whenever switching to <span className="text-slate-300 font-medium">{name.trim() || profile.name}</span>.
+                    {t('customizer.pin_description').replace('{name}', name.trim() || profile.name)}
                   </p>
                 </div>
               )}
@@ -585,7 +585,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                 onClick={() => setShowSettingsModal(false)}
                 className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -596,7 +596,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                 }}
                 className="px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#FF1E27] text-white text-xs font-bold shadow-[0_0_30px_-5px_rgba(229,9,20,0.35)] transition-all duration-200 transform active:scale-95 cursor-pointer"
               >
-                Save Changes
+                {t('customizer.save')}
               </button>
             </div>
           </div>
@@ -653,6 +653,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
   value,
   onVariant,
 }) => {
+  const { t } = useTranslation();
   const selected = typeof value === 'string' ? value : undefined;
   const [expanded, setExpanded] = useState(false);
   const LIMIT = 6;
@@ -662,7 +663,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
   const humanVariant = (v: string) => {
     return v
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-      .replace(/^variant/i, 'Style ')
+      .replace(/^variant/i, t('customizer.style_prefix'))
       .replace(/^([a-z])/i, (m) => m.toUpperCase());
   };
 
@@ -680,10 +681,10 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
               onClick={() => onVariant(undefined)}
               className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer"
             >
-              Reset
+              {t('customizer.reset_option')}
             </button>
           ) : (
-            <span className="text-[10px] text-slate-500 font-semibold bg-white/5 px-2 py-0.5 rounded-md">Default</span>
+            <span className="text-[10px] text-slate-500 font-semibold bg-white/5 px-2 py-0.5 rounded-md">{t('customizer.default')}</span>
           )}
         </div>
       </div>
@@ -700,7 +701,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
               : 'border border-white/5 bg-black/40 hover:bg-white/5 text-slate-400 hover:text-white'
           }`}
         >
-          Any / Default
+          {t('customizer.any_default')}
         </button>
         {displayedVariants.map((variant) => {
           const active = selected === variant;
@@ -730,7 +731,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
           onClick={() => setExpanded(!expanded)}
           className="w-full pt-1 text-center text-[11px] font-bold text-slate-400 hover:text-slate-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
         >
-          <span>{expanded ? 'Show Less' : `+${component.variants.length - LIMIT} More Styles`}</span>
+          <span>{expanded ? t('customizer.show_less') : t('customizer.more_styles').replace('{count}', String(component.variants.length - LIMIT))}</span>
           <svg className={`w-3 h-3 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
         </button>
       )}
@@ -754,6 +755,7 @@ const ColorControl: React.FC<ColorControlProps> = ({
   value,
   onChange,
 }) => {
+  const { t } = useTranslation();
   const raw = Array.isArray(value) ? value[0] : (typeof value === 'string' ? value : undefined);
   const selected = raw ? (raw.startsWith('#') ? raw.toLowerCase() : `#${raw.toLowerCase()}`) : undefined;
 
@@ -776,11 +778,11 @@ const ColorControl: React.FC<ColorControlProps> = ({
                 onClick={() => onChange(undefined)}
                 className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer"
               >
-                Reset
+                {t('customizer.reset_option')}
               </button>
             </div>
           ) : (
-            <span className="text-[10px] text-slate-500 font-semibold bg-white/5 px-2 py-0.5 rounded-md">Default / Natural</span>
+            <span className="text-[10px] text-slate-500 font-semibold bg-white/5 px-2 py-0.5 rounded-md">{t('customizer.default_natural')}</span>
           )}
         </div>
       </div>
@@ -801,7 +803,7 @@ const ColorControl: React.FC<ColorControlProps> = ({
           }`}
         >
           <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-slate-600 to-slate-400" />
-          Default
+          {t('customizer.default')}
         </button>
 
         {palette.map((color) => {

@@ -11,6 +11,7 @@ import { filterForAudience } from '../lib/maturity.js';
 import { findCollectionForMedia } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
+import { useTranslation } from '../i18n/index.js';
 
 const Check: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg
@@ -132,11 +133,12 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
   onShare,
   anchor = null
 }) => {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
   const watchButtonLabel = isWatched
-    ? (mediaType === 'series' ? 'Mark Series as Not Watched' : mediaType === 'collection' ? 'Mark Collection as Not Watched' : 'Mark Movie as Not Watched')
-    : (mediaType === 'series' ? 'I watched that (Entire Series)' : mediaType === 'collection' ? 'I watched that (All Films)' : 'I watched that');
+    ? (mediaType === 'series' ? t('actions.mark_not_watched_series') : mediaType === 'collection' ? t('actions.mark_not_watched_collection') : t('actions.mark_not_watched_movie'))
+    : (mediaType === 'series' ? t('actions.mark_watched_series') : mediaType === 'collection' ? t('actions.mark_watched_collection') : t('actions.mark_watched'));
 
   // Desktop (sm+): tiny popover anchored next to the 3-dots button.
   // Mobile: bottom sheet (unchanged). Inline style is desktop-only so the
@@ -188,7 +190,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
           <button
             onClick={onClose}
             className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
-            title="Close"
+            title={t('common.close')}
           >
             <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
           </button>
@@ -202,7 +204,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
             className="w-full py-3.5 px-3.5 sm:py-2 sm:px-2.5 rounded-xl sm:rounded-lg hover:bg-white/5 active:bg-white/10 flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-colors cursor-pointer text-left"
           >
             <Play className="w-5 h-5 sm:w-4 sm:h-4 text-white/90 fill-current shrink-0" />
-            <span>{playLabel || (mediaType === 'series' ? 'Play Series' : mediaType === 'collection' ? 'Play Collection' : 'Play Movie')}</span>
+            <span>{playLabel || (mediaType === 'series' ? t('actions.play_series') : mediaType === 'collection' ? t('actions.play_collection') : t('actions.play_movie'))}</span>
           </button>
 
           {/* 2. Mark Watched / I watched that */}
@@ -221,7 +223,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
             className="w-full py-3.5 px-3.5 sm:py-2 sm:px-2.5 rounded-xl sm:rounded-lg hover:bg-white/5 active:bg-white/10 flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-colors cursor-pointer text-left"
           >
             <ListPlus className="w-5 h-5 sm:w-4 sm:h-4 text-white/90 shrink-0" />
-            <span>Add to a List…</span>
+            <span>{t('actions.add_to_list')}</span>
           </button>
         </div>
 
@@ -235,7 +237,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
                 ? 'bg-white/25 border-white/40 text-white shadow-lg shadow-black/40'
                 : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300'
             }`}
-            title="Not for me"
+            title={t('actions.rate_not_for_me')}
           >
             <ThumbsDown className="w-5 h-5" />
           </button>
@@ -247,7 +249,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
                 ? 'bg-white/25 border-white/40 text-white shadow-lg shadow-black/40'
                 : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300'
             }`}
-            title="I like this"
+            title={t('actions.rate_like')}
           >
             <ThumbsUp className="w-5 h-5" />
           </button>
@@ -259,7 +261,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
                 ? 'bg-red-500/25 border-red-500/40 text-red-500 shadow-lg shadow-red-950/50'
                 : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300'
             }`}
-            title="Love this"
+            title={t('actions.rate_love')}
           >
             <Heart className={`w-5 h-5 ${rating === 'love' ? 'fill-red-500 text-red-500' : ''}`} />
           </button>
@@ -272,7 +274,7 @@ const HeroMediaActionSheet: React.FC<HeroMediaActionSheetProps> = ({
             className="w-full py-3.5 px-3.5 sm:py-2 sm:px-2.5 rounded-xl sm:rounded-lg hover:bg-white/5 active:bg-white/10 flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-colors cursor-pointer text-left"
           >
             <Share2 className="w-5 h-5 text-white/90 shrink-0" />
-            <span>Share</span>
+            <span>{t('actions.share')}</span>
           </button>
         </div>
       </div>
@@ -292,16 +294,9 @@ interface ItemActionSheetProps {
   playLabel: string;
   onToggleWatched: () => void;
   onMarkTillHereWatched: () => void;
-  /** Desktop anchor position (viewport coords, just below the 3-dots button). Null = centered fallback. */
   anchor?: { x: number; y: number } | null;
 }
 
-/**
- * Ultra-clean 3-options Action Sheet for Episodes and Collection Parts:
- * 1. Play
- * 2. Mark as Watched / Mark as Not Watched
- * 3. Mark till here as watched
- */
 const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
   isOpen,
   onClose,
@@ -315,10 +310,9 @@ const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
   onMarkTillHereWatched,
   anchor = null
 }) => {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
-  // Desktop (sm+): tiny popover anchored next to the 3-dots button.
-  // Mobile: bottom sheet (unchanged).
   const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 640;
   const popoverStyle: React.CSSProperties | undefined =
     isDesktop && anchor
@@ -366,7 +360,7 @@ const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
           <button
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
-            title="Close"
+            title={t('common.close')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -389,7 +383,7 @@ const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
             className="w-full py-3.5 px-3.5 sm:py-2 sm:px-2.5 rounded-xl sm:rounded-lg hover:bg-white/5 active:bg-white/10 flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-colors cursor-pointer text-left"
           >
             <Check className={`w-5 h-5 shrink-0 ${isWatched ? 'text-emerald-400 stroke-[3]' : 'text-white/90'}`} />
-            <span>{isWatched ? 'Mark as Not Watched' : 'Mark as Watched'}</span>
+            <span>{isWatched ? t('actions.mark_not_watched_single') : t('actions.mark_watched_single')}</span>
             {isWatched && <Check className="w-4.5 h-4.5 text-emerald-400 ml-auto stroke-[3]" />}
           </button>
 
@@ -399,7 +393,7 @@ const ItemActionSheet: React.FC<ItemActionSheetProps> = ({
             className="w-full py-3.5 px-3.5 sm:py-2 sm:px-2.5 rounded-xl sm:rounded-lg hover:bg-white/5 active:bg-white/10 flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-colors cursor-pointer text-left"
           >
             <CheckCheck className="w-5 h-5 text-emerald-400 stroke-[2.5] shrink-0" />
-            <span>Mark till here as watched</span>
+            <span>{t('actions.mark_till_here_watched')}</span>
           </button>
         </div>
       </div>
@@ -450,6 +444,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   deleteListById,
   renameListById
 }) => {
+  const { t } = useTranslation();
   const [shouldRender, setShouldRender] = useState(!!details || loading);
   const [activeSeason, setActiveSeason] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
@@ -1429,7 +1424,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         ? 'bg-[#E50914] border-[#E50914] text-white shadow-lg'
                         : 'bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60'
                     }`}
-                    title={isInWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                    title={isInWatchlist ? t('details.remove_from_watchlist') : t('details.add_to_watchlist')}
                   >
                     {isInWatchlist ? <Check className="w-5 h-5 stroke-[2.5]" /> : <Plus className="w-5 h-5" />}
                   </button>
@@ -1439,10 +1434,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     type="button"
                     onClick={() => setShowAddToListPopup(true)}
                     className="h-11 sm:h-12 px-4 sm:px-5 rounded-full border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer backdrop-blur-md"
-                    title="Add to a custom list"
+                    title={t('details.add_to_custom_list')}
                   >
                     <ListPlus className="w-4 h-4" />
-                    <span>Add to List</span>
+                    <span>{t('details.add_to_list')}</span>
                   </button>
 
                   {/* 5. Rate Button (ThumbsUp / Love / Dislike icon) */}
@@ -1577,7 +1572,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     <button
                       onClick={() => setShowAddToListPopup(false)}
                       className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer z-10"
-                      title="Close"
+                      title={t('common.close')}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1588,8 +1583,8 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         <FolderIcon className="w-6 h-6" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-xl font-black font-['Outfit'] text-white tracking-tight">Add to a List</h3>
-                        <p className="text-xs text-slate-400 truncate">Select a collection for "{activeDetails.title}"</p>
+                        <h3 className="text-xl font-black font-['Outfit'] text-white tracking-tight">{t('actions.add_to_list_title')}</h3>
+                        <p className="text-xs text-slate-400 truncate">{t('actions.select_collection_for').replace('{title}', activeDetails.title)}</p>
                       </div>
                     </div>
 
@@ -1598,8 +1593,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                       {lists.length === 0 ? (
                         <div className="text-center py-6 px-4 bg-white/[0.02] border border-white/5 rounded-2xl text-zinc-400">
                           <FolderIcon className="w-10 h-10 mx-auto text-zinc-600 mb-2" />
-                          <p className="font-bold text-sm text-white mb-1">No lists yet</p>
-                          <p className="text-xs text-zinc-400">Create your first custom list to organize your favorite movies and series.</p>
+                          <p className="font-bold text-sm text-white mb-1">{t('lists.subtitle')}</p>
                         </div>
                       ) : (
                         <div className="space-y-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
@@ -1628,17 +1622,17 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <p className="font-bold text-sm text-white truncate">{list.name}</p>
-                                  <p className="text-xs text-zinc-500">{count} {count === 1 ? 'title' : 'titles'}</p>
+                                  <p className="text-xs text-zinc-500">{count} {count === 1 ? t('watchlist.title_noun') : t('watchlist.title_noun_plural')}</p>
                                 </div>
                                 {alreadyAdded ? (
                                   <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg flex items-center gap-1 shrink-0">
                                     <Check className="w-3 h-3 stroke-[3]" />
-                                    <span>Added</span>
+                                    <span>{t('common.done')}</span>
                                   </span>
                                 ) : (
                                   <span className="text-xs font-bold text-slate-400 group-hover:text-white flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                                     <Plus className="w-3.5 h-3.5" />
-                                    <span>Add</span>
+                                    <span>{t('lists.new_list')}</span>
                                   </span>
                                 )}
                               </button>
@@ -1658,7 +1652,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         className="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-white/15 hover:border-white/35 bg-white/[0.02] hover:bg-white/5 flex items-center justify-center gap-2 text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-98"
                       >
                         <Plus className="w-4 h-4 text-[#E50914]" />
-                        <span>Create a New List</span>
+                        <span>{t('actions.create_new_list')}</span>
                       </button>
                     </div>
                   </div>
@@ -1686,7 +1680,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     <button
                       onClick={() => { setShowNewListPopup(false); setNewListName(''); }}
                       className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer z-10"
-                      title="Close"
+                      title={t('common.close')}
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1697,8 +1691,8 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         <FolderIcon className="w-6 h-6" />
                       </div>
                       <div>
-                        <h3 className="text-xl font-black font-['Outfit'] text-white">Create New List</h3>
-                        <p className="text-xs text-slate-400">Give your collection a name</p>
+                        <h3 className="text-xl font-black font-['Outfit'] text-white">{t('actions.create_new_list')}</h3>
+                        <p className="text-xs text-slate-400">{t('lists.new_list_prompt')}</p>
                       </div>
                     </div>
 
@@ -1721,7 +1715,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                           }
                           if (e.key === 'Escape') { setShowNewListPopup(false); setNewListName(''); }
                         }}
-                        placeholder="e.g. Weekend Binge, Favorites..."
+                        placeholder={t('actions.new_list_placeholder')}
                         className="w-full bg-black/50 border border-white/15 focus:border-white/40 rounded-2xl px-4 py-3.5 text-white placeholder:text-slate-500 font-medium text-base focus:outline-none focus:ring-2 focus:ring-red-500/40 transition-all shadow-inner"
                         autoFocus
                       />
@@ -1738,7 +1732,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         }}
                         className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
                       >
-                        Back
+                        {t('common.back')}
                       </button>
                       <button
                         type="button"
@@ -1756,7 +1750,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         disabled={!newListName.trim() || !createNewList}
                         className="px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-lg shadow-red-950/50 transition-all active:scale-95 cursor-pointer"
                       >
-                        Create & Add
+                        {t('actions.create_list_button')}
                       </button>
                     </div>
                   </div>

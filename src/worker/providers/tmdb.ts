@@ -80,7 +80,7 @@ export class TMDBProvider implements MediaProvider {
     return `https://image.tmdb.org/t/p/${size}${path}`;
   }
 
-  async search(query: string, page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = []): Promise<MediaItem[]> {
+  async search(query: string, page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = [], countryIso = ''): Promise<MediaItem[]> {
     const key = this.apiKey;
     const q = query.trim();
     const isKids = audience === 'kids';
@@ -131,7 +131,7 @@ export class TMDBProvider implements MediaProvider {
 
     // If no query, return trending for the specific type
     if (!q) {
-      return this.getTrending(page, type, audience);
+      return this.getTrending(page, type, audience, languages, countryIso);
     }
 
     if (key) {
@@ -147,6 +147,10 @@ export class TMDBProvider implements MediaProvider {
 
         if (languageFilter) {
           endpoint = appendParams(endpoint, { with_original_language: languageFilter });
+        }
+
+        if (countryIso) {
+          endpoint = appendParams(endpoint, { region: countryIso.toUpperCase() });
         }
 
         if (isKids) {
@@ -619,7 +623,7 @@ export class TMDBProvider implements MediaProvider {
     return buildVidSrcStreamList(rawId, isTv ? 'tv' : 'movie', season, episode, extractedHlsUrl, this.name);
   }
 
-  async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = []): Promise<MediaItem[]> {
+  async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = [], countryIso = ''): Promise<MediaItem[]> {
     const key = this.apiKey;
     const cleanType = type.replace(/^genre-/, '').toLowerCase();
     const isKids = audience === 'kids';
@@ -629,13 +633,20 @@ export class TMDBProvider implements MediaProvider {
       try {
         let endpoint = `https://api.themoviedb.org/3/trending/all/day?api_key=${key}&page=${page}`;
         let isTvSource = false;
-        if (cleanType === 'movie') {
-          endpoint = `https://api.themoviedb.org/3/trending/movie/day?api_key=${key}&page=${page}`;
+        if (cleanType === 'all' && countryIso) {
+          endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_origin_country=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&page=${page}`;
+        } else if (cleanType === 'movie') {
+          endpoint = countryIso
+            ? `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_origin_country=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&page=${page}`
+            : `https://api.themoviedb.org/3/trending/movie/day?api_key=${key}&page=${page}`;
         } else if (cleanType === 'series') {
-          endpoint = `https://api.themoviedb.org/3/trending/tv/day?api_key=${key}&page=${page}`;
+          endpoint = countryIso
+            ? `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_origin_country=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&page=${page}`
+            : `https://api.themoviedb.org/3/trending/tv/day?api_key=${key}&page=${page}`;
           isTvSource = true;
         } else if (cleanType === 'upcoming') {
-          const movieUpcoming = `https://api.themoviedb.org/3/movie/upcoming?api_key=${key}&page=${page}&region=US`;
+          const regionParam = countryIso ? `&region=${countryIso.toUpperCase()}` : '&region=US';
+          const movieUpcoming = `https://api.themoviedb.org/3/movie/upcoming?api_key=${key}&page=${page}${regionParam}`;
           const tvOnTheAir = `https://api.themoviedb.org/3/tv/on_the_air?api_key=${key}&page=${page}`;
           
           try {
@@ -660,10 +671,14 @@ export class TMDBProvider implements MediaProvider {
           }
           endpoint = movieUpcoming;
         } else if (cleanType === 'top10') {
-          endpoint = `https://api.themoviedb.org/3/trending/movie/week?api_key=${key}&page=${page}`;
+          endpoint = countryIso
+            ? `https://api.themoviedb.org/3/discover/movie?api_key=${key}&region=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&page=${page}`
+            : `https://api.themoviedb.org/3/trending/movie/week?api_key=${key}&page=${page}`;
         } else if (cleanType === 'most-liked') {
-          endpoint = `https://api.themoviedb.org/3/movie/top_rated?api_key=${key}&page=${page}`;
-} else if (cleanType === 'kdrama' || cleanType === 'k-drama') {
+          endpoint = countryIso
+            ? `https://api.themoviedb.org/3/discover/movie?api_key=${key}&region=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=vote_average.desc&vote_count.gte=100&page=${page}`
+            : `https://api.themoviedb.org/3/movie/top_rated?api_key=${key}&page=${page}`;
+        } else if (cleanType === 'kdrama' || cleanType === 'k-drama') {
           endpoint = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_original_language=ko&sort_by=popularity.desc&page=${page}`;
           isTvSource = true;
         } else if (cleanType === 'disney') {
@@ -679,10 +694,13 @@ export class TMDBProvider implements MediaProvider {
         } else if (GENRE_NAME_TO_TMDB_ID[cleanType]) {
           const genreConfig = GENRE_NAME_TO_TMDB_ID[cleanType];
           endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=${genreConfig.id}&sort_by=popularity.desc&page=${page}`;
+          if (countryIso) {
+            endpoint = appendParams(endpoint, { with_origin_country: countryIso.toUpperCase() });
+          }
         }
 
-        // Apply language filter to discover endpoints (not trending)
-        if (languageFilter && cleanType !== 'movie' && cleanType !== 'series' && cleanType !== 'upcoming' && cleanType !== 'top10' && cleanType !== 'most-liked' && cleanType !== 'kdrama' && cleanType !== 'k-drama') {
+        // Apply language filter to discover endpoints (not kdrama)
+        if (languageFilter && cleanType !== 'kdrama' && cleanType !== 'k-drama') {
           endpoint = appendParams(endpoint, { with_original_language: languageFilter });
         }
 

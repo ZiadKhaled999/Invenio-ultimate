@@ -100,7 +100,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
         theme="dark"
         onSelect={(country) => {
           const region = regionOfCountry(country.name);
-          setSettings(saveSettings({ contentRegion: region }));
+          setSettings(saveSettings({ contentRegion: region, contentCountry: country.name, countryIso: country.iso }));
         }}
         onConfirm={(region) => {
           setSettings(saveSettings({ contentRegion: region }));

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronLeft } from 'lucide-react';
+import { useTranslation } from '../i18n/index.js';
 
 interface ProviderPickerProps {
   selectedProvider: string;
@@ -8,42 +9,43 @@ interface ProviderPickerProps {
 
 // All available genres from MovieBox image (excluding Music)
 export const ALL_GENRES = [
-  { id: 'genre-action', name: 'Action' },
-  { id: 'genre-adventure', name: 'Adventure' },
-  { id: 'genre-animation', name: 'Animation' },
-  { id: 'genre-biography', name: 'Biography' },
-  { id: 'genre-comedy', name: 'Comedy' },
-  { id: 'genre-crime', name: 'Crime' },
-  { id: 'genre-documentary', name: 'Documentary' },
-  { id: 'genre-drama', name: 'Drama' },
-  { id: 'genre-family', name: 'Family' },
-  { id: 'genre-fantasy', name: 'Fantasy' },
-  { id: 'genre-film-noir', name: 'Film-Noir' },
-  { id: 'genre-game-show', name: 'Game-Show' },
-  { id: 'genre-history', name: 'History' },
-  { id: 'genre-horror', name: 'Horror' },
-  { id: 'genre-musical', name: 'Musical' },
-  { id: 'genre-mystery', name: 'Mystery' },
-  { id: 'genre-news', name: 'News' },
-  { id: 'genre-reality-tv', name: 'Reality-TV' },
-  { id: 'genre-romance', name: 'Romance' },
-  { id: 'genre-sci-fi', name: 'Sci-Fi' },
-  { id: 'genre-short', name: 'Short' },
-  { id: 'genre-sport', name: 'Sport' },
-  { id: 'genre-thriller', name: 'Thriller' },
-  { id: 'genre-war', name: 'War' },
-  { id: 'genre-western', name: 'Western' },
+  { id: 'genre-action', name: 'Action', key: 'genre.action' },
+  { id: 'genre-adventure', name: 'Adventure', key: 'genre.adventure' },
+  { id: 'genre-animation', name: 'Animation', key: 'genre.animation' },
+  { id: 'genre-biography', name: 'Biography', key: 'genre.biography' },
+  { id: 'genre-comedy', name: 'Comedy', key: 'genre.comedy' },
+  { id: 'genre-crime', name: 'Crime', key: 'genre.crime' },
+  { id: 'genre-documentary', name: 'Documentary', key: 'genre.documentary' },
+  { id: 'genre-drama', name: 'Drama', key: 'genre.drama' },
+  { id: 'genre-family', name: 'Family', key: 'genre.family' },
+  { id: 'genre-fantasy', name: 'Fantasy', key: 'genre.fantasy' },
+  { id: 'genre-film-noir', name: 'Film-Noir', key: 'genre.film_noir' },
+  { id: 'genre-game-show', name: 'Game-Show', key: 'genre.game_show' },
+  { id: 'genre-history', name: 'History', key: 'genre.history' },
+  { id: 'genre-horror', name: 'Horror', key: 'genre.horror' },
+  { id: 'genre-musical', name: 'Musical', key: 'genre.musical' },
+  { id: 'genre-mystery', name: 'Mystery', key: 'genre.mystery' },
+  { id: 'genre-news', name: 'News', key: 'genre.news' },
+  { id: 'genre-reality-tv', name: 'Reality-TV', key: 'genre.reality_tv' },
+  { id: 'genre-romance', name: 'Romance', key: 'genre.romance' },
+  { id: 'genre-sci-fi', name: 'Sci-Fi', key: 'genre.sci_fi' },
+  { id: 'genre-short', name: 'Short', key: 'genre.short' },
+  { id: 'genre-sport', name: 'Sport', key: 'genre.sport' },
+  { id: 'genre-thriller', name: 'Thriller', key: 'genre.thriller' },
+  { id: 'genre-war', name: 'War', key: 'genre.war' },
+  { id: 'genre-western', name: 'Western', key: 'genre.western' },
 ];
 
 const BASE_CATEGORIES = [
-  { id: 'movie', name: 'Movies' },
-  { id: 'kdrama', name: 'K-Drama' },
+  { id: 'movie', name: 'Movies', key: 'genre.movies' },
+  { id: 'kdrama', name: 'K-Drama', key: 'genre.kdrama' },
 ];
 
 export const ProviderPicker: React.FC<ProviderPickerProps> = ({
   selectedProvider,
   onSelectProvider,
 }) => {
+  const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(true);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showLeftFade, setShowLeftFade] = useState(false);
@@ -120,6 +122,8 @@ export const ProviderPicker: React.FC<ProviderPickerProps> = ({
               borderRoundness = 'rounded-l-[28px] sm:rounded-l-[32px] rounded-r-[16px] sm:rounded-r-[18px]';
             }
 
+            const label = c.key ? t(c.key) : c.name;
+
             return (
               <button
                 key={c.id}
@@ -130,7 +134,7 @@ export const ProviderPicker: React.FC<ProviderPickerProps> = ({
                     : 'bg-[#0a0a0a] text-[#e1e0ea] hover:text-white border border-slate-800/80 hover:bg-[#161616]'
                 }`}
               >
-                <span>{c.name}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -139,10 +143,10 @@ export const ProviderPicker: React.FC<ProviderPickerProps> = ({
           {!isExpanded && (
             <button
               onClick={handleExpand}
-              className="px-6 sm:px-8 py-3 sm:py-3.5 text-sm sm:text-base font-bold tracking-wide transition-all duration-300 whitespace-nowrap shrink-0 rounded-[16px] sm:rounded-[18px] bg-[#0a0a0a] text-[#e1e0ea] hover:text-white border border-slate-800/80 hover:bg-[#161616] flex items-center gap-1.5"
+              className="px-6 sm:px-8 py-3 sm:py-3.5 text-sm sm:text-base font-bold tracking-wide transition-all duration-300 whitespace-nowrap shrink-0 rounded-[16px] sm:rounded-[18px] bg-[#0a0a0a] text-[#e1e0ea] hover:text-white border border-slate-800/80 hover:bg-[#161616] flex items-center gap-1.5 cursor-pointer"
               title="Expand all genre tabs"
             >
-              <span>+ More</span>
+              <span>{t('genre.more')}</span>
             </button>
           )}
 
@@ -150,10 +154,10 @@ export const ProviderPicker: React.FC<ProviderPickerProps> = ({
           {isExpanded && (
             <button
               onClick={handleCollapse}
-              className="px-5 sm:px-6 py-3 sm:py-3.5 text-sm sm:text-base font-bold tracking-wide transition-all duration-300 whitespace-nowrap shrink-0 rounded-r-[28px] sm:rounded-r-[32px] rounded-l-[16px] sm:rounded-l-[18px] bg-[#0a0a0a] hover:bg-[#161616] text-slate-400 hover:text-white border border-slate-800/80 flex items-center gap-1"
+              className="px-5 sm:px-6 py-3 sm:py-3.5 text-sm sm:text-base font-bold tracking-wide transition-all duration-300 whitespace-nowrap shrink-0 rounded-r-[28px] sm:rounded-r-[32px] rounded-l-[16px] sm:rounded-l-[18px] bg-[#0a0a0a] hover:bg-[#161616] text-slate-400 hover:text-white border border-slate-800/80 flex items-center gap-1 cursor-pointer"
               title="Collapse extra tabs"
             >
-              <span>Less</span>
+              <span>{t('genre.less')}</span>
               <ChevronLeft className="w-4 h-4" />
             </button>
           )}
