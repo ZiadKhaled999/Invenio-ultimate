@@ -778,34 +778,38 @@ function LandingView({
         <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-[28px] text-white m-0">More Reasons to Join</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[16px]">
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
-            <div className="text-[36px] leading-[1] mb-[20px]">📺</div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Enjoy on your TV</h3>
-            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
-              Watch on smart TVs, PlayStation, Xbox, Chromecast, Apple TV, Blu-ray players and more with stunning 4K HLS streaming quality.
+            <div className="mb-[20px] text-white">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] text-white fill-current" aria-hidden="true">
+                <path d="M47 59H25c-1.381 0-2.5-1.119-2.5-2.5S23.619 54 25 54h22c1.381 0 2.5 1.119 2.5 2.5S48.381 59 47 59zM56 15c3.309 0 6 2.691 6 6v24c0 3.309-2.691 6-6 6H16c-3.309 0-6-2.691-6-6V21c0-3.309 2.691-6 6-6H56z" fill="currentColor" />
+              </svg>
+            </div>
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Stream on any screen</h3>
+            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
+              Watch seamlessly across your phone, tablet, laptop, and smart TV browsers with multi-source stream failover, sandboxed cinema player, and fast HD video mirrors.
             </p>
           </article>
 
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%), radial-gradient(50% 50% at 100% 0%,rgba(90,10,15,.18),transparent 70%)' }}>
             <div className="text-[36px] leading-[1] mb-[20px]">🗣️</div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Localized Content</h3>
-            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
-              Stream with multi-language audio tracks, professional regional dubbing, and localized subtitles worldwide.
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Regional discovery & languages</h3>
+            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
+              Discover world cinema with curated country filters, multi-language subtitle tracks, and full bilingual support in English and Arabic with native RTL mode.
             </p>
           </article>
 
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 80% at 0% 100%,rgba(90,10,15,.2),transparent 65%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%)' }}>
             <div className="text-[36px] leading-[1] mb-[20px]">🌐</div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Watch everywhere</h3>
-            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
-              Stream unlimited movies and TV shows on your phone, tablet, laptop and TV.
+            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Install as a Web App</h3>
+            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
+              Install Invenio directly as an offline-ready Progressive Web App (PWA) on iOS, Android, or desktop with instant launch and custom folder collections.
             </p>
           </article>
 
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
             <div className="text-[36px] leading-[1] mb-[20px]">👶</div>
             <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Create profiles for kids</h3>
-            <p className="text-[15px] font-normal leading-[1.5] text-[rgba(255,255,255,0.6)] max-w-[28rem] m-0">
-              Send children on adventures with their favourite characters in a space made just for them — included free with your membership.
+            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
+              Send children on adventures with dedicated kids profiles, PIN protection, maturity rating limits, and age-appropriate curated feeds.
             </p>
           </article>
         </div>
