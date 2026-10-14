@@ -647,8 +647,8 @@ function LandingView({
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
                 Entertainment for every moment
               </h1>
-              <p className="text-base sm:text-lg text-slate-300 max-w-lg mx-auto font-medium">
-                Ready to watch? Enter your email to create or restart your membership.
+              <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto font-normal leading-relaxed">
+                No membership or payment required. Enter your email to start streaming.
               </p>
             </div>
 
@@ -778,9 +778,14 @@ function LandingView({
         <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-[28px] text-white m-0">More Reasons to Join</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[16px]">
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
-            <div className="mb-[20px] text-white">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] text-white fill-current" aria-hidden="true">
-                <path d="M47 59H25c-1.381 0-2.5-1.119-2.5-2.5S23.619 54 25 54h22c1.381 0 2.5 1.119 2.5 2.5S48.381 59 47 59zM56 15c3.309 0 6 2.691 6 6v24c0 3.309-2.691 6-6 6H16c-3.309 0-6-2.691-6-6V21c0-3.309 2.691-6 6-6H56z" fill="currentColor" />
+            <div className="mb-[20px] flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                {/* TV Body & Stand — Primary Red (#E50914) */}
+                <path fill="#E50914" d="M47 59H25c-1.381 0-2.5-1.119-2.5-2.5S23.619 54 25 54h22c1.381 0 2.5 1.119 2.5 2.5S48.381 59 47 59z M56 15c3.309 0 6 2.691 6 6v24c0 3.309-2.691 6-6 6H16c-3.309 0-6-2.691-6-6V21c0-3.309 2.691-6 6-6H56z" />
+                {/* Inner Screen Line Accent — Secondary White (#FFFFFF) */}
+                <rect x="14" y="19" width="44" height="28" rx="2.5" fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.35" />
+                {/* Cinema Play Icon — Secondary White (#FFFFFF) */}
+                <polygon points="32,26.5 42.5,33 32,39.5" fill="#FFFFFF" />
               </svg>
             </div>
             <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Stream on any screen</h3>
@@ -790,7 +795,14 @@ function LandingView({
           </article>
 
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%), radial-gradient(50% 50% at 100% 0%,rgba(90,10,15,.18),transparent 70%)' }}>
-            <div className="text-[36px] leading-[1] mb-[20px]">🗣️</div>
+            <div className="mb-[20px] flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                {/* Globe Continents — Primary Red (#E50914) */}
+                <path fill="#E50914" d="M 25 1 C 19.82 1 15.550781 4.95 15.050781 10 C 12.970781 10 11 9.9657031 11 13.095703 C 11 13.245703 11.029609 13.404922 11.099609 13.544922 C 11.729609 14.794922 11.860547 15.804922 11.810547 16.294922 C 9.6405469 15.634922 6.9196875 16.800703 6.1796875 17.720703 C 5.8996875 18.060703 5.8291406 18.399453 5.8691406 18.689453 C 5.5991406 19.189453 4.7396094 20.360234 4.0996094 21.240234 C 1.3596094 24.950234 0.6028125 26.323281 1.3828125 27.363281 C 1.4928125 27.503281 1.6327344 27.613594 1.8027344 27.683594 C 5.9327344 29.393594 5.9190625 31.399844 6.0390625 33.339844 C 6.1190625 34.849844 6.2299219 36.729766 8.6699219 37.509766 C 9.3499219 37.849766 9.5104688 40.059375 9.2304688 41.859375 C 9.1804687 42.169375 9.2702344 42.479219 9.4902344 42.699219 C 13.460234 46.949219 14.379453 46.800391 14.939453 46.400391 C 15.579453 46.370391 17.796719 46.798437 19.136719 47.148438 C 22.516719 48.028438 23.647266 48.329609 24.197266 47.349609 C 24.247266 47.259609 24.31625 47.119219 24.40625 46.949219 C 24.76625 46.249219 25.819531 44.359453 26.769531 43.689453 C 27.869531 43.899453 31.800938 46.000391 33.960938 47.150391 C 36.320937 48.410391 37.190859 48.860938 37.630859 48.960938 C 37.750859 48.990937 37.87 49 38 49 C 39.11 49 40.4 48.026953 43.25 45.626953 C 43.37 45.526953 43.46 45.447969 43.5 45.417969 C 43.72 45.247969 43.880156 44.967266 43.910156 44.697266 C 43.980156 44.137266 43.629766 43.69625 43.009766 42.90625 C 42.729766 42.55625 42.520625 41.800469 42.390625 41.480469 C 42.540625 40.650469 44.194922 37.554063 45.294922 35.664062 C 47.874922 31.194063 48.345781 30.334922 47.675781 29.544922 C 47.585781 29.434922 47.465937 29.343203 47.335938 29.283203 C 44.765937 28.103203 44.420859 23.660156 44.380859 22.160156 C 44.770859 21.970156 45.231875 21.824531 45.671875 21.644531 C 47.251875 20.994531 47.782891 20.760391 47.962891 20.150391 C 48.932891 16.830391 49.572266 13.526953 46.822266 12.376953 C 45.892266 11.996953 44.579688 12.135703 42.179688 12.595703 C 41.309688 12.755703 40.42 13.170469 39.75 13.230469 L 37.880859 10.439453 C 37.690859 10.169453 37.380781 10 37.050781 10 L 34.949219 10 C 34.449219 4.95 30.18 1 25 1 z M 17.5 27 C 18.88 27 20 28.12 20 29.5 C 20 30.88 18.88 32 17.5 32 C 16.12 32 15 30.88 15 29.5 C 15 28.12 16.12 27 17.5 27 z" />
+                {/* Location Marker Pin — Secondary White (#FFFFFF) */}
+                <path fill="#FFFFFF" fillRule="evenodd" d="M 25 3 C 29.41 3 33 6.59 33 11 C 33 15.67 27.15 23.630625 25 26.390625 C 22.21 22.770625 17 15.15 17 11 C 17 6.59 20.59 3 25 3 z M 25 7 C 22.802706 7 21 8.8027056 21 11 C 21 13.197294 22.802706 15 25 15 C 27.197294 15 29 13.197294 29 11 C 29 8.8027056 27.197294 7 25 7 z M 25 9 C 26.116414 9 27 9.8835859 27 11 C 27 12.116414 26.116414 13 25 13 C 23.883586 13 23 12.116414 23 11 C 23 9.8835859 23.883586 9 25 9 z" />
+              </svg>
+            </div>
             <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Regional discovery & languages</h3>
             <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
               Discover world cinema with curated country filters, multi-language subtitle tracks, and full bilingual support in English and Arabic with native RTL mode.
@@ -798,7 +810,14 @@ function LandingView({
           </article>
 
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 80% at 0% 100%,rgba(90,10,15,.2),transparent 65%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%)' }}>
-            <div className="text-[36px] leading-[1] mb-[20px]">🌐</div>
+            <div className="mb-[20px] flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                {/* Browser Window Body & Header Frame — Primary Red (#E50914) */}
+                <path fill="#E50914" d="M9,15h35v-3c0-2.76-2.24-5-5-5H9c-2.76,0-5,2.24-5,5v24c0,2.76,2.24,5,5,5h30c2.76,0,5-2.24,5-5V17H9c-0.55,0-1-0.45-1-1S8.45,15,9,15z" />
+                {/* Browser URL Search Bar & Window Control Buttons — Secondary White (#FFFFFF) */}
+                <path fill="#FFFFFF" d="M23,10h15c0.553,0,1,0.447,1,1s-0.447,1-1,1H23c-0.553,0-1-0.447-1-1S22.447,10,23,10z M16.5,9.5c0.828,0,1.5,0.672,1.5,1.5s-0.672,1.5-1.5,1.5S15,11.828,15,11S15.672,9.5,16.5,9.5z M10.5,9.5c0.828,0,1.5,0.672,1.5,1.5s-0.672,1.5-1.5,1.5S9,11.828,9,11S9.672,9.5,10.5,9.5z" />
+              </svg>
+            </div>
             <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Install as a Web App</h3>
             <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
               Install Invenio directly as an offline-ready Progressive Web App (PWA) on iOS, Android, or desktop with instant launch and custom folder collections.
@@ -806,7 +825,19 @@ function LandingView({
           </article>
 
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
-            <div className="text-[36px] leading-[1] mb-[20px]">👶</div>
+            <div className="mb-[20px] flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                {/* Kids Profiles Silhouettes — Primary Red (#E50914) */}
+                <path fill="#E50914" d="M 26.865234 15.035156 C 26.605766 15.050453 26.345656 15.115781 26.097656 15.238281 C 25.105058 15.728823 23.592449 17.088502 22.939453 19.40625 C 21.736298 17.422995 19.277502 16.95853 17.917969 17.033203 C 16.822969 17.091203 15.991109 18.018281 16.037109 19.113281 C 16.083109 20.208281 17.025422 21.075344 18.107422 21.027344 C 18.139634 21.025618 18.584896 21.020523 18.984375 21.15625 C 12.917416 22.74071 8.1228619 27.802112 7.0507812 34.119141 C 5.3607813 34.999141 4.2402344 36.76 4.2402344 38.75 C 4.2402344 41.28 6.0492187 43.399141 8.4492188 43.869141 C 11.139219 49.459141 16.72 53 23 53 C 27.11 53 30.910547 51.489375 33.810547 48.859375 C 33.390547 48.319375 33.019922 47.750156 32.669922 47.160156 C 31.009922 46.410156 29.629922 45.179922 28.669922 43.669922 C 28.635922 43.702922 28.601406 43.736531 28.566406 43.769531 C 27.025406 45.243531 25.152 46 23 46 C 20.66 46 18.649297 45.109375 17.029297 43.359375 C 16.279297 42.539375 16.330625 41.279297 17.140625 40.529297 C 17.960625 39.779297 19.220703 39.830625 19.970703 40.640625 C 20.830703 41.580625 21.77 42 23 42 C 24.23 42 25.169297 41.580625 26.029297 40.640625 C 26.379297 40.260625 26.850078 40.049766 27.330078 40.009766 C 27.270078 39.599766 27.240234 39.18 27.240234 38.75 C 27.240234 38.45 27.249063 38.149375 27.289062 37.859375 C 27.257062 37.847375 27.225359 37.834313 27.193359 37.820312 C 26.493359 37.516313 26 36.813 26 36 C 26 34.9 26.9 34 28 34 C 28.18 34 28.349766 34.020313 28.509766 34.070312 C 29.019766 33.190313 29.690469 32.400469 30.480469 31.730469 C 31.150469 29.200469 32.300078 26.869844 33.830078 24.839844 C 31.827786 23.025266 29.360991 21.714141 26.662109 21.074219 C 26.876499 19.450204 27.796021 18.869262 27.871094 18.824219 C 28.861094 18.333219 29.266344 17.134531 28.777344 16.144531 C 28.409844 15.402781 27.643641 14.989266 26.865234 15.035156 z M 53.865234 15.035156 C 53.605719 15.050453 53.345906 15.115781 53.097656 15.238281 C 52.105058 15.728823 50.592449 17.088502 49.939453 19.40625 C 48.735353 17.422995 46.275067 16.95853 44.917969 17.033203 C 43.822969 17.091203 42.991109 18.018281 43.037109 19.113281 C 43.082109 20.208281 43.988422 21.075344 45.107422 21.027344 C 45.140097 21.025624 45.582224 21.020042 45.980469 21.154297 C 39.912574 22.738825 35.120806 27.799942 34.048828 34.117188 C 32.356828 34.995188 31.234375 36.759047 31.234375 38.748047 C 31.234375 41.281047 33.048313 43.399047 35.445312 43.873047 C 38.140312 49.458047 43.719 53 50 53 C 56.281 53 61.859687 49.458047 64.554688 43.873047 C 66.952688 43.399047 68.765625 41.281047 68.765625 38.748047 C 68.765625 36.759047 67.644172 34.995188 65.951172 34.117188 C 64.85919 27.677101 59.8977 22.548518 53.662109 21.072266 C 53.876943 19.449626 54.796049 18.869246 54.871094 18.824219 C 55.861094 18.333219 56.266344 17.134531 55.777344 16.144531 C 55.409844 15.402781 54.643781 14.989266 53.865234 15.035156 z" />
+                {/* Facial Features (Eyes & Smiles) — Secondary White (#FFFFFF) */}
+                <path fill="#FFFFFF" d="M 18 34 C 19.1 34 20 34.9 20 36 C 20 37.1 19.1 38 18 38 C 16.9 38 16 37.1 16 36 C 16 34.9 16.9 34 18 34 z" />
+                <circle cx="28" cy="36" r="2" fill="#FFFFFF" />
+                <path fill="#FFFFFF" d="M 28.566406 43.769531 C 27.025406 45.243531 25.152 46 23 46 C 20.66 46 18.649297 45.109375 17.029297 43.359375 C 16.279297 42.539375 16.330625 41.279297 17.140625 40.529297 C 17.960625 39.779297 19.220703 39.830625 19.970703 40.640625 C 20.830703 41.580625 21.77 42 23 42 C 24.23 42 25.169297 41.580625 26.029297 40.640625 C 26.379297 40.260625 26.850078 40.049766 27.330078 40.009766 Z" />
+                <path fill="#FFFFFF" d="M 45 34 C 46.105 34 47 34.895 47 36 C 47 37.105 46.105 38 45 38 C 43.895 38 43 37.105 43 36 C 43 34.895 43.895 34 45 34 z" />
+                <path fill="#FFFFFF" d="M 55 34 C 56.105 34 57 34.895 57 36 C 57 37.105 56.105 38 55 38 C 53.895 38 53 37.105 53 36 C 53 34.895 53.895 34 55 34 z" />
+                <path fill="#FFFFFF" d="M 45.582031 40.001953 C 46.093281 40.022953 46.596203 40.238531 46.970703 40.644531 C 47.833703 41.581531 48.769 42 50 42 C 51.231 42 52.165297 41.582531 53.029297 40.644531 C 53.777297 39.833531 55.041469 39.779297 55.855469 40.529297 C 56.667469 41.277297 56.719703 42.543469 55.970703 43.355469 C 54.353703 45.110469 52.345 46 50 46 C 47.655 46 45.645297 45.109469 44.029297 43.355469 C 43.280297 42.543469 43.332531 41.277297 44.144531 40.529297 C 44.551031 40.154297 45.070781 39.980953 45.582031 40.001953 z" />
+              </svg>
+            </div>
             <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Create profiles for kids</h3>
             <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
               Send children on adventures with dedicated kids profiles, PIN protection, maturity rating limits, and age-appropriate curated feeds.
@@ -1458,7 +1489,7 @@ function SignupFlowView({
             <motion.section key="s0a" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 1 of 7 • Account</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Create a password to start your membership</h1>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Create a password for your free account</h1>
                 <p className="text-sm text-slate-500">Just a few more steps and you&apos;re done! We hate paperwork, too.</p>
               </div>
 
@@ -2357,7 +2388,7 @@ function SignInView({
             <>
               <div className="space-y-2 text-center sm:text-left">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Welcome back • Sign In</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Sign in to your membership</h1>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Sign in to your account</h1>
                 <p className="text-sm text-slate-500">Pick up right where you left off.</p>
               </div>
               <form onSubmit={submit} className="space-y-4 pt-2">

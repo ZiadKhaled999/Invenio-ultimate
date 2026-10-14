@@ -60,9 +60,9 @@
   "common.episode": "Episode",
   "common.episodes": "Episodes",
 
-  "landing.badge": "Welcome • Membership",
+  "landing.badge": "Welcome • 100% Free",
   "landing.title": "Unlimited films, TV programmes and more",
-  "landing.subtitle": "Watch anywhere. Cancel at any time. Ready to watch? Enter your email to create or restart your membership.",
+  "landing.subtitle": "Watch anywhere. 100% free with no membership required. Enter your email to start streaming.",
   "landing.email_label": "Email address",
   "landing.email_placeholder": "Email address",
   "landing.email_invalid": "Please enter a valid email.",
@@ -71,7 +71,7 @@
   "landing.sign_in": "Sign In",
 
   "signin.badge": "Welcome back • Sign In",
-  "signin.title": "Sign in to your membership",
+  "signin.title": "Sign in to your account",
   "signin.subtitle": "Pick up right where you left off.",
   "signin.email_label": "Email address",
   "signin.email_placeholder": "you@example.com",
@@ -94,7 +94,7 @@
 
   "onboarding.step": "Step {current} of {total} • {title}",
   "onboarding.step1_tag": "Account",
-  "onboarding.step1_title": "Create a password to start your membership",
+  "onboarding.step1_title": "Create a password for your free account",
   "onboarding.step1_subtitle": "Just a few more steps and you're done! We hate paperwork, too.",
   "onboarding.step1_first_name": "First name",
   "onboarding.step1_last_name": "Last name",

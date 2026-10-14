@@ -60,9 +60,9 @@
   "common.episode": "الحلقة",
   "common.episodes": "الحلقات",
 
-  "landing.badge": "مرحباً • العضوية",
+  "landing.badge": "مرحباً • مجاني 100%",
   "landing.title": "أفلام ومسلسلات بلا حدود وأكثر",
-  "landing.subtitle": "شاهِد في أي مكان. وألغِ اشتراكك في أي وقت. هل أنت مستعد للمشاهدة؟ أدخل بريدك الإلكتروني لإنشاء عضويتك أو استئنافها.",
+  "landing.subtitle": "شاهِد في أي مكان. منصة مجانية بالكامل بدون أي عضوية أو رسوم. هل أنت مستعد للمشاهدة؟ أدخل بريدك الإلكتروني للبدء.",
   "landing.email_label": "عنوان البريد الإلكتروني",
   "landing.email_placeholder": "عنوان البريد الإلكتروني",
   "landing.email_invalid": "يرجى إدخال بريد إلكتروني صحيح.",
@@ -71,7 +71,7 @@
   "landing.sign_in": "تسجيل الدخول",
 
   "signin.badge": "أهلاً بك مجدداً • تسجيل الدخول",
-  "signin.title": "سجّل الدخول إلى عضويتك",
+  "signin.title": "سجّل الدخول إلى حسابك",
   "signin.subtitle": "تابع المشاهدة من حيث توقفت.",
   "signin.email_label": "عنوان البريد الإلكتروني",
   "signin.email_placeholder": "you@example.com",
@@ -82,7 +82,7 @@
   "signin.button": "تسجيل الدخول",
   "signin.signing_in": "جاري تسجيل الدخول…",
   "signin.new_here": "مستخدم جديد؟",
-  "signin.sign_up_now": "اشترك الآن",
+  "signin.sign_up_now": "سجّل الآن",
   "signin.verify_required_badge": "التحقق مطلوب",
   "signin.verify_required_title": "تحقق من عنوان بريدك الإلكتروني",
   "signin.verify_required_subtitle": "أدخل رمز التحقق المكوّن من 6 أرقام لإكمال تسجيل الدخول باستخدام {email}.",
@@ -94,7 +94,7 @@
 
   "onboarding.step": "الخطوة {current} من {total} • {title}",
   "onboarding.step1_tag": "الحساب",
-  "onboarding.step1_title": "أنشئ كلمة مرور لبدء عضويتك",
+  "onboarding.step1_title": "أنشئ كلمة مرور لحسابك المجاني",
   "onboarding.step1_subtitle": "بضع خطوات إضافية وستكون جاهزاً! لا داعي للإجراءات المعقدة.",
   "onboarding.step1_first_name": "الاسم الأول",
   "onboarding.step1_last_name": "اسم العائلة",
