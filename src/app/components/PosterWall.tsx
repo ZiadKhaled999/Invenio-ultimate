@@ -74,8 +74,8 @@ function mergeUnique(local: Poster[], global: Poster[]): Poster[] {
   const max = Math.max(local.length, global.length);
   for (let i = 0; i < max; i++) {
     for (const p of [local[i], global[i]]) {
-      if (!p?.path || ids.has(p.id) || paths.has(p.path) || keys.has(p.key)) continue;
-      ids.add(p.id); paths.add(p.path); keys.add(p.key);
+      if (!p?.path || ids.has(p.id) || paths.has(p.path) || (p.key && keys.has(p.key))) continue;
+      ids.add(p.id); paths.add(p.path); if (p.key) keys.add(p.key);
       out.push(p);
     }
   }

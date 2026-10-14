@@ -9,6 +9,7 @@ import { TastePicker } from './TastePicker.js';
 import { ContentRegionPicker } from './ContentRegionPicker.js';
 import { regionOfCountry } from '../lib/countries.js';
 import { fetchSearch } from '../lib/api.js';
+import type { MediaItem } from '../types.js';
 import {
   MAX_PROFILES,
   buildHousehold,
@@ -624,19 +625,12 @@ function LandingView({
       {/* Old background removed, now handled by PosterWall */}
 
       {/* Header */}
-
-
-      {/* Header */}
-      <header className="w-full sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <header className="w-full sticky top-0 z-50 transition-all duration-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between transition-all duration-300">
           <div className="flex items-center space-x-2">
-            <img src="/invenio-logo-CV1SI3oe.png" alt="Invenio" className="h-7 sm:h-8 object-contain" />
+            <img src="/invenio-logo-CV1SI3oe.png" alt="Invenio" className="h-7 sm:h-8 object-contain transition-transform duration-300" />
           </div>
           <div className="flex items-center space-x-4">
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-white">
-              <Globe className="w-3.5 h-3.5 text-slate-300" />
-              <span>English</span>
-            </div>
             <button onClick={onSignIn} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-[0_2px_12px_rgba(229,9,20,0.4)]">
               Sign In
             </button>
@@ -644,10 +638,10 @@ function LandingView({
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="flex-1 w-full flex flex-col justify-center items-center relative z-10 text-center" style={{ position: 'relative' }}>
-        <PosterWall trending={trendingItems.map(t => ({ id: t.id, path: t.poster || '' }))} />
-        <div className="max-w-5xl w-full mx-auto px-4 py-16 sm:py-28">
+      {/* Hero Section with Poster Wall & Full Hero Scrim Coverage */}
+      <main className="flex-1 w-full min-h-[580px] sm:min-h-[660px] md:min-h-[700px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
+        <PosterWall trending={trendingItems.map(t => ({ id: t.id, path: t.poster || '', key: t.title || t.id }))} />
+        <div className="max-w-5xl w-full mx-auto px-4 py-16 sm:py-28 relative z-20">
           <section className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
             <div className="space-y-4">
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
@@ -678,8 +672,45 @@ function LandingView({
         </div>
       </main>
 
+      {/* Cool Arc Divider at the top of Trending Now */}
+      <div className="relative w-full z-20 pointer-events-none select-none -mt-8 sm:-mt-12 md:-mt-16 overflow-hidden">
+        <svg
+          viewBox="0 0 1440 90"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="w-full h-12 sm:h-16 md:h-20 block"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="netflix-arc-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#E50914" stopOpacity="0" />
+              <stop offset="20%" stopColor="#E50914" stopOpacity="0.4" />
+              <stop offset="35%" stopColor="#E50914" stopOpacity="0.85" />
+              <stop offset="50%" stopColor="#FF334B" stopOpacity="1" />
+              <stop offset="65%" stopColor="#E50914" stopOpacity="0.85" />
+              <stop offset="80%" stopColor="#E50914" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#E50914" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+
+          {/* Pure black base masking everything behind the curve */}
+          <path
+            d="M0,90 L0,55 Q720,-5 1440,55 L1440,90 Z"
+            fill="#000000"
+          />
+
+          {/* The glowing red arc line itself */}
+          <path
+            d="M0,55 Q720,-5 1440,55"
+            stroke="url(#netflix-arc-stroke)"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
       {/* Trending Now Section (Exactly 10 items with desktop scroll buttons & outline numbers) */}
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12 relative z-10">
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Trending Now</h2>
           {/* Desktop scroll buttons */}

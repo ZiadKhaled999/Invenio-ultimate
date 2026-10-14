@@ -95,9 +95,9 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-
 }
 
 .poster-wall{
-  --cols:20; --w:160px; --gap:10px; --tilt-x:12deg; --tilt-z:-8deg;
-  position:absolute; z-index: -1; pointer-events:none;
-  top:-20%; left:-20%; right:-20%;
+  --cols:20; --w:150px; --gap:10px; --tilt-x:12deg; --tilt-z:-8deg;
+  position:absolute; z-index: 0; pointer-events:none;
+  top:-15%; left:-20%; right:-20%;
   width:auto;
   display:grid; grid-template-columns:repeat(var(--cols), var(--w));
   gap:var(--gap); align-content:start;
@@ -112,10 +112,10 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-
 }
 
 .poster-wall-scrim{
-  position:absolute; inset:0; z-index:-1; pointer-events:none;
+  position:absolute; inset:0; z-index: 1; pointer-events:none;
   background:
-    linear-gradient(to bottom, rgba(0,0,0,.85) 0%, rgba(0,0,0,.25) 28%, rgba(0,0,0,.25) 55%, #000 100%),
-    radial-gradient(ellipse at 50% 55%, rgba(0,0,0,.6) 0%, transparent 70%),
+    linear-gradient(to bottom, rgba(0,0,0,.85) 0%, rgba(0,0,0,.35) 20%, rgba(0,0,0,.45) 55%, rgba(0,0,0,.95) 90%, #000000 100%),
+    radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.3) 0%, rgba(0,0,0,.85) 100%),
     rgba(0,0,0,.35);
 }
 
@@ -133,14 +133,32 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-o
   background-color: transparent !important;
   backdrop-filter: none !important;
   border: none !important;
+  transition: all 0.3s ease;
 }
 
 div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) img {
-  transform: scale(1.1);
+  transform: scale(1.15);
   transition: transform 0.3s ease;
 }
 
 /* Scroll handling */
+div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1).header-scrolled {
+  padding-top: 10px !important;
+}
+
 div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1).header-scrolled > div:nth-of-type(1) {
   height: 48px !important;
+  max-width: 800px !important;
+  border-radius: 9999px !important;
+  background-color: rgba(0, 0, 0, 0.82) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6) !important;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+}
+
+div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1).header-scrolled > div:nth-of-type(1) img {
+  transform: scale(0.95) !important;
 }
