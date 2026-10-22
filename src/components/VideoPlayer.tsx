@@ -338,10 +338,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 key={activeUrl}
                 src={activeUrl}
                 className="w-full h-full border-0 bg-black"
-                referrerPolicy="no-referrer"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="autoplay; fullscreen"
                 allowFullScreen
-                sandbox="allow-scripts allow-same-origin allow-presentation"
                 onLoad={() => { loadedRef.current = true; }}
                 data-testid="player-iframe"
               />

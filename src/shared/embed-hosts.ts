@@ -1,6 +1,6 @@
 // Single source of truth for iframe embed hosts the player may load.
 //
-// WHY THIS EXISTS: provider stream builders (src/worker/providers/vidsrc.ts)
+// WHY THIS EXISTS: provider stream builders (src/worker/providers/vidrift.ts)
 // emit embed URLs, and the player allowlist (src/app/components/ScopedPlayer.tsx)
 // decides which hosts may render. These two lists MUST agree — every host a
 // provider emits that is missing here is blocked at playback with
@@ -8,28 +8,13 @@
 // Keep this file dependency-free (no process.env) so both the Worker
 // (Node) and the browser bundle can import it.
 
-// Hosts VidSrc stream builders emit (embed domains + fallback mirrors).
-export const VIDSRC_EMBED_DOMAINS = [
-  'vidsrc-embed.ru',
-  'vidsrc.sh',
-  'vidsrc.mov',
-  'vidsrcme.ru',
-  'vidsrc.pm',
-  'vidsrc.net',
-  'vidsrc.xyz',
-  'vidsrc.to',
-  'vidsrc.in',
-  'vidsrc.vc',
+// Hosts Vidrift stream builders emit (embed domains + fallback mirrors).
+export const VIDRIFT_EMBED_DOMAINS = [
+  'embed.vidrift.net',
 ] as const;
 
-export const VIDSRC_ALTERNATIVE_HOSTS = [
-  'vidfast.pro',
-  'vidlink.pro',
-  '2embed.skin',
-  'autoembed.co',
-  'moviesapi.to',
-  'multiembed.mov',
-  '111movies.com',
+export const VIDRIFT_ALTERNATIVE_HOSTS = [
+  'vidrift.net',
 ] as const;
 
 // Hosts historically allowed by the player that no provider currently emits
@@ -44,8 +29,8 @@ const LEGACY_ALLOWED_HOSTS = [
 ] as const;
 
 export const KNOWN_EMBED_HOSTS: readonly string[] = [
-  ...VIDSRC_EMBED_DOMAINS,
-  ...VIDSRC_ALTERNATIVE_HOSTS,
+  ...VIDRIFT_EMBED_DOMAINS,
+  ...VIDRIFT_ALTERNATIVE_HOSTS,
   ...LEGACY_ALLOWED_HOSTS,
 ];
 

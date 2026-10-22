@@ -76,16 +76,14 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, o
       className="relative w-full h-full min-h-[320px] bg-black rounded-2xl overflow-hidden flex items-center justify-center border border-white/[0.08]"
       data-testid="player-playing"
     >
-      {/* Tightly-scoped sandboxed iframe with stable key derived from embedUrl */}
       <iframe
         ref={iframeRef}
         key={embedUrl}
         src={embedUrl}
         className="w-full h-full border-0 bg-black"
-        referrerPolicy="no-referrer"
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allow="autoplay; fullscreen"
         allowFullScreen
-        sandbox="allow-scripts allow-same-origin allow-presentation"
         onLoad={onLoad}
         data-testid="player-iframe"
       />

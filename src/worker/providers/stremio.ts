@@ -1,7 +1,7 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { buildVidSrcStreamList } from './vidsrc.js';
+import { buildVidriftStreamList } from './vidrift.js';
 
 /**
  * Stremio provider ported from Rust `src/providers/stremio.rs`.
@@ -102,7 +102,7 @@ export class StremioProvider implements MediaProvider {
   async streams(id: string, season?: number, episode?: number): Promise<StreamInfo[]> {
     const rawId = id.replace('stremio-', '');
     const isTv = id.includes('series') || Boolean(season || episode);
-    return buildVidSrcStreamList(rawId, isTv ? 'tv' : 'movie', season || 1, episode || 1, null, this.name);
+    return buildVidriftStreamList(rawId, isTv ? 'tv' : 'movie', season || 1, episode || 1);
   }
 
   private async getTrending(): Promise<MediaItem[]> {

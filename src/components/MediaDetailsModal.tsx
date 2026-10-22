@@ -55,11 +55,12 @@ export const MediaDetailsModal: React.FC<MediaDetailsModalProps> = ({
 
   // Video Trailer State
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
   const [trailerKey, setTrailerKey] = useState<string | null>(activeDetails?.trailerKey || null);
   const [previewStream, setPreviewStream] = useState<StreamInfo | null>(null);
   const [isVideoReady, setIsVideoReady] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
 
   // Fetch real trailer + extras from the same API endpoint for movies AND series.
   // Only seasons/episodes differ by type — cast/crew, trailers/extras, posters/photos are unified.
@@ -283,6 +284,7 @@ export const MediaDetailsModal: React.FC<MediaDetailsModalProps> = ({
               {trailerKey ? (
                 <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none flex items-center justify-center">
                   <iframe
+                    ref={iframeRef}
                     src={`https://www.youtube-nocookie.com/embed/${trailerKey}?autoplay=1&mute=${
                       isMuted ? 1 : 0
                     }&controls=0&loop=1&playlist=${trailerKey}&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&disablekb=1&playsinline=1&enablejsapi=1`}
@@ -317,12 +319,23 @@ export const MediaDetailsModal: React.FC<MediaDetailsModalProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    const newMuted = !isMuted;
+                    setIsMuted(newMuted);
                     if (videoRef.current) {
-                      videoRef.current.muted = !isMuted;
+                      videoRef.current.muted = newMuted;
                     }
-                    setIsMuted(!isMuted);
+                    if (iframeRef.current?.contentWindow) {
+                      iframeRef.current.contentWindow.postMessage(
+                        JSON.stringify({
+                          event: 'command',
+                          func: newMuted ? 'mute' : 'unMute',
+                          args: []
+                        }),
+                        '*'
+                      );
+                    }
                   }}
-                  className="absolute top-4 sm:top-5 right-16 sm:right-18 z-40 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 text-white hover:bg-black/90 flex items-center justify-center transition-all border border-slate-700/80 hover:scale-105 active:scale-95 shadow-xl backdrop-blur-md"
+                  className="absolute top-4 sm:top-5 right-16 sm:right-18 z-60 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/70 text-white hover:bg-black/90 flex items-center justify-center transition-all border border-slate-700/80 hover:scale-105 active:scale-95 shadow-xl backdrop-blur-md cursor-pointer pointer-events-auto"
                   title={isMuted ? 'Unmute trailer' : 'Mute trailer'}
                   aria-label={isMuted ? 'Unmute trailer' : 'Mute trailer'}
                 >

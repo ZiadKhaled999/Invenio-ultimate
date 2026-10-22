@@ -1,7 +1,7 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { buildVidSrcStreamList } from './vidsrc.js';
+import { buildVidriftStreamList } from './vidrift.js';
 
 /**
  * CircleFTP provider ported from Rust `src/providers/circleftp.rs`.
@@ -88,7 +88,7 @@ export class CircleFtpProvider implements MediaProvider {
 
   async streams(id: string): Promise<StreamInfo[]> {
     const rawId = id.replace('cftp-', '');
-    return buildVidSrcStreamList(rawId, 'movie', 1, 1, null, this.name);
+    return buildVidriftStreamList(rawId, 'movie');
   }
 
   private mapItem(item: any): MediaItem {

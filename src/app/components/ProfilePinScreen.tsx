@@ -136,7 +136,7 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
       <button
         onClick={onBack}
         aria-label={t('pin.back')}
-        className="absolute top-5 right-5 sm:top-7 sm:right-8 w-10 h-10 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-90 cursor-pointer"
+        className="absolute top-4 right-4 sm:top-7 sm:right-8 w-11 h-11 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-90 cursor-pointer"
       >
         <X className="w-5 h-5" />
       </button>
@@ -147,7 +147,7 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
         transition={{ delay: 0.1, duration: 0.3 }}
         className="text-center max-w-sm w-full"
       >
-        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-[#1c1c1e] flex items-center justify-center">
+        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-[#1c1c1e] flex items-center justify-center shadow-lg">
           <img
             src={profile.avatar}
             alt={profile.name}
@@ -156,19 +156,19 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
           />
         </div>
 
-        <Lock className="w-12 h-12 mx-auto text-[#E50914] mb-4" strokeWidth={2} />
+        <Lock className="w-10 h-10 sm:w-12 sm:h-12 mx-auto text-[#E50914] mb-3 sm:mb-4" strokeWidth={2} />
 
-        <h1 className="text-white text-2xl sm:text-3xl font-black tracking-tight">
+        <h1 className="text-white text-xl sm:text-3xl font-black tracking-tight px-2">
           {t('pin.enter_for', { name: profile.name })}
         </h1>
 
-        <p className="mt-2 text-white/50 text-sm">
+        <p className="mt-2 text-white/50 text-xs sm:text-sm px-4">
           {t('pin.subtitle')}
         </p>
 
         {/* PIN Input */}
         <div
-          className={`mt-8 flex items-center justify-center gap-3 ${error ? 'animate-shake' : ''}`}
+          className={`mt-6 sm:mt-8 flex items-center justify-center gap-2 xs:gap-3 ${error ? 'animate-shake' : ''}`}
           role="group"
           aria-label="PIN entry"
         >
@@ -185,7 +185,7 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
               inputMode="numeric"
               pattern="[0-9]*"
               autoComplete="one-time-code"
-              className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-white/10 border-2 text-center text-2xl sm:text-3xl font-bold text-white transition-all ${
+              className={`w-12 h-12 xs:w-14 xs:h-14 sm:w-16 sm:h-16 rounded-xl bg-white/10 border-2 text-center text-xl sm:text-3xl font-bold text-white transition-all ${
                 error
                   ? 'border-red-500 bg-red-500/20 animate-shake'
                   : value

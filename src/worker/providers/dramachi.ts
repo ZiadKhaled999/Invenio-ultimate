@@ -1,7 +1,7 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { buildVidSrcStreamList } from './vidsrc.js';
+import { buildVidriftStreamList } from './vidrift.js';
 
 /**
  * Dramachi provider ported from Rust `src/providers/dramachi.rs`.
@@ -70,7 +70,7 @@ export class DramachiProvider implements MediaProvider {
 
   async streams(id: string, season?: number, episode?: number): Promise<StreamInfo[]> {
     const rawId = id.replace('drama-', '');
-    return buildVidSrcStreamList(rawId, 'tv', season || 1, episode || 1, null, this.name);
+    return buildVidriftStreamList(rawId, 'tv', season, episode);
   }
 
   private async getTrending(): Promise<MediaItem[]> {

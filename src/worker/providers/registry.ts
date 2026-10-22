@@ -1,5 +1,5 @@
 import { TMDBProvider } from './tmdb.js';
-import { VidSrcProvider } from './vidsrc.js';
+import { VidriftProvider } from './vidrift.js';
 import { CircleFtpProvider } from './circleftp.js';
 import { DramachiProvider } from './dramachi.js';
 import { StremioProvider } from './stremio.js';
@@ -8,7 +8,7 @@ import type { MediaProvider } from './types.js';
 
 export const providers: Record<string, MediaProvider> = {
   tmdb: new TMDBProvider(),
-  vidsrc: new VidSrcProvider(),
+  vidrift: new VidriftProvider(),
   circleftp: new CircleFtpProvider(),
   dramachi: new DramachiProvider(),
   stremio: new StremioProvider(),

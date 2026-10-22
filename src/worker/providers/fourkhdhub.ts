@@ -2,7 +2,7 @@ import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
 import { parseHtml } from '../lib/parse.js';
-import { buildVidSrcStreamList } from './vidsrc.js';
+import { buildVidriftStreamList } from './vidrift.js';
 
 /** Buffer-free base64url encoding that works in Workers (no Node Buffer). */
 function toBase64UrlSafe(input: string): string {
@@ -78,7 +78,7 @@ export class FourKHDHubProvider implements MediaProvider {
 
   async streams(id: string): Promise<StreamInfo[]> {
     const rawId = id.replace('4khd-', '');
-    return buildVidSrcStreamList(rawId, 'movie', 1, 1, null, this.name);
+    return buildVidriftStreamList(rawId, 'movie');
   }
 
   private async getTrending(): Promise<MediaItem[]> {

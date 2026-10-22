@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Sliders, X, Check } from 'lucide-react';
 import {
   AVATAR_STYLES,
   createConfig,
@@ -15,9 +16,10 @@ import type { Profile } from '../lib/profiles.js';
 import { useTranslation } from '../i18n/index.js';
 
 /**
- * Exact design port of invenio_avatar_customizer.html.
- * Dark studio: left live canvas + style pills, right tabbed controls,
- * pinned profile metadata, toast on save. DiceBear logic unchanged.
+ * Responsive dark studio avatar customizer.
+ * - Desktop: Side-by-side studio (live preview canvas + style pills on left, tabbed controls on right)
+ * - Mobile: Live interactive preview + style pills + glassmorphic customization bottom sheet
+ *   triggered via dedicated button, with full responsiveness across all components.
  */
 
 interface ProfileCustomizationScreenProps {
@@ -49,21 +51,8 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showCustomizerSheet, setShowCustomizerSheet] = useState(false);
   const [styleThumbnails, setStyleThumbnails] = useState<Record<string, string>>({});
-
-  const handleKeypadPress = (digit: string) => {
-    if (pin.length < 4) {
-      setPin((prev) => prev + digit);
-    }
-  };
-
-  const handleKeypadBackspace = () => {
-    setPin((prev) => prev.slice(0, -1));
-  };
-
-  const handleKeypadClear = () => {
-    setPin('');
-  };
 
   // Pre-render plain visual thumbnails for each avatar style
   useEffect(() => {
@@ -165,16 +154,97 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onBack();
+      if (e.key === 'Escape') {
+        if (showCustomizerSheet) {
+          setShowCustomizerSheet(false);
+        } else if (showSettingsModal) {
+          setShowSettingsModal(false);
+        } else {
+          onBack();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  }, [onBack, showCustomizerSheet, showSettingsModal]);
 
   // Anything with fewer components than this still reads well on the "Face" tab.
   const faceComponents = schema?.components ?? [];
   const extraComponents = faceComponents.slice(4);
   const visibleComponents = tab === 'face' ? faceComponents.slice(0, 4) : extraComponents;
+
+  // Customizer Controls Body (shared between Desktop studio panel and Mobile bottom sheet)
+  const renderCustomizerBody = () => (
+    <div className="space-y-6">
+      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {!schema && !error && <p className="text-slate-500 text-sm">{t('customizer.loading')}</p>}
+
+      {schema && tab !== 'colours' && (
+        <div className="space-y-5">
+          {visibleComponents.length === 0 ? (
+            <p className="text-slate-500 text-sm">{t('customizer.nothing_here')}</p>
+          ) : (
+            visibleComponents.map((component) => (
+              <ComponentControl
+                key={component.name}
+                component={component}
+                value={options[`${component.name}Variant`]}
+                onVariant={(next) => setOption(`${component.name}Variant`, next)}
+              />
+            ))
+          )}
+        </div>
+      )}
+
+      {schema && tab === 'colours' && (
+        <div className="space-y-5">
+          <ColorControl
+            name="background"
+            label={t('customizer.background_color')}
+            icon="🎨"
+            palette={['#121215', '#1E1B4B', '#831843', '#064E3B', '#1E293B', '#7C2D12', '#E50914', '#312E81', '#0F172A', '#2E1065']}
+            value={options.backgroundColor}
+            onChange={(next) => setOption('backgroundColor', next)}
+          />
+          {schema.colors.map((color) => (
+            <ColorControl
+              key={color.name}
+              name={color.name}
+              label={color.label}
+              icon={colorIconFor(color.name)}
+              palette={color.palette}
+              value={options[`${color.name}Color`]}
+              onChange={(next) => setOption(`${color.name}Color`, next)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  // Tab navigation element (reused in desktop panel and mobile bottom sheet)
+  const renderTabNavigation = (isBottomSheet = false) => (
+    <div className={`flex items-center border-b border-[#27272A] bg-black/40 ${isBottomSheet ? 'px-3 pt-2 gap-1' : 'px-4 pt-3 gap-2'} shrink-0`}>
+      {([
+        ['face', t('customizer.tab_face')],
+        ['extras', t('customizer.tab_extras')],
+        ['colours', t('customizer.tab_colours')],
+      ] as [Tab, string][]).map(([id, label]) => (
+        <button
+          key={id}
+          onClick={() => setTab(id)}
+          aria-pressed={tab === id}
+          className={`tab-btn flex-1 ${isBottomSheet ? 'py-2.5 text-xs' : 'pb-3 text-xs'} font-bold uppercase tracking-wider transition-all text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
+            tab === id
+              ? 'text-[#E50914] border-b-2 border-[#E50914]'
+              : 'text-slate-400 hover:text-slate-200 border-b-2 border-transparent'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <motion.div
@@ -194,41 +264,48 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
         .red-glow-sm { box-shadow: 0 0 12px -2px rgba(229, 9, 20, 0.25); }
       `}</style>
 
-      {/* Navigation / Header */}
-      <header className="w-full min-h-16 py-2.5 border-b border-[#27272A] bg-black/70 backdrop-blur-md sticky top-0 z-50 flex items-center justify-between px-4 sm:px-8 gap-3 shrink-0">
-        <div className="flex items-center space-x-3">
-          <button onClick={onBack} aria-label={t('pin.back')} className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-[#18181B] transition-all flex items-center justify-center cursor-pointer">
+      {/* Navigation / Header - fully responsive */}
+      <header className="w-full min-h-16 py-2.5 border-b border-[#27272A] bg-black/75 backdrop-blur-md sticky top-0 z-50 flex items-center justify-between px-3 sm:px-6 md:px-8 gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+          <button
+            onClick={onBack}
+            aria-label={t('pin.back')}
+            className="w-10 h-10 rounded-xl text-slate-400 hover:text-white hover:bg-[#18181B] transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95"
+          >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
           </button>
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-white leading-tight flex items-center gap-2">
-              <span>{t('customizer.edit')}</span>
-              <span className="text-[#E50914] font-black truncate max-w-[140px] sm:max-w-none">{name.trim() || profile.name}</span>
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base md:text-lg font-bold text-white leading-tight flex items-center gap-1.5 sm:gap-2 truncate">
+              <span className="shrink-0">{t('customizer.edit')}</span>
+              <span className="text-[#E50914] font-black truncate max-w-[85px] xs:max-w-[130px] sm:max-w-none">{name.trim() || profile.name}</span>
             </h1>
           </div>
         </div>
 
         {/* Header Actions: Combined Profile Settings Button & Save */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Profile Name & PIN Settings Combined Button */}
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}
-            className="flex items-center gap-2.5 px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-slate-500 rounded-xl text-xs font-bold text-white transition-all shadow-sm active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-slate-500 rounded-xl text-xs font-bold text-white transition-all shadow-sm active:scale-95 cursor-pointer min-h-[40px]"
             title={t('customizer.modal_title')}
           >
-            <span className="truncate max-w-[110px] sm:max-w-[140px]">{name.trim() || profile.name}</span>
+            <span className="hidden xs:inline truncate max-w-[75px] sm:max-w-[140px]">{name.trim() || profile.name}</span>
             {pinEnabled && (
               <span className="flex items-center gap-1 text-[10px] text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded-md border border-amber-400/20 font-mono">
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-                PIN
+                <span className="hidden sm:inline">PIN</span>
               </span>
             )}
-            <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
           </button>
 
           {/* Save Button */}
-          <button onClick={handleSave} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg red-glow-sm transition-all flex items-center gap-2 active:scale-95 cursor-pointer">
+          <button
+            onClick={handleSave}
+            className="min-h-[40px] px-3.5 sm:px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg red-glow-sm transition-all flex items-center gap-1.5 sm:gap-2 active:scale-95 cursor-pointer shrink-0"
+          >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
             <span>{t('customizer.save_button')}</span>
           </button>
@@ -237,23 +314,29 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
 
       {/* Main Application Body */}
       <main className="flex-1 flex flex-col lg:flex-row overflow-hidden max-w-[1800px] w-full mx-auto min-h-0">
-        {/* LEFT STAGE: Live Interactive Canvas & Styles */}
-        <section className="w-full lg:w-7/12 p-4 sm:p-8 flex flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[#27272A] bg-gradient-to-b from-[#0D0D11] to-[#09090B] overflow-y-auto custom-scrollbar">
-          {/* Center Canvas Stage */}
-          <div className="w-full flex-1 flex flex-col items-center justify-center my-4 relative min-h-[300px] sm:min-h-[380px]">
-            <div className="absolute w-64 h-64 sm:w-80 sm:h-80 bg-[#E50914]/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="relative z-10 w-64 h-64 sm:w-80 sm:h-80 flex items-center justify-center p-4 transition-transform duration-300 hover:scale-105">
+        {/* LEFT / PRIMARY STAGE: Live Interactive Canvas, Styles & Mobile Triggers */}
+        <section className="w-full lg:w-7/12 p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[#27272A] bg-gradient-to-b from-[#0D0D11] to-[#09090B] overflow-y-auto custom-scrollbar">
+          {/* Center Canvas Stage - scales smoothly for mobile screens */}
+          <div className="w-full flex-1 flex flex-col items-center justify-center my-2 sm:my-4 relative min-h-[220px] xs:min-h-[260px] sm:min-h-[320px] lg:min-h-[380px]">
+            <div className="absolute w-44 h-44 xs:w-56 xs:h-56 sm:w-72 sm:h-72 lg:w-80 lg:h-80 bg-[#E50914]/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="relative z-10 w-44 h-44 xs:w-52 xs:h-52 sm:w-64 sm:h-64 lg:w-80 lg:h-80 flex items-center justify-center p-2 sm:p-4 transition-transform duration-300 hover:scale-105">
               {preview ? (
-                <img src={preview} alt={t('customizer.mascot_preview').replace('{name}', profile.name)} className="w-full h-full object-contain rounded-3xl shadow-2xl transition-all duration-300" referrerPolicy="no-referrer" />
+                <img
+                  src={preview}
+                  alt={t('customizer.mascot_preview').replace('{name}', profile.name)}
+                  className="w-full h-full object-contain rounded-3xl shadow-2xl transition-all duration-300"
+                  referrerPolicy="no-referrer"
+                />
               ) : (
                 <div className="w-full h-full rounded-3xl bg-[#121215] animate-pulse" />
               )}
             </div>
           </div>
 
-          {/* Style Selector Pills & Actions — wraps across full width with no horizontal scroll */}
-          <div className="w-full max-w-3xl space-y-4 z-10 px-2">
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 w-full">
+          {/* Style Selector Pills & Actions Container */}
+          <div className="w-full max-w-3xl space-y-3 sm:space-y-4 z-10 px-1 sm:px-2 pb-3 lg:pb-0">
+            {/* Style Selector Pills - responsive wrap with touch targets */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 w-full">
               {AVATAR_STYLES.map((style) => {
                 const active = style === config.style;
                 const thumb = styleThumbnails[style];
@@ -263,7 +346,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                     onClick={() => switchStyle(style)}
                     data-style={style}
                     aria-pressed={active}
-                    className={`style-pill flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`style-pill flex items-center gap-2 pl-1.5 pr-3 sm:pr-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer min-h-[40px] sm:min-h-[44px] ${
                       active
                         ? 'border border-[#E50914] bg-[#E50914] text-white red-glow-sm scale-105 shadow-md'
                         : 'border border-[#27272A] bg-[#121215] hover:border-slate-500 text-slate-300 hover:text-white hover:bg-[#18181B]'
@@ -282,12 +365,55 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
               })}
             </div>
 
-            <div className="flex items-center justify-center gap-3 pt-1">
-              <button onClick={handleRandomise} className="px-5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer">
+            {/* MOBILE ONLY: Customization Bottom Sheet Trigger & Actions */}
+            <div className="w-full flex flex-col gap-2.5 pt-1 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setShowCustomizerSheet(true)}
+                className="w-full min-h-[48px] py-3 px-4 bg-gradient-to-r from-[#E50914] via-[#D10813] to-[#B81D24] hover:from-[#f40612] hover:to-[#E50914] text-white text-xs sm:text-sm font-bold uppercase tracking-wider rounded-2xl shadow-[0_4px_25px_rgba(229,9,20,0.4)] flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all cursor-pointer border border-red-500/30"
+              >
+                <Sliders className="w-4 h-4" />
+                <span>{t('customizer.title')}</span>
+                <span className="text-[10px] bg-black/35 backdrop-blur-md px-2 py-0.5 rounded-full font-mono font-medium tracking-wide border border-white/15">
+                  {tab.toUpperCase()}
+                </span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleRandomise}
+                  className="min-h-[44px] px-3 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95 shadow-md cursor-pointer"
+                >
+                  <svg className="w-4 h-4 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                  <span>{t('customizer.randomise')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="min-h-[44px] px-3 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95 shadow-md cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                  <span>{t('customizer.reset')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* DESKTOP ONLY: Quick Action Buttons */}
+            <div className="hidden lg:flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleRandomise}
+                className="px-5 py-2.5 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer min-h-[44px]"
+              >
                 <svg className="w-4 h-4 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                 <span>{t('customizer.randomise')}</span>
               </button>
-              <button onClick={handleReset} className="px-5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-5 py-2.5 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-slate-400 hover:text-slate-200 text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 active:scale-95 shadow-md cursor-pointer min-h-[44px]"
+              >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                 <span>{t('customizer.reset')}</span>
               </button>
@@ -295,78 +421,103 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
           </div>
         </section>
 
-        {/* RIGHT PANEL: Dedicated Configuration & Settings Studio */}
-        <section className="w-full lg:w-5/12 bg-[#121215] flex flex-col h-auto lg:h-full overflow-hidden min-h-0">
-          {/* Top Redesigned Navigation Tabs */}
-          <div className="flex items-center border-b border-[#27272A] bg-black/40 px-4 pt-3 gap-2 shrink-0">
-            {([
-              ['face', t('customizer.tab_face')],
-              ['extras', t('customizer.tab_extras')],
-              ['colours', t('customizer.tab_colours')],
-            ] as [Tab, string][]).map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                aria-pressed={tab === id}
-                className={tab === id
-                  ? 'tab-btn flex-1 pb-3 text-xs font-bold uppercase tracking-wider text-[#E50914] border-b-2 border-[#E50914] transition-all text-center cursor-pointer'
-                  : 'tab-btn flex-1 pb-3 text-xs font-bold uppercase tracking-wider text-slate-400 border-b-2 border-transparent hover:text-slate-200 transition-all text-center cursor-pointer'}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Scrollable Customization Content Area */}
+        {/* RIGHT PANEL: Dedicated Configuration Studio (Visible on Desktop) */}
+        <section className="hidden lg:flex w-5/12 bg-[#121215] flex-col h-full overflow-hidden min-h-0">
+          {renderTabNavigation(false)}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8 min-h-0">
-            {error && <p className="text-red-400 text-sm">{error}</p>}
-            {!schema && !error && <p className="text-slate-500 text-sm">{t('customizer.loading')}</p>}
-
-            {schema && tab !== 'colours' && (
-              <div className="space-y-6">
-                {visibleComponents.length === 0 ? (
-                  <p className="text-slate-500 text-sm">{t('customizer.nothing_here')}</p>
-                ) : (
-                  visibleComponents.map((component) => (
-                    <ComponentControl
-                      key={component.name}
-                      component={component}
-                      value={options[`${component.name}Variant`]}
-                      onVariant={(next) => setOption(`${component.name}Variant`, next)}
-                    />
-                  ))
-                )}
-              </div>
-            )}
-
-            {schema && tab === 'colours' && (
-              <div className="space-y-6">
-                <ColorControl
-                  name="background"
-                  label={t('customizer.background_color')}
-                  icon="🎨"
-                  palette={['#121215', '#1E1B4B', '#831843', '#064E3B', '#1E293B', '#7C2D12', '#E50914', '#312E81', '#0F172A', '#2E1065']}
-                  value={options.backgroundColor}
-                  onChange={(next) => setOption('backgroundColor', next)}
-                />
-                {schema.colors.map((color) => (
-                  <ColorControl
-                    key={color.name}
-                    name={color.name}
-                    label={color.label}
-                    icon={colorIconFor(color.name)}
-                    palette={color.palette}
-                    value={options[`${color.name}Color`]}
-                    onChange={(next) => setOption(`${color.name}Color`, next)}
-                  />
-                ))}
-              </div>
-            )}
+            {renderCustomizerBody()}
           </div>
         </section>
       </main>
 
-      {/* FLOATING MINIMALIST GLASS MODAL / BOTTOM SHEET ON MOBILE */}
+      {/* MOBILE GLASSMORPHIC BOTTOM SHEET FOR PICKING CUSTOMIZATIONS */}
+      <AnimatePresence>
+        {showCustomizerSheet && (
+          <div
+            className="fixed inset-0 z-[145] bg-black/80 backdrop-blur-md flex items-end justify-center p-0 lg:hidden overflow-hidden"
+            onClick={() => setShowCustomizerSheet(false)}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full rounded-t-[32px] bg-[#0D1119]/95 backdrop-blur-2xl border-t border-white/10 shadow-[0_-25px_60px_rgba(0,0,0,0.9)] max-h-[85vh] flex flex-col overflow-hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="customization-sheet-title"
+            >
+              {/* Mobile Drag / Touch Handle */}
+              <div
+                className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mt-3 mb-1 shrink-0 cursor-pointer"
+                onClick={() => setShowCustomizerSheet(false)}
+              />
+
+              {/* Bottom Sheet Header with Explicit Close Button */}
+              <div className="px-5 py-3 flex items-center justify-between border-b border-white/10 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#E50914]/20 to-white/5 border border-white/10 p-1 shrink-0 overflow-hidden flex items-center justify-center">
+                    {preview ? (
+                      <img src={preview} alt="Avatar miniature" className="w-full h-full object-contain rounded-lg" referrerPolicy="no-referrer" />
+                    ) : (
+                      <div className="w-full h-full bg-zinc-800 animate-pulse rounded-lg" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 id="customization-sheet-title" className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                      {t('customizer.title')}
+                    </h2>
+                    <p className="text-[11px] text-slate-400 truncate capitalize">
+                      {config.style.replace('-', ' ')} • {tab}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Explicit Close Button with min 44x44px touch target */}
+                <button
+                  type="button"
+                  onClick={() => setShowCustomizerSheet(false)}
+                  className="w-11 h-11 rounded-full bg-white/5 hover:bg-white/10 active:bg-white/20 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
+                  aria-label={t('common.close')}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Tab Navigation inside Bottom Sheet */}
+              {renderTabNavigation(true)}
+
+              {/* Scrollable Customization Content in Bottom Sheet */}
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-6 min-h-0">
+                {renderCustomizerBody()}
+              </div>
+
+              {/* Bottom Sheet Footer: Quick Done & Randomise */}
+              <div className="p-3.5 bg-black/60 border-t border-white/10 flex items-center justify-between gap-3 shrink-0 pb-safe">
+                <button
+                  type="button"
+                  onClick={handleRandomise}
+                  className="px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold rounded-xl border border-white/10 flex items-center gap-2 cursor-pointer min-h-[44px] active:scale-95"
+                >
+                  <svg className="w-4 h-4 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                  <span>{t('customizer.randomise')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomizerSheet(false)}
+                  className="flex-1 py-2.5 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-[0_0_20px_rgba(229,9,20,0.4)] transition-all flex items-center justify-center gap-1.5 cursor-pointer min-h-[44px] active:scale-95"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{t('profiles.done') || 'Done'}</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* FLOATING MINIMALIST GLASS MODAL / BOTTOM SHEET FOR PROFILE SETTINGS & PIN */}
       {showSettingsModal && (
         <div
           className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-hidden selection:bg-[#E50914] selection:text-white animate-fadeIn"
@@ -377,34 +528,37 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             onClick={(e) => e.stopPropagation()}
           >
             {/* Mobile drag handle */}
-            <div className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mt-3 shrink-0 sm:hidden" />
+            <div
+              className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mt-3 shrink-0 sm:hidden cursor-pointer"
+              onClick={() => setShowSettingsModal(false)}
+            />
 
             {/* MODAL HEADER */}
-            <div className="px-6 pt-4 sm:pt-6 pb-4 flex items-center justify-between border-b border-white/5">
+            <div className="px-5 sm:px-6 pt-4 sm:pt-6 pb-4 flex items-center justify-between border-b border-white/5">
               <div className="flex items-center space-x-3">
-                <h2 className="text-lg font-bold text-white tracking-tight">{t('customizer.modal_title')}</h2>
+                <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">{t('customizer.modal_title')}</h2>
               </div>
 
               <div className="flex items-center space-x-3">
-                {/* Close Button */}
+                {/* Close Button with min 44x44px touch target */}
                 <button
                   type="button"
                   onClick={() => setShowSettingsModal(false)}
-                  className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
                   title={t('common.close')}
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
             {/* SEGMENTED NAV TABS */}
-            <div className="px-6 pt-4">
+            <div className="px-5 sm:px-6 pt-4">
               <div className="p-1 rounded-2xl bg-black/30 border border-white/5 flex gap-1">
                 <button
                   type="button"
                   onClick={() => setSettingsTab('identity')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer ${
+                  className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
                     settingsTab === 'identity'
                       ? 'text-white bg-white/[0.08] border border-white/[0.12]'
                       : 'text-slate-400 hover:text-slate-200'
@@ -415,7 +569,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                 <button
                   type="button"
                   onClick={() => setSettingsTab('security')}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer ${
+                  className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
                     settingsTab === 'security'
                       ? 'text-white bg-white/[0.08] border border-white/[0.12]'
                       : 'text-slate-400 hover:text-slate-200'
@@ -427,7 +581,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             </div>
 
             {/* TAB CONTENT AREA */}
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               {/* TAB 1: IDENTITY SECTION */}
               {settingsTab === 'identity' && (
                 <div className="space-y-6">
@@ -483,7 +637,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                         <button
                           type="button"
                           onClick={() => setName('')}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1 cursor-pointer"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1.5 cursor-pointer"
                           title="Clear name"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -497,7 +651,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
               {/* TAB 2: SECURITY & PIN SECTION */}
               {settingsTab === 'security' && (
                 <div className="space-y-6">
-                  <div className="bg-white/[0.025] border border-white/5 hover:bg-white/[0.04] hover:border-white/[0.09] p-5 rounded-2xl space-y-5 transition-all">
+                  <div className="bg-white/[0.025] border border-white/5 hover:bg-white/[0.04] hover:border-white/[0.09] p-4 sm:p-5 rounded-2xl space-y-4 sm:space-y-5 transition-all">
                     {/* Toggle Row */}
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
@@ -508,14 +662,14 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                       </div>
 
                       {/* Sleek Switch */}
-                      <label className="relative inline-flex items-center cursor-pointer">
+                      <label className="relative inline-flex items-center cursor-pointer min-h-[44px] min-w-[44px] justify-center">
                         <input
                           type="checkbox"
                           checked={pinEnabled}
                           onChange={(e) => togglePin(e.target.checked)}
                           className="sr-only peer"
                         />
-                        <div className="w-10 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E50914] peer-checked:after:bg-white" />
+                        <div className="w-10 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[11px] after:left-[4px] after:bg-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E50914] peer-checked:after:bg-white" />
                       </label>
                     </div>
 
@@ -527,14 +681,14 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                           <button
                             type="button"
                             onClick={() => setPin('')}
-                            className="text-[11px] text-slate-500 hover:text-[#FF1E27] transition-colors cursor-pointer"
+                            className="text-[11px] text-slate-500 hover:text-[#FF1E27] transition-colors cursor-pointer py-1"
                           >
                             {t('customizer.reset_digits')}
                           </button>
                         </div>
 
-                        {/* PIN Inputs */}
-                        <div className="flex justify-between gap-3 py-1">
+                        {/* PIN Inputs - responsive touch targets */}
+                        <div className="flex justify-center sm:justify-start gap-2.5 sm:gap-3 py-1">
                           {[0, 1, 2, 3].map((idx) => {
                             const digit = pin[idx] ?? '';
                             return (
@@ -579,11 +733,11 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
             </div>
 
             {/* MODAL FOOTER */}
-            <div className="px-6 py-4 bg-black/40 border-t border-white/5 flex items-center justify-end space-x-3">
+            <div className="px-5 sm:px-6 py-4 bg-black/40 border-t border-white/5 flex items-center justify-end space-x-3">
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer text-center"
               >
                 {t('common.cancel')}
               </button>
@@ -594,7 +748,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                   setToast(true);
                   window.setTimeout(() => setToast(false), 2500);
                 }}
-                className="px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#FF1E27] text-white text-xs font-bold shadow-[0_0_30px_-5px_rgba(229,9,20,0.35)] transition-all duration-200 transform active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#FF1E27] text-white text-xs font-bold shadow-[0_0_30px_-5px_rgba(229,9,20,0.35)] transition-all duration-200 transform active:scale-95 cursor-pointer text-center"
               >
                 {t('customizer.save')}
               </button>
@@ -604,7 +758,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
       )}
 
       {/* Notification Toast Container */}
-      <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#E50914] text-white text-xs font-bold px-6 py-3 rounded-full shadow-2xl transition-all duration-300 z-50 flex items-center gap-2 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 pointer-events-none translate-y-4'}`}>
+      <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#E50914] text-white text-xs font-bold px-6 py-3 rounded-full shadow-2xl transition-all duration-300 z-[160] flex items-center gap-2 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 pointer-events-none translate-y-4'}`}>
         <span>{t('customizer.saved_toast')}</span>
       </div>
     </motion.div>
@@ -668,7 +822,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
   };
 
   return (
-    <div className="bg-[#18181B]/70 border border-[#27272A] hover:border-slate-700/80 rounded-2xl p-4 transition-all duration-200 space-y-3 shadow-sm">
+    <div className="bg-[#18181B]/70 border border-[#27272A] hover:border-slate-700/80 rounded-2xl p-3.5 sm:p-4 transition-all duration-200 space-y-3 shadow-sm">
       {/* Component Header with current selection */}
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
@@ -679,7 +833,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
             <button
               type="button"
               onClick={() => onVariant(undefined)}
-              className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer"
+              className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer min-h-[30px] px-1 flex items-center"
             >
               {t('customizer.reset_option')}
             </button>
@@ -695,7 +849,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
           type="button"
           onClick={() => onVariant(undefined)}
           aria-pressed={!selected}
-          className={`px-3 py-2 rounded-xl text-xs font-bold transition-all text-center truncate cursor-pointer ${
+          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition-all text-center truncate cursor-pointer flex items-center justify-center ${
             !selected
               ? 'border border-[#E50914] bg-[#E50914] text-white shadow-md'
               : 'border border-white/5 bg-black/40 hover:bg-white/5 text-slate-400 hover:text-white'
@@ -712,7 +866,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
               onClick={() => onVariant(active ? undefined : variant)}
               aria-pressed={active}
               title={humanVariant(variant)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all text-center truncate cursor-pointer ${
+              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition-all text-center truncate cursor-pointer flex items-center justify-center ${
                 active
                   ? 'border border-[#E50914] bg-[#E50914] text-white shadow-md'
                   : 'border border-white/5 bg-black/40 hover:bg-white/5 text-slate-300 hover:text-white'
@@ -729,7 +883,7 @@ const ComponentControl: React.FC<ComponentControlProps> = ({
         <button
           type="button"
           onClick={() => setExpanded(!expanded)}
-          className="w-full pt-1 text-center text-[11px] font-bold text-slate-400 hover:text-slate-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+          className="w-full min-h-[36px] pt-1 text-center text-[11px] font-bold text-slate-400 hover:text-slate-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
         >
           <span>{expanded ? t('customizer.show_less') : t('customizer.more_styles').replace('{count}', String(component.variants.length - LIMIT))}</span>
           <svg className={`w-3 h-3 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
@@ -760,7 +914,7 @@ const ColorControl: React.FC<ColorControlProps> = ({
   const selected = raw ? (raw.startsWith('#') ? raw.toLowerCase() : `#${raw.toLowerCase()}`) : undefined;
 
   return (
-    <div className="bg-[#18181B]/70 border border-[#27272A] hover:border-slate-700/80 rounded-2xl p-4 transition-all duration-200 space-y-3.5 shadow-sm">
+    <div className="bg-[#18181B]/70 border border-[#27272A] hover:border-slate-700/80 rounded-2xl p-3.5 sm:p-4 transition-all duration-200 space-y-3.5 shadow-sm">
       {/* Color Card Header */}
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
@@ -776,7 +930,7 @@ const ColorControl: React.FC<ColorControlProps> = ({
               <button
                 type="button"
                 onClick={() => onChange(undefined)}
-                className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer"
+                className="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-wider transition-colors cursor-pointer min-h-[30px] px-1 flex items-center"
               >
                 {t('customizer.reset_option')}
               </button>
@@ -796,7 +950,7 @@ const ColorControl: React.FC<ColorControlProps> = ({
           aria-label={`${label} Default`}
           aria-pressed={!selected}
           title="Default Style Color"
-          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
             !selected
               ? 'border border-[#E50914] bg-[#E50914] text-white shadow-md'
               : 'border border-white/5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white'
@@ -818,9 +972,9 @@ const ColorControl: React.FC<ColorControlProps> = ({
               aria-pressed={active}
               title={colorHex.toUpperCase()}
               style={{ backgroundColor: colorHex }}
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full transition-all hover:scale-115 active:scale-95 cursor-pointer relative shadow-sm ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full transition-all hover:scale-110 active:scale-95 cursor-pointer relative shadow-sm shrink-0 ${
                 active
-                  ? 'border-2 border-white ring-2 ring-[#E50914] scale-110 shadow-lg z-10'
+                  ? 'border-2 border-white ring-2 ring-[#E50914] scale-105 shadow-lg z-10'
                   : 'border border-white/15 hover:border-white/50 opacity-90 hover:opacity-100'
               }`}
             >

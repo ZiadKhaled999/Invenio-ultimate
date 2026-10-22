@@ -188,8 +188,8 @@ export class TMDBProvider {
     }
 
     return {
-      title: 'VidSrc Official Embed',
-      url: !isTv ? `https://vidsrc-embed.ru/embed/movie/${rawId}` : `https://vidsrc-embed.ru/embed/tv/${rawId}/1/1`,
+      title: 'Vidrift Official Embed',
+      url: !isTv ? `https://embed.vidrift.net/embed/movie/${rawId}` : `https://embed.vidrift.net/embed/tv/${rawId}/1/1`,
       type: 'iframe',
       format: 'iframe',
       provider: 'tmdb'

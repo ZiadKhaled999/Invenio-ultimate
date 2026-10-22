@@ -1,6 +1,6 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
-import { scrapeVidsrc, buildVidSrcStreamList, VIDSRC_CONFIG } from './vidsrc.js';
+import { buildVidriftStreamList } from './vidrift.js';
 import { appendParams, filterForAudience, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
 import { NotFoundError } from '../lib/errors.js';
 
@@ -611,16 +611,9 @@ export class TMDBProvider implements MediaProvider {
     const isTv = id.includes('-tv-') || Boolean(season || episode);
 
     let extractedHlsUrl: string | null = null;
-    try {
-      const scraped = await scrapeVidsrc(rawId, isTv ? 'tv' : 'movie', season, episode);
-      if (scraped.hlsUrl) {
-        extractedHlsUrl = scraped.hlsUrl;
-      }
-    } catch (err) {
-      console.warn('TMDB VidSrc stream resolution error:', err);
-    }
+    // VidSrc removed. Vidrift is used for stream list generation.
 
-    return buildVidSrcStreamList(rawId, isTv ? 'tv' : 'movie', season, episode, extractedHlsUrl, this.name);
+    return buildVidriftStreamList(rawId, isTv ? 'tv' : 'movie', season, episode);
   }
 
   async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = [], countryIso = ''): Promise<MediaItem[]> {
