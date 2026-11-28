@@ -2149,43 +2149,6 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             </div>
           )}
 
-          {/* Streaming Services Carousel */}
-          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-4 select-none">
-            <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-wide">Streaming Services</h2>
-            <div className="relative w-full rounded-3xl bg-gradient-to-r from-teal-900/40 via-black/60 to-amber-900/40 backdrop-blur-2xl border border-white/10 p-6 overflow-hidden">
-              <button
-                onClick={() => {
-                  const el = document.getElementById('streaming-carousel');
-                  if (el) el.scrollBy({ left: -300, behavior: 'smooth' });
-                }}
-                className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
-                aria-label="Scroll left"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <div id="streaming-carousel" className="flex items-center gap-4 overflow-x-auto scrollbar-none scroll-smooth px-10">
-                {['Paramount+', 'Apple TV+', 'Peacock', 'STARZ', 'AMC+', 'Discovery+', 'Crunchyroll'].map((name) => (
-                  <div
-                    key={name}
-                    className="shrink-0 w-36 h-20 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/20 flex items-center justify-center shadow-lg hover:bg-white/10 transition-all"
-                  >
-                    <span className="text-sm font-bold text-white tracking-wide">{name}</span>
-                  </div>
-                ))}
-              </div>
-              <button
-                onClick={() => {
-                  const el = document.getElementById('streaming-carousel');
-                  if (el) el.scrollBy({ left: 300, behavior: 'smooth' });
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
-                aria-label="Scroll right"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-
           {/* Cast & Crew — single section with two horizontal rows, matching reference */}
           {(castList.length > 0 || crewList.length > 0) && (
           <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-8 border-b border-white/5 select-none bg-white/5 backdrop-blur-md">
@@ -2201,7 +2164,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
-                  <div ref={castRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-4 px-3 scroll-smooth bg-white/5 backdrop-blur-md rounded-2xl border border-white/10">
+                  <div ref={castRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-4 px-3 scroll-smooth bg-gradient-to-r from-slate-700/40 to-red-900/40 backdrop-blur-md rounded-2xl border border-white/10">
                     {castList.slice(0, 30).map((cast, idx) => (
                       <div
                         key={`cast-${cast.id || cast.name}-${idx}`}
@@ -2209,7 +2172,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         className="flex flex-col items-center gap-2.5 shrink-0 w-28 sm:w-32 cursor-pointer group/actor select-none"
                         title={`View ${cast.name}'s profile & filmography`}
                       >
-                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-zinc-800 border border-white/10 group-hover/actor:border-white/30 shadow-lg transition-all">
+                        <div className="w-28 h-40 sm:w-32 sm:h-44 rounded-xl overflow-hidden bg-zinc-800 border border-white/10 group-hover/actor:border-white/30 shadow-lg transition-all">
                           {cast.profileUrl ? (
                             <img src={cast.profileUrl} alt={cast.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
                           ) : (
@@ -2220,7 +2183,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         </div>
                         <div className="text-center w-full">
                           <h4 className="text-[13px] sm:text-sm font-bold text-white leading-tight truncate">{cast.name}</h4>
-                          <p className="text-[11px] sm:text-xs text-zinc-400 font-normal mt-0.5 leading-tight line-clamp-2 min-h-[2em]">{cast.character || 'Role'}</p>
+                          <p className="text-[10px] sm:text-xs text-gray-400/70 font-normal mt-0.5 leading-tight line-clamp-2 min-h-[2em] uppercase">{cast.character || 'Role'}</p>
                         </div>
                       </div>
                     ))}
