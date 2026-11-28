@@ -2159,11 +2159,11 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCastRow('left')}
                     aria-label="Scroll cast left"
-                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-800/90 hover:bg-zinc-700 border border-white/10 text-white hidden group-hover/cast:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
-                  <div ref={castRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth">
+                  <div ref={castRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-4 px-3 scroll-smooth bg-white/5 backdrop-blur-md rounded-2xl border border-white/10">
                     {castList.slice(0, 30).map((cast, idx) => (
                       <div
                         key={`cast-${cast.id || cast.name}-${idx}`}
@@ -2190,7 +2190,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCastRow('right')}
                     aria-label="Scroll cast right"
-                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-800/90 hover:bg-zinc-700 border border-white/10 text-white hidden group-hover/cast:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
