@@ -577,59 +577,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           
           {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
-              {/* Background Poster */}
-              {(media.banner || media.poster) && (
-                <div className="absolute inset-0 -z-10">
-                  <img
-                    src={media.banner || media.poster}
-                    alt={media.title}
-                    className="w-full h-full object-cover filter brightness-10 blur-xl"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/30" />
-                </div>
-              )}
-              <div className="flex flex-col items-center justify-center gap-6 max-w-md text-center relative z-10">
-                {/* Media Poster */}
-                {(media.banner || media.poster) && (
-                  <img
-                    src={media.banner || media.poster}
-                    alt={media.title}
-                    className="w-full max-w-xs aspect-[2/3] rounded-xl shadow-2xl border border-white/10 object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                )}
-                {/* Media Info */}
-                <div className="flex flex-col items-center gap-2 w-full">
-                  <h2 className="text-xl sm:text-2xl font-black text-white font-['Outfit'] leading-tight">
-                    {media.title}
-                  </h2>
-                  {activeEpisode && (
-                    <p className="text-sm text-slate-400 font-medium">
-                      Season {activeEpisode.seasonNumber ?? activeSeason} • Episode {activeEpisode.episodeNumber ?? activeEpisode.number}
-                      {activeEpisode.title && <span className="ml-2">: {activeEpisode.title}</span>}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-center gap-3 text-xs text-slate-400">
-                    <span className="px-2 py-0.5 bg-white/10 rounded-full font-semibold">
-                      {media.type === 'series' ? 'Series' : 'Movie'}
-                    </span>
-                    {media.year && <span>{media.year}</span>}
-                    {media.rating && (
-                      <span className="flex items-center gap-1 text-emerald-400 font-bold">
-                        ★ {media.rating.toFixed(1)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {/* Loading Indicator */}
-                <div className="flex flex-col items-center gap-4 mt-2">
-                  <LoaderOne size="lg" />
-                  <p className="text-sm font-semibold text-slate-300">Loading stream...</p>
-                  <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-[#E50914] to-red-500 rounded-full animate-pulse" style={{ width: '100%' }} />
-                  </div>
-                </div>
+              <div className="flex flex-col items-center gap-4">
+                <LoaderOne size="lg" />
+                <p className="text-sm font-semibold text-slate-300">Loading stream...</p>
               </div>
             </div>
           ) : errorMsg ? (
