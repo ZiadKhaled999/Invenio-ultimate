@@ -21,9 +21,95 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      /*
+       * Boot watchdog.
+       *
+       * A white/blank page almost always means the browser loaded a stale
+       * index.html (cached by a service worker or HTTP cache) that points at
+       * hashed assets from a previous deploy. Those files no longer exist, and
+       * the SPA fallback answers with index.html, so the browser refuses to
+       * execute them and React never mounts.
+       *
+       * This recovers automatically: unregister service workers, clear cache
+       * storage, then reload once (the reload fetches the current index.html
+       * from the network). The session flag prevents reload loops.
+       */
+      (function () {
+        var RECOVERY_KEY = 'invenio_boot_recovery';
+        function alreadyTried() {
+          try { return sessionStorage.getItem(RECOVERY_KEY) === '1'; } catch (e) { return false; }
+        }
+        function markTried() {
+          try { sessionStorage.setItem(RECOVERY_KEY, '1'); } catch (e) {}
+        }
+        function recover(reason) {
+          if (window.__invenioBooted || alreadyTried()) return;
+          markTried();
+          if (window.console && console.warn) console.warn('[invenio] boot recovery:', reason);
+          var finished = false;
+          function reload() {
+            if (finished) return;
+            finished = true;
+            window.location.reload();
+          }
+          try {
+            var jobs = [];
+            if ('serviceWorker' in navigator) {
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              }));
+            }
+            if (window.caches && caches.keys) {
+              jobs.push(caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              }));
+            }
+            Promise.all(jobs).then(reload, reload);
+            setTimeout(reload, 2500);
+          } catch (e) {
+            reload();
+          }
+        }
+        // Missing JS/CSS for this origin fires a non-bubbling error event, so
+        // listen in the capture phase. Cross-origin failures (e.g. Google
+        // Fonts being blocked) must not trigger a reload loop.
+        window.addEventListener('error', function (event) {
+          var el = event.target;
+          if (!el) return;
+          var isScript = el.tagName === 'SCRIPT';
+          var isStylesheet = el.tagName === 'LINK' && el.rel === 'stylesheet';
+          if (!isScript && !isStylesheet) return;
+          var url = el.src || el.href || '';
+          if (url && url.indexOf(window.location.origin) !== 0) return;
+          recover('failed to load ' + url);
+        }, true);
+        // Fallback: the app never mounted (e.g. the main module was swallowed
+        // by a cache that did not fire an error event).
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            if (window.__invenioBooted) return;
+            var root = document.getElementById('root');
+            if (!root) return;
+            if (!alreadyTried()) {
+              recover('app did not mount');
+              return;
+            }
+            var fallback = document.getElementById('boot-fallback');
+            if (fallback) {
+              fallback.innerHTML = 'Unable to load INVENIO. <a href="" style="color:#e50914;text-decoration:underline">Reload</a>';
+            }
+          }, 20000);
+        });
+      })();
+    </script>
   </head>
   <body class="bg-[#0b0f19] text-slate-100 font-['Plus_Jakarta_Sans',sans-serif] antialiased selection:bg-rose-500/30 selection:text-rose-200 min-h-screen overflow-x-hidden">
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-fallback" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0f19;color:#94a3b8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:14px;letter-spacing:.02em;">
+        Loading INVENIO…
+      </div>
+    </div>
     <div id="clerk-captcha" class="empty:hidden"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

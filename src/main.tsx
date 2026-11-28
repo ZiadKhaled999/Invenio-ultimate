@@ -106,6 +106,17 @@ function AuthNotConfigured() {
 
 const root = createRoot(document.getElementById('root')!);
 
+function markBooted(): void {
+  // Tells the inline boot watchdog in index.html that the app mounted, and
+  // re-arms its one-shot recovery for a future stale-cache incident.
+  (window as unknown as { __invenioBooted?: boolean }).__invenioBooted = true;
+  try {
+    sessionStorage.removeItem('invenio_boot_recovery');
+  } catch {
+    // Storage can be unavailable (private mode / sandboxed iframe) — ignore.
+  }
+}
+
 if (isClerkEnabled()) {
   root.render(
     <BootErrorBoundary>
@@ -117,6 +128,7 @@ if (isClerkEnabled()) {
       </ClerkProvider>
     </BootErrorBoundary>
   );
+  markBooted();
 } else {
   if (import.meta.env.DEV) {
     console.warn(
@@ -127,4 +139,5 @@ if (isClerkEnabled()) {
   // no real session — so the app must not render at all (previously it
   // rendered without auth and the signup flow faked verification).
   root.render(<AuthNotConfigured />);
+  markBooted();
 }

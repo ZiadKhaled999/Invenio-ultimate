@@ -1,10 +1,12 @@
 node_modules/
 build/
 dist/
+dev-dist/
 coverage/
 .dev.vars
 worker-configuration.d.ts
 .worker/
+.wrangler/
 wrangler/
 .DS_Store
 *.log

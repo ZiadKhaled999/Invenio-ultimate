@@ -64,8 +64,17 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallbackDenylist: [/^\/api\//],
+          // Never precache index.html and never answer navigations from the
+          // service worker. A cached index.html from a previous deploy points
+          // at hashed assets that no longer exist; the SPA fallback then
+          // serves index.html for those assets, the browser refuses to run it,
+          // and the app dies on a blank screen. Navigations must always hit
+          // the network so they receive the current asset hashes.
+          globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2}'],
+          navigateFallback: undefined,
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
