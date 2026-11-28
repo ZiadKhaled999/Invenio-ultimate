@@ -1218,7 +1218,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     <>
       <div
         ref={topRef}
-        className="fixed inset-0 z-[110] bg-[#000000]/70 backdrop-blur-2xl text-zinc-100 overflow-y-auto w-full h-full flex flex-col font-['Plus_Jakarta_Sans',sans-serif] select-none"
+        className="fixed inset-0 z-[110] bg-gradient-to-b from-slate-900/40 via-black/60 to-black backdrop-blur-2xl text-zinc-100 overflow-y-auto w-full h-full flex flex-col font-['Plus_Jakarta_Sans',sans-serif] select-none"
       >
       <div className="fixed top-[20vh] left-1/4 w-[400px] h-[400px] bg-[#E50914]/10 rounded-full blur-[120px] pointer-events-none mix-blend-screen z-0" />
       <div className="fixed top-[60vh] right-1/4 w-[500px] h-[500px] bg-blue-500/5 rounded-full blur-[140px] pointer-events-none mix-blend-screen z-0" />
@@ -2151,10 +2151,11 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Cast & Crew — single section with two horizontal rows, matching reference */}
           {(castList.length > 0 || crewList.length > 0) && (
-          <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-8 border-b border-white/5 select-none">
+          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-8 border-b border-white/5 select-none">
             <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-wide">Cast &amp; Crew</h2>
             {castList.length > 0 && (
               <div className="flex flex-col gap-4 relative group/cast">
+                <h3 className="text-base sm:text-lg font-black text-white font-['Outfit'] tracking-wide">Cast</h3>
                 <div className="relative w-full">
                   <button
                     onClick={() => scrollCastRow('left')}
@@ -2199,6 +2200,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             )}
             {crewList.length > 0 && (
               <div className="flex flex-col gap-4 relative group/crew">
+                <h3 className="text-base sm:text-lg font-black text-white font-['Outfit'] tracking-wide">Crew</h3>
                 <div className="relative w-full">
                   <button
                     onClick={() => scrollCrewRow('left')}
