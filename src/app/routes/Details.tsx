@@ -1227,9 +1227,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             src={heroImage}
             alt=""
             aria-hidden="true"
-            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.45] saturate-[1.2]"
+            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.35] saturate-[1.2]"
             referrerPolicy="no-referrer"
           />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/80" />
         </div>
       )}
 
@@ -2653,8 +2654,21 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
           if (e.key === 'Escape') setActiveLightbox(null);
         }}
         tabIndex={0}
-        className="fixed inset-0 w-screen h-screen z-[9999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 outline-none animate-fadeIn"
+        className="fixed inset-0 w-screen h-screen z-[9999] bg-[#000000] flex items-center justify-center p-4 sm:p-6 outline-none animate-fadeIn"
       >
+        {/* Blurred thumbnail background */}
+        {heroImage && (
+          <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+            <img
+              src={heroImage}
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.35] saturate-[1.2]"
+              referrerPolicy="no-referrer"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/80" />
+          </div>
+        )}
         {/* Close button at top right */}
         <button
           onClick={() => setActiveLightbox(null)}

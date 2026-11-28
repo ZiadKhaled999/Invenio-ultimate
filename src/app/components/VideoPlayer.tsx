@@ -561,7 +561,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-gradient-to-b from-slate-900/30 via-black/60 to-black text-white select-none" data-testid="stream-screen">
+    <div className="flex flex-col w-full min-h-screen bg-[#000000] text-white select-none relative overflow-hidden" data-testid="stream-screen">
+      {/* Blurred thumbnail background for a premium glassmorphic look */}
+      {(media.banner || media.poster) && (
+        <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+          <img
+            src={media.banner || media.poster}
+            alt=""
+            aria-hidden="true"
+            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.35] saturate-[1.2]"
+            referrerPolicy="no-referrer"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/80" />
+        </div>
+      )}
       
       {/* Floating back arrow */}
       <button
