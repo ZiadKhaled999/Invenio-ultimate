@@ -1775,7 +1775,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Episodes — only for series, fully API-driven */}
           {isSeries && (
-            <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-6 relative">
+            <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-6 relative">
               <div className="flex items-center justify-between border-b border-white/5 pb-2">
                 <div className="flex items-end gap-6 sm:gap-8 overflow-x-auto">
                   <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit'] select-none shrink-0">Episodes</h2>
@@ -1925,7 +1925,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Movie Collection Section — Organized like series episodes for mobile and desktop, with 3 dots options menu */}
           {filteredCollection && (
-            <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-5 select-none border-b border-white/5">
+            <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-5 select-none border-b border-white/5">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="text-xl sm:text-2xl font-extrabold text-white font-['Outfit'] tracking-tight">
                   In Order
@@ -2100,7 +2100,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Normal Movie Bar Chart — matching Series and Collections */}
           {!isSeries && activeDetails && movieRatingCategories.length > 0 && (
-            <div className="px-6 md:px-12 py-8 max-w-7xl mx-auto w-full select-none border-b border-white/5 animate-fadeIn">
+            <div className="px-6 md:px-12 py-8 w-full select-none border-b border-white/5 animate-fadeIn bg-white/5 backdrop-blur-md">
               <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5 sm:p-6 flex flex-col gap-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-sm sm:text-base font-black text-white font-['Outfit'] tracking-tight">
@@ -2149,9 +2149,46 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             </div>
           )}
 
+          {/* Streaming Services Carousel */}
+          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-4 select-none">
+            <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-wide">Streaming Services</h2>
+            <div className="relative w-full rounded-3xl bg-gradient-to-r from-teal-900/40 via-black/60 to-amber-900/40 backdrop-blur-2xl border border-white/10 p-6 overflow-hidden">
+              <button
+                onClick={() => {
+                  const el = document.getElementById('streaming-carousel');
+                  if (el) el.scrollBy({ left: -300, behavior: 'smooth' });
+                }}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                aria-label="Scroll left"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <div id="streaming-carousel" className="flex items-center gap-4 overflow-x-auto scrollbar-none scroll-smooth px-10">
+                {['Paramount+', 'Apple TV+', 'Peacock', 'STARZ', 'AMC+', 'Discovery+', 'Crunchyroll'].map((name) => (
+                  <div
+                    key={name}
+                    className="shrink-0 w-36 h-20 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/20 flex items-center justify-center shadow-lg hover:bg-white/10 transition-all"
+                  >
+                    <span className="text-sm font-bold text-white tracking-wide">{name}</span>
+                  </div>
+                ))}
+              </div>
+              <button
+                onClick={() => {
+                  const el = document.getElementById('streaming-carousel');
+                  if (el) el.scrollBy({ left: 300, behavior: 'smooth' });
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                aria-label="Scroll right"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
           {/* Cast & Crew — single section with two horizontal rows, matching reference */}
           {(castList.length > 0 || crewList.length > 0) && (
-          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-8 border-b border-white/5 select-none">
+          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-8 border-b border-white/5 select-none bg-white/5 backdrop-blur-md">
             <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-wide">Cast &amp; Crew</h2>
             {castList.length > 0 && (
               <div className="flex flex-col gap-4 relative group/cast">
@@ -2248,7 +2285,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Trailers & Extras — same API list for movies AND series */}
           {unifiedVideos.length > 0 && (
-            <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-4">
+            <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-4">
               <h2 className="text-lg font-black text-white font-['Outfit'] tracking-wide">Trailers & Extras</h2>
               <div className="flex items-stretch gap-4 overflow-x-auto scrollbar-none py-2">
                 {unifiedVideos.slice(0, 12).map((video, idx) => (
@@ -2282,7 +2319,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Posters — same API list for movies AND series */}
           {unifiedPosters.length > 0 && (
-            <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-4">
+            <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-4">
               <h2 className="text-lg font-black text-white font-['Outfit'] tracking-wide">Posters</h2>
               <div className="flex items-center gap-4 overflow-x-auto scrollbar-none py-2">
                 {unifiedPosters.slice(0, 12).map((img, i) => (
@@ -2300,7 +2337,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Photos — same API list for movies AND series */}
           {unifiedBackdrops.length > 0 && (
-            <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-4">
+            <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-4">
               <h2 className="text-lg font-black text-white font-['Outfit'] tracking-wide">Photos</h2>
               <div className="flex items-center gap-4 overflow-x-auto scrollbar-none py-2">
                 {unifiedBackdrops.slice(0, 12).map((img, i) => (
@@ -2317,7 +2354,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
           )}
 
           {/* Reviews — horizontal row matching reference */}
-          <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-4 select-none group/reviews">
+          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-4 select-none group/reviews">
             <div className="flex items-baseline gap-2">
               <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit']">Reviews</h2>
               <span className="text-sm text-zinc-600 font-bold">{reviews.length > 0 ? reviews.length : ''}</span>
@@ -2393,7 +2430,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* More to Watch — full-width home-style row */}
           {recommendations.length > 0 && (
-            <div className="px-6 md:px-12 py-10 max-w-7xl mx-auto w-full flex flex-col gap-2.5 select-none group/row">
+            <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-2.5 select-none group/row">
               {/* Row header — Trailers & Extras style with Reviews count badge */}
               <div className="flex items-center justify-between">
                 <h2 className="text-lg sm:text-xl font-bold text-white font-['Outfit'] tracking-tight flex items-center gap-2 cursor-default">
