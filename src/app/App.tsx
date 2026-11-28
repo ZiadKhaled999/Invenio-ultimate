@@ -288,7 +288,30 @@ export function App() {
         onOpenProfileSelector={() => setShowProfileSelector(true)}
         onOpenSettings={() => setShowSettings(true)}
       >
-        {isSearchOpen ? (
+        {selectedDetailsItem ? (
+          <DetailsRoute
+            details={detailsData}
+            loading={isLoadingDetails}
+            onClose={() => {
+              setSelectedDetailsItem(null);
+              setDetailsData(null);
+            }}
+            onPlay={handlePlayMedia}
+            onOpenDetails={handleOpenDetails}
+            onOpenPerson={(personId) => setSelectedPersonId(personId)}
+            onToggleWatchlist={toggleWatchlist}
+            isInWatchlist={selectedDetailsItem ? isInWatchlist(selectedDetailsItem.id) : false}
+            isInWatchlistFn={isInWatchlist}
+            onSwitchSeason={handleSwitchSeason}
+            audience={audience}
+            profileId={activeProfile?.id ?? null}
+            lists={lists}
+            createNewList={createNewList}
+            addItemToListById={addItemToListById}
+            deleteListById={deleteListById}
+            renameListById={renameListById}
+          />
+        ) : isSearchOpen ? (
           <SearchRoute
             query={searchQuery}
             items={items}
@@ -336,29 +359,6 @@ export function App() {
             settingsVersion={settingsVersion}
           />
         )}
-
-        <DetailsRoute
-          details={detailsData}
-          loading={isLoadingDetails}
-          onClose={() => {
-            setSelectedDetailsItem(null);
-            setDetailsData(null);
-          }}
-          onPlay={handlePlayMedia}
-          onOpenDetails={handleOpenDetails}
-          onOpenPerson={(personId) => setSelectedPersonId(personId)}
-          onToggleWatchlist={toggleWatchlist}
-          isInWatchlist={selectedDetailsItem ? isInWatchlist(selectedDetailsItem.id) : false}
-          isInWatchlistFn={isInWatchlist}
-          onSwitchSeason={handleSwitchSeason}
-          audience={audience}
-          profileId={activeProfile?.id ?? null}
-          lists={lists}
-          createNewList={createNewList}
-          addItemToListById={addItemToListById}
-          deleteListById={deleteListById}
-          renameListById={renameListById}
-        />
       </Layout>
 
       {selectedPersonId && (
