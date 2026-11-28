@@ -2169,9 +2169,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCastRow('left')}
                     aria-label="Scroll cast left"
-                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/cast:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -left-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
                   >
-                    <ChevronLeft className="w-5 h-5" />
+                    <ChevronLeft className="w-6 h-6" />
                   </button>
                   <div ref={castRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-4 px-3 scroll-smooth bg-gradient-to-r from-slate-700/40 to-red-900/40 backdrop-blur-md rounded-2xl border border-white/10">
                     {castList.slice(0, 30).map((cast, idx) => (
@@ -2200,9 +2200,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCastRow('right')}
                     aria-label="Scroll cast right"
-                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/cast:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -right-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
                   >
-                    <ChevronRight className="w-5 h-5" />
+                    <ChevronRight className="w-6 h-6" />
                   </button>
                 </div>
               </div>
@@ -2214,9 +2214,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCrewRow('left')}
                     aria-label="Scroll crew left"
-                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/crew:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -left-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
                   >
-                    <ChevronLeft className="w-5 h-5" />
+                    <ChevronLeft className="w-6 h-6" />
                   </button>
                   <div ref={crewRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth">
                     {crewList.slice(0, 30).map((crew, idx) => (
@@ -2245,9 +2245,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCrewRow('right')}
                     aria-label="Scroll crew right"
-                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/crew:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -right-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
                   >
-                    <ChevronRight className="w-5 h-5" />
+                    <ChevronRight className="w-6 h-6" />
                   </button>
                 </div>
               </div>
