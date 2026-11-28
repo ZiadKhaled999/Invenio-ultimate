@@ -1286,21 +1286,8 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               </div>
             )}
 
-            {/* Subtle blurred thumbnail backdrop that doesn't block the trailer */}
-            {heroImage && (
-              <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-                <img
-                  src={heroImage}
-                  alt=""
-                  aria-hidden="true"
-                  className="w-full h-full object-cover scale-110 blur-2xl brightness-[0.5] saturate-[1.2] opacity-60"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-            )}
-            {/* Light readability gradients (kept subtle so the trailer stays visible) */}
-            <div className="absolute inset-x-0 bottom-0 h-[40%] bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none z-10" />
-            <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-10" />
+            {/* Bottom fade so the trailer blends into the page below */}
+            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent pointer-events-none z-10" />
 
             {/* Floating Video Control (Mute/Unmute) placed elegantly in top-right */}
             {trailerKey && (
