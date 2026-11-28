@@ -663,9 +663,12 @@ export class TMDBProvider implements MediaProvider {
             : `https://api.themoviedb.org/3/trending/tv/day?api_key=${key}&page=${page}`;
           isTvSource = true;
         } else if (cleanType === 'upcoming') {
-          const regionParam = countryIso ? `&region=${countryIso.toUpperCase()}` : '&region=US';
-          const movieUpcoming = `https://api.themoviedb.org/3/movie/upcoming?api_key=${key}&page=${page}${regionParam}`;
-          const tvOnTheAir = `https://api.themoviedb.org/3/tv/on_the_air?api_key=${key}&page=${page}`;
+          // Use the viewer's selected country as the origin so the row reflects
+          // their geographical region instead of the default US feed.
+          const region = (countryIso || 'US').toUpperCase();
+          const today = new Date().toISOString().slice(0, 10);
+          const movieUpcoming = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_origin_country=${encodeURIComponent(region)}&primary_release_date.gte=${today}&sort_by=popularity.desc&region=${encodeURIComponent(region)}&page=${page}`;
+          const tvOnTheAir = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_origin_country=${encodeURIComponent(region)}&sort_by=popularity.desc&page=${page}`;
           
           try {
             const [mRes, tRes] = await Promise.all([fetch(movieUpcoming), fetch(tvOnTheAir)]);
