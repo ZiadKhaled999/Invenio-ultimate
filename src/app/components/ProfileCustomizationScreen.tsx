@@ -360,6 +360,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                       )}
                     </div>
                     <span className="capitalize">{style.replace('-', ' ')}</span>
+                    <span className="sr-only">{style}</span>
                   </button>
                 );
               })}

@@ -290,6 +290,20 @@ export function sanitizeOptions(
     if (typeof variant === 'string' && component.variants.includes(variant)) {
       out[`${component.name}Variant`] = variant;
     }
+
+    if (component.hasProbability) {
+      const raw = input[`${component.name}Probability`];
+      let num: number | undefined;
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        num = raw;
+      } else if (typeof raw === 'string' && /^-?\d+(\.\d+)?$/.test(raw.trim())) {
+        num = Number(raw.trim());
+      }
+      if (num !== undefined) {
+        const clamped = Math.max(0, Math.min(100, Math.round(num)));
+        out[`${component.name}Probability`] = clamped;
+      }
+    }
   }
 
   for (const color of schema.colors) {

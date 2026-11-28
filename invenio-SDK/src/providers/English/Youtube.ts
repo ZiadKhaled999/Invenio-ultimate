@@ -154,7 +154,7 @@ function pushVideoResult(out: MediaResult[], seen: Set<string>, videoId: string,
   out.push({
     name: title || 'Unknown',
     url,
-    provider: 'YouTube',
+    provider: 'YoutubeProvider',
     providerName: 'YouTube',
     type: 'Others',
     poster,
@@ -201,7 +201,7 @@ function collectSearchItems(root: unknown, limit = 40): MediaResult[] {
         out.push({
           name: asText(c['title']) || 'Unknown',
           url,
-          provider: 'YouTube',
+          provider: 'YoutubeProvider',
           providerName: 'YouTube',
           type: 'Others',
           poster: lastThumbUrl(c['thumbnail']),
@@ -220,7 +220,7 @@ function collectSearchItems(root: unknown, limit = 40): MediaResult[] {
           out.push({
             name: asText(p['title']) || 'Unknown',
             url,
-            provider: 'YouTube',
+            provider: 'YoutubeProvider',
             providerName: 'YouTube',
             type: 'Others',
             poster: lastThumbUrl(p['thumbnail'] ?? p['thumbnails']),
@@ -469,7 +469,7 @@ async function loadLinks(data: string, _season?: number, episode?: number): Prom
     type: 'mp4' as const,
     headers,
     subtitles,
-    provider: 'YouTube',
+    provider: 'YoutubeProvider',
   }));
   if (typeof streaming['hlsManifestUrl'] === 'string') {
     streams.push({
@@ -478,7 +478,7 @@ async function loadLinks(data: string, _season?: number, episode?: number): Prom
       type: 'hls' as const,
       headers,
       subtitles,
-      provider: 'YouTube',
+      provider: 'YoutubeProvider',
     });
   }
   if (streams.length === 0) {

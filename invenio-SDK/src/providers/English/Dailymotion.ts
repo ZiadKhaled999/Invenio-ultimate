@@ -25,7 +25,7 @@ function toSearchResponse(item: { id: string; title: string; thumbnail_360_url?:
   return {
     name: item.title,
     url: 'https://www.dailymotion.com/video/' + item.id,
-    provider: 'Dailymotion',
+    provider: 'DailymotionProvider',
     providerName: 'Dailymotion',
     type: 'Movie',
     poster: item.thumbnail_360_url,
@@ -96,7 +96,7 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
         Origin: 'https://www.dailymotion.com',
       },
       subtitles: [],
-      provider: 'Dailymotion',
+      provider: 'DailymotionProvider',
     });
   }
   streams.sort((a, b) => parseInt(b.quality, 10) - parseInt(a.quality, 10));

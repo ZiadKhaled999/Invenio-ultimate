@@ -5,6 +5,7 @@ import {
   resolveProviderItemStreams,
   resolveStreamsByQuery,
   searchSdkCatalog,
+  resolveSdkProviderId,
 } from '../lib/invenio-aggregator.js';
 import { NotFoundError } from '../lib/errors.js';
 
@@ -77,7 +78,7 @@ export class InvenioSdkProvider implements MediaProvider {
     });
 
     return results.slice(0, 40).map((r) => ({
-      id: encodeSdkId(r.provider, r.url),
+      id: encodeSdkId(resolveSdkProviderId(r.provider), r.url),
       provider: this.name,
       title: r.name,
       poster: r.poster,
@@ -95,8 +96,9 @@ export class InvenioSdkProvider implements MediaProvider {
     }
 
     const sdk = getInvenioSdk();
+    const resolvedProviderId = resolveSdkProviderId(decoded.providerId);
     const loaded = await sdk.getDetails({
-      provider: decoded.providerId,
+      provider: resolvedProviderId,
       url: decoded.url,
     });
 
@@ -142,7 +144,7 @@ export class InvenioSdkProvider implements MediaProvider {
     const decoded = decodeSdkId(id);
     if (decoded) {
       try {
-        const direct = await resolveProviderItemStreams(decoded.providerId, decoded.url, season, episode);
+        const direct = await resolveProviderItemStreams(resolveSdkProviderId(decoded.providerId), decoded.url, season, episode);
         if (direct.length > 0) return direct;
       } catch (err) {
         console.warn(`Direct SDK stream resolution failed for ${decoded.providerId}:`, err);

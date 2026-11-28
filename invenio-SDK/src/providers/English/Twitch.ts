@@ -52,7 +52,7 @@ function parseChannelRows(html: string, selector: string): MediaResult[] {
     results.push({
       name,
       url: MAIN_URL + '/' + linkName,
-      provider: 'Twitch',
+      provider: 'TwitchProvider',
       providerName: 'Twitch',
       type: 'Live',
       poster: normalizeImage(row.find('img').attr('src')),
@@ -123,7 +123,7 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
       type: 'hls',
       headers: { 'User-Agent': UA },
       subtitles: [],
-      provider: 'Twitch',
+      provider: 'TwitchProvider',
     });
   }
   streams.sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));

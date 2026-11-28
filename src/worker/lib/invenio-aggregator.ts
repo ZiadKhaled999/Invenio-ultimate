@@ -37,6 +37,18 @@ const EXCLUDED_STREAM_PROVIDERS = new Set([
   'huhuToLive',
 ]);
 
+
+export function resolveSdkProviderId(raw: string): string {
+  if (!raw) return raw;
+  const reg = SCRAPER_REGISTRY as Record<string, { id: string; name: string }>;
+  if (reg[raw]) return raw;
+  for (const key of Object.keys(reg)) {
+    const s = reg[key];
+    if (s && (s.id === raw || s.name === raw)) return key;
+  }
+  return raw;
+}
+
 let invenioInstance: Invenio | null = null;
 
 export function getInvenioSdk(): Invenio {
@@ -276,13 +288,14 @@ export async function resolveProviderItemStreams(
   episode?: number
 ): Promise<StreamInfo[]> {
   const sdk = getInvenioSdk();
-  const scraper = SCRAPER_REGISTRY[providerId];
+  const resolvedId = resolveSdkProviderId(providerId);
+  const scraper = SCRAPER_REGISTRY[resolvedId];
   const providerLabel = scraper?.name || providerId;
 
   const details = await withTimeout(
-    sdk.getDetails({ provider: providerId, url: itemUrl }),
+    sdk.getDetails({ provider: resolvedId, url: itemUrl }),
     5500,
-    `details ${providerId}`
+    `details ${resolvedId}`
   );
 
   const streamData = selectEpisodeTarget(details, season, episode);
@@ -290,13 +303,13 @@ export async function resolveProviderItemStreams(
 
   const rawStreams = await withTimeout(
     sdk.getStreams({
-      provider: providerId,
+      provider: resolvedId,
       data: streamData,
       season,
       episode,
     }),
     7500,
-    `streams ${providerId}`
+    `streams ${resolvedId}`
   );
 
   const mapped: StreamInfo[] = [];
