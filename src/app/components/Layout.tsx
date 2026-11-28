@@ -18,6 +18,7 @@ interface LayoutProps {
   audience?: MaturityAudience;
   onOpenProfileSelector?: () => void;
   onOpenSettings?: () => void;
+  glassBackground?: boolean;
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -35,6 +36,7 @@ export const Layout: React.FC<LayoutProps> = ({
   audience = 'mature',
   onOpenProfileSelector,
   onOpenSettings,
+  glassBackground = false,
 }) => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(true);
@@ -71,7 +73,13 @@ export const Layout: React.FC<LayoutProps> = ({
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#E50914] selection:text-white" data-testid="layout">
+    <div className={`min-h-screen text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#E50914] selection:text-white relative overflow-hidden ${glassBackground ? 'bg-gradient-to-b from-slate-900/40 via-black/60 to-black' : 'bg-[#000000]'}`} data-testid="layout">
+      {glassBackground && (
+        <>
+          <div className="fixed top-[20vh] left-1/4 w-[400px] h-[400px] bg-[#E50914]/10 rounded-full blur-[120px] pointer-events-none mix-blend-screen z-0" />
+          <div className="fixed top-[60vh] right-1/4 w-[500px] h-[500px] bg-blue-500/5 rounded-full blur-[140px] pointer-events-none mix-blend-screen z-0" />
+        </>
+      )}
       {/* Top ambient shadow gradient */}
       <div className="fixed top-0 left-0 right-0 h-28 bg-gradient-to-b from-black/90 to-transparent pointer-events-none z-30" />
 

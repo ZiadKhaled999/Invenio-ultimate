@@ -287,6 +287,7 @@ export function App() {
         audience={audience}
         onOpenProfileSelector={() => setShowProfileSelector(true)}
         onOpenSettings={() => setShowSettings(true)}
+        glassBackground={selectedCategory === 'movie' || selectedCategory === 'series' || !!selectedDetailsItem}
       >
         {selectedDetailsItem ? (
           <DetailsRoute
