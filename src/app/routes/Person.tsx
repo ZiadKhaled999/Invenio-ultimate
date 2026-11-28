@@ -77,10 +77,30 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
 
   const age = data?.birthday ? formatAge(data.birthday, data.deathday) : null;
 
+  // Close the person overlay so the details screen is actually visible on top.
+  const openDetails = (item: MediaItem) => {
+    onClose();
+    onOpenDetails(item);
+  };
+
   return (
     <div className="fixed inset-0 z-[110] bg-[#07090e] overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] text-white animate-fadeIn select-none">
       {/* Ambient background glow */}
       <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-[#E50914]/10 rounded-full blur-[140px] pointer-events-none" />
+
+      {/* Blurred portrait backdrop for a premium look */}
+      {data?.profileUrl && (
+        <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+          <img
+            src={data.profileUrl}
+            alt=""
+            aria-hidden="true"
+            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.25] saturate-[1.2]"
+            referrerPolicy="no-referrer"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#07090e]/70 via-[#07090e]/85 to-[#07090e]" />
+        </div>
+      )}
 
       {/* Top Floating Action Bar */}
       <div className="sticky top-0 z-40 bg-[#07090e]/80 backdrop-blur-2xl border-b border-white/5 px-6 sm:px-12 py-4 flex items-center justify-between">
@@ -126,7 +146,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
           </button>
         </div>
       ) : (
-        <div className="max-w-7xl mx-auto px-6 sm:px-12 py-8 sm:py-12 flex flex-col gap-12">
+        <div className="relative z-10 w-full px-6 sm:px-12 py-8 sm:py-12 flex flex-col gap-12">
           {/* Header Profile Hero */}
           <div className="flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-12">
             {/* Portrait Image */}
@@ -197,9 +217,9 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
 
               {/* Biography */}
               {data.biography && (
-                <div className="flex flex-col gap-2 max-w-3xl pt-2">
-                  <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400">Biography</h3>
-                  <p className={`text-xs sm:text-sm text-zinc-300 leading-relaxed font-normal ${isBioExpanded ? '' : 'line-clamp-4'}`}>
+                <div className="flex flex-col gap-3 max-w-4xl pt-2">
+                  <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
+                  <p className={`font-['Playfair_Display',Georgia,serif] text-[15px] sm:text-[17px] leading-[1.9] tracking-wide text-zinc-300/90 border-l-2 border-[#E50914]/30 pl-4 italic ${isBioExpanded ? '' : 'line-clamp-4'}`}>
                     {data.biography}
                   </p>
                   {data.biography.length > 280 && (
@@ -225,8 +245,8 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                 {data.knownFor.map((item) => (
                   <div
                     key={item.id}
-                    onClick={() => onOpenDetails(item)}
-                    className="group relative w-36 sm:w-44 shrink-0 rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 hover:border-white/30 transition-all duration-300 hover:scale-[1.03] cursor-pointer shadow-lg flex flex-col"
+                    onClick={() => openDetails(item)}
+                    className="group relative w-40 sm:w-48 shrink-0 rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 hover:border-white/30 transition-all duration-300 hover:scale-[1.03] cursor-pointer shadow-lg flex flex-col"
                   >
                     <div className="w-full aspect-[2/3] relative overflow-hidden bg-zinc-800">
                       {item.poster ? (
@@ -323,8 +343,8 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
               </div>
             </div>
 
-            {/* Credits List */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {/* Credits List — full-width rows */}
+            <div className="flex flex-col gap-3 w-full">
               {creditsToShow.map((credit, idx) => {
                 const mediaItem: MediaItem = {
                   id: credit.id,
@@ -340,10 +360,10 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                 return (
                   <div
                     key={`credit-${credit.id}-${idx}`}
-                    onClick={() => onOpenDetails(mediaItem)}
-                    className="flex items-center gap-3.5 p-2.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition-all group cursor-pointer"
+                    onClick={() => openDetails(mediaItem)}
+                    className="flex items-center gap-4 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-[#E50914]/40 transition-all duration-300 group cursor-pointer w-full"
                   >
-                    <div className="w-12 h-16 shrink-0 rounded-lg overflow-hidden bg-zinc-800 relative">
+                    <div className="w-16 h-24 shrink-0 rounded-xl overflow-hidden bg-zinc-800 relative shadow-md">
                       {credit.poster ? (
                         <img
                           src={credit.poster}
@@ -360,10 +380,10 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                     </div>
 
                     <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-                      <h4 className="text-xs sm:text-sm font-black text-white group-hover:text-red-400 transition-colors truncate">
+                      <h4 className="text-sm sm:text-base font-black text-white group-hover:text-[#E50914] transition-colors truncate">
                         {credit.title}
                       </h4>
-                      <p className="text-[11px] text-zinc-400 truncate">
+                      <p className="text-xs text-zinc-400 truncate">
                         {credit.character ? `as ${credit.character}` : credit.job || credit.department || 'Credits'}
                       </p>
                       <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-bold mt-0.5">
