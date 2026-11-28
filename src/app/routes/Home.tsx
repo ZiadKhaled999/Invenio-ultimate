@@ -106,6 +106,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
   const [selectedRating, setSelectedRating] = useState<string>('all');
   const [selectedLength, setSelectedLength] = useState<string>('all');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
+  const [trendingSlides, setTrendingSlides] = useState<MediaItem[]>([]);
 
   const homeRowsDefs = useMemo(() => RAW_HOME_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : ((r as any).title || '') })), [t]);
   const kidsHomeRowsDefs = useMemo(() => RAW_KIDS_ROWS.map(r => ({ ...r, title: (r as any).key ? t((r as any).key) : ((r as any).title || '') })), [t]);
@@ -193,6 +194,21 @@ export const HomeRoute: React.FC<HomeProps> = ({
       cancelled = true;
     };
   }, [audience, isKids, countryIso, contentLanguages.join(','), settingsVersion]);
+
+  // Dedicated deterministic trending feed for the billboard (never bucket-shuffled)
+  useEffect(() => {
+    let cancelled = false;
+    fetchSearch('', 'all', 1, 'all', audience, [], '')
+      .then((res) => {
+        if (!cancelled && res && res.items) {
+          setTrendingSlides(filterForAudience(res.items, audience));
+        }
+      })
+      .catch((err) => console.warn('Failed to load trending slides:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [audience, settingsVersion]);
 
   const isAllView = selectedProvider === 'all';
 
@@ -290,8 +306,8 @@ export const HomeRoute: React.FC<HomeProps> = ({
 
   // Get billboard items for home feed slideshow
   const billboardItems = isKids
-    ? ((rowItems['genre-animation']?.length ? rowItems['genre-animation'] : (rowItems['genre-disney']?.length ? rowItems['genre-disney'] : (rowItems['series'] || []))))
-    : (rowItems['movie'] || rowItems['series'] || []);
+    ? ((rowItems['genre-animation']?.length ? rowItems['genre-animation'] : (rowItems['genre-disney']?.length ? rowItems['genre-disney'] : trendingSlides)))
+    : trendingSlides;
 
   if (loadingRows && isAllView) {
     return (

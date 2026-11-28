@@ -219,7 +219,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
               {data.biography && (
                 <div className="flex flex-col gap-3 max-w-4xl pt-2">
                   <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
-                  <p className={`font-['Playfair_Display',Georgia,serif] text-[15px] sm:text-[17px] leading-[1.9] tracking-wide text-zinc-300/90 border-l-2 border-[#E50914]/30 pl-4 italic ${isBioExpanded ? '' : 'line-clamp-4'}`}>
+                  <p className={`font-['Playfair_Display',Georgia,serif] font-semibold not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 ${isBioExpanded ? '' : 'line-clamp-4'}`}>
                     {data.biography}
                   </p>
                   {data.biography.length > 280 && (
