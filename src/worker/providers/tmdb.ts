@@ -1,6 +1,5 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
-import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 import { appendParams, filterForAudience, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
 import { NotFoundError } from '../lib/errors.js';
 
@@ -608,31 +607,36 @@ export class TMDBProvider implements MediaProvider {
 
   async streams(id: string, season?: number, episode?: number, hint?: StreamHint): Promise<StreamInfo[]> {
     const isTv = id.includes('-tv-') || hint?.type === 'series' || Boolean(season || episode);
-    let title = hint?.title;
-    let originalTitle = hint?.originalTitle;
-    let year = hint?.year;
 
-    if (!title) {
-      try {
-        const meta = await this.details(id, season);
-        title = meta.title;
-        year = meta.year;
-      } catch {
-        return [];
-      }
+    // Extract the raw TMDB id from our "tmdb-movie-27205" / "tmdb-tv-1396" ids.
+    const rawId = id.replace('tmdb-movie-', '').replace('tmdb-tv-', '').replace('tmdb-', '').trim();
+    if (!rawId || !/^\d+$/.test(rawId)) {
+      return [];
     }
 
-    if (!title) return [];
+    const color = 'ff0006';
+    const bg = 'd02f2f';
+    const servers = '91,92,82,88,84,93,87,86,85,94,80,81';
 
-    return resolveStreamsByQuery({
-      title,
-      originalTitle,
-      year,
-      type: isTv ? 'series' : 'movie',
-      season: isTv ? (season ?? 1) : undefined,
-      episode: isTv ? (episode ?? 1) : undefined,
-      languages: hint?.languages,
-    });
+    let url: string;
+    if (isTv) {
+      const s = season && season > 0 ? season : 1;
+      const e = episode && episode > 0 ? episode : 1;
+      url = `https://bingeapi.st/embed/tv/${rawId}/${s}/${e}?color=${color}&bg=${bg}&servers=${servers}`;
+    } else {
+      url = `https://bingeapi.st/embed/movie/${rawId}?color=${color}&bg=${bg}&servers=${servers}`;
+    }
+
+    return [
+      {
+        title: 'BingeAPI Stream',
+        url,
+        quality: 'Auto',
+        type: 'iframe',
+        format: 'iframe',
+        provider: 'bingeapi',
+      },
+    ];
   }
 
   async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = [], countryIso = ''): Promise<MediaItem[]> {

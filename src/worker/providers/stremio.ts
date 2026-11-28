@@ -1,7 +1,6 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 
 /**
  * Stremio provider ported from Rust `src/providers/stremio.rs`.
@@ -113,15 +112,7 @@ export class StremioProvider implements MediaProvider {
     if (!title) return [];
 
     const isTv = type === 'series' || id.includes('series') || Boolean(season || episode);
-    return resolveStreamsByQuery({
-      title,
-      originalTitle: hint?.originalTitle,
-      year,
-      type: isTv ? 'series' : 'movie',
-      season: isTv ? (season ?? 1) : undefined,
-      episode: isTv ? (episode ?? 1) : undefined,
-      languages: hint?.languages,
-    });
+    return [];
   }
 
   private async getTrending(): Promise<MediaItem[]> {

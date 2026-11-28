@@ -1,6 +1,5 @@
 // Single source of truth for iframe embed hosts the player may load
-// (trailers / direct embedded videos only; third-party stream aggregators
-// have been removed in favor of invenio-sdk direct stream resolution).
+// (trailers / direct embedded videos only; streaming now uses BingeAPI embeds).
 // Keep this file dependency-free (no process.env) so both the Worker
 // (Node) and the browser bundle can import it.
 
@@ -12,6 +11,7 @@ const TRAILER_EMBED_HOSTS = [
 
 export const KNOWN_EMBED_HOSTS: readonly string[] = [
   ...TRAILER_EMBED_HOSTS,
+  'bingeapi.st',
 ];
 
 /** https-only, exact-host or subdomain match. */

@@ -1,7 +1,6 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 
 /**
  * CircleFTP provider ported from Rust `src/providers/circleftp.rs`.
@@ -100,15 +99,7 @@ export class CircleFtpProvider implements MediaProvider {
     if (!title) return [];
 
     const isTv = type === 'series' || Boolean(season || episode);
-    return resolveStreamsByQuery({
-      title,
-      originalTitle: hint?.originalTitle,
-      year,
-      type: isTv ? 'series' : 'movie',
-      season: isTv ? (season ?? 1) : undefined,
-      episode: isTv ? (episode ?? 1) : undefined,
-      languages: hint?.languages,
-    });
+    return [];
   }
 
   private mapItem(item: any): MediaItem {

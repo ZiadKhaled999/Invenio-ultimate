@@ -1,7 +1,6 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 
 /**
  * Dramachi provider ported from Rust `src/providers/dramachi.rs`.
@@ -81,15 +80,7 @@ export class DramachiProvider implements MediaProvider {
     }
     if (!title) return [];
 
-    return resolveStreamsByQuery({
-      title,
-      originalTitle: hint?.originalTitle,
-      year,
-      type: type || 'series',
-      season: season ?? 1,
-      episode: episode ?? 1,
-      languages: hint?.languages,
-    });
+    return [];
   }
 
   private async getTrending(): Promise<MediaItem[]> {

@@ -2,7 +2,6 @@ import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
 import { parseHtml } from '../lib/parse.js';
-import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 
 /** Buffer-free base64url encoding that works in Workers (no Node Buffer). */
 function toBase64UrlSafe(input: string): string {
@@ -90,15 +89,7 @@ export class FourKHDHubProvider implements MediaProvider {
     if (!title) return [];
 
     const isTv = type === 'series' || Boolean(season || episode);
-    return resolveStreamsByQuery({
-      title,
-      originalTitle: hint?.originalTitle,
-      year,
-      type: isTv ? 'series' : 'movie',
-      season: isTv ? (season ?? 1) : undefined,
-      episode: isTv ? (episode ?? 1) : undefined,
-      languages: hint?.languages,
-    });
+    return [];
   }
 
   private async getTrending(): Promise<MediaItem[]> {
