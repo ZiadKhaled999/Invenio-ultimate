@@ -69,9 +69,11 @@ export class TMDBProvider implements MediaProvider {
   public readonly enabled = true;
 
   private get apiKey(): string {
-    return process.env.TMDB_API_KEY && process.env.TMDB_API_KEY !== 'YOUR_TMDB_API_KEY' 
-      ? process.env.TMDB_API_KEY 
-      : '';
+    if (process.env.TMDB_API_KEY && process.env.TMDB_API_KEY !== 'YOUR_TMDB_API_KEY') {
+      return process.env.TMDB_API_KEY;
+    }
+    // Fallback demo key so metadata/cast load out of the box.
+    return '8265bd1679663a7ea12ac168da84d2e8';
   }
 
   private imgUrl(path?: string, size = 'w500'): string | undefined {
