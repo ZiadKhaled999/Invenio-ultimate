@@ -55,6 +55,28 @@ const LazyGlobe = React.lazy(() =>
   import('./RegionGlobe.js').then((m) => ({ default: m.RegionGlobe }))
 );
 
+/** Isolates globe load failures so a broken/stale chunk can never take down
+ *  the surrounding screen (e.g. the sign-up flow). */
+class GlobeErrorBoundary extends React.Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error('[ContentRegionPicker] Globe failed to load:', error);
+  }
+  render() {
+    if (this.state.hasError) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
 const GlobePanel: React.FC<{ country: CountryData; theme?: 'dark' | 'light'; onSelect?: (country: CountryData) => void }> = ({
   country,
   theme = 'dark',
@@ -68,20 +90,32 @@ const GlobePanel: React.FC<{ country: CountryData; theme?: 'dark' | 'light'; onS
           theme === 'light' ? 'bg-white' : 'bg-black'
         }`}
       >
-        <React.Suspense
+        <GlobeErrorBoundary
           fallback={
             <div
               className={`w-full h-full flex flex-col items-center justify-center gap-3 ${
                 theme === 'light' ? 'text-slate-400' : 'text-white/30'
               }`}
             >
-              <Globe2 className="w-10 h-10 animate-pulse" />
-              <span className="text-xs font-medium">{t('settings.loading_globe')}</span>
+              <Globe2 className="w-10 h-10" />
             </div>
           }
         >
-          <LazyGlobe showList={false} selection={country} theme={theme} onChange={onSelect} />
-        </React.Suspense>
+          <React.Suspense
+            fallback={
+              <div
+                className={`w-full h-full flex flex-col items-center justify-center gap-3 ${
+                  theme === 'light' ? 'text-slate-400' : 'text-white/30'
+                }`}
+              >
+                <Globe2 className="w-10 h-10 animate-pulse" />
+                <span className="text-xs font-medium">{t('settings.loading_globe')}</span>
+              </div>
+            }
+          >
+            <LazyGlobe showList={false} selection={country} theme={theme} onChange={onSelect} />
+          </React.Suspense>
+        </GlobeErrorBoundary>
       </div>
     </div>
   );

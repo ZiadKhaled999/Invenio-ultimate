@@ -84,6 +84,45 @@
           if (url && url.indexOf(window.location.origin) !== 0) return;
           recover('failed to load ' + url);
         }, true);
+
+        // Dynamically imported modules (React.lazy chunks, Vite optimized
+        // deps) reject instead of firing a script error event. Treat a
+        // same-origin dynamic-import failure as a stale-cache signal and
+        // recover once, even after the app has mounted.
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event && event.reason;
+          var message = '';
+          try { message = (reason && reason.message) ? reason.message : String(reason); } catch (e) { message = ''; }
+          if (!message) return;
+          if (!/dynamically imported module|Outdated Optimize Dep|Failed to fetch/i.test(message)) return;
+          if (message.indexOf(window.location.origin) === -1 && message.indexOf('/node_modules/.vite/') === -1 && message.indexOf('/assets/') === -1) return;
+          if (alreadyTried()) return;
+          markTried();
+          if (window.console && console.warn) console.warn('[invenio] dynamic import recovery:', message);
+          var finished = false;
+          function reload() {
+            if (finished) return;
+            finished = true;
+            window.location.reload();
+          }
+          try {
+            var jobs = [];
+            if ('serviceWorker' in navigator) {
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { return r.unregister(); }));
+              }));
+            }
+            if (window.caches && caches.keys) {
+              jobs.push(caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              }));
+            }
+            Promise.all(jobs).then(reload, reload);
+            setTimeout(reload, 2500);
+          } catch (e) {
+            reload();
+          }
+        });
         // Fallback: the app never mounted (e.g. the main module was swallowed
         // by a cache that did not fire an error event).
         window.addEventListener('load', function () {
