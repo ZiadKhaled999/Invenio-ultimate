@@ -28,7 +28,7 @@ async function enrichWithTmdbCredits(details: MediaDetails): Promise<MediaDetail
     if (Array.isArray((details as any).castMembers) && (details as any).castMembers.length > 0) {
       return details;
     }
-    if (!process.env.TMDB_API_KEY || !details.title) return details;
+    if (!details.title) return details;
     const typeHint = details.type === 'series' ? 'series' : details.type === 'movie' ? 'movie' : 'all';
     // Try raw title first, then a cleaned title (strips "(4K UHD)" etc.).
     let results = await tmdbFallback.search(details.title, 1, typeHint);
@@ -57,6 +57,12 @@ async function enrichWithTmdbCredits(details: MediaDetails): Promise<MediaDetail
     }
     if (!(out as any).director && (tmdbDetails as any).director) {
       (out as any).director = (tmdbDetails as any).director;
+    }
+    // Copy the official TMDB title logo too, so cards/slider show the name
+    // poster instead of a plain text fallback when the original provider
+    // doesn't ship logos.
+    if (!(out as any).logo && (tmdbDetails as any).logo) {
+      (out as any).logo = (tmdbDetails as any).logo;
     }
     return out;
   } catch (err) {

@@ -20,6 +20,27 @@ const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-5
   </svg>
 );
 
+/** Generate a premium title-logo image when TMDB has no official logo. */
+function makeTitleLogo(title: string): string {
+  const safe = title
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  const fontSize = Math.max(34, Math.min(82, Math.floor(1300 / Math.max(safe.length, 1))));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="55%" stop-color="#f4f4f6"/>
+        <stop offset="100%" stop-color="#b9b9c2"/>
+      </linearGradient>
+    </defs>
+    <text x="450" y="150" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-size="${fontSize}" font-weight="900" letter-spacing="2" fill="url(#g)" stroke="#050505" stroke-width="7" paint-order="stroke fill">${safe}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 interface NetflixBillboardProps {
   items: MediaItem[];
   onPlay: (item: MediaItem) => void;
@@ -98,13 +119,16 @@ export const NetflixBillboard: React.FC<NetflixBillboardProps> = ({
   // Fetch logo for currently active slide automatically
   useEffect(() => {
     if (!currentSlide) return;
-    setLogoUrl(null);
+    setLogoUrl(makeTitleLogo(currentSlide.title));
+
     // Collections resolve to a film on open — no per-slide logo to fetch.
     if (currentSlide.id.includes('collection')) return;
 
     fetch(`/api/details/${currentSlide.provider}/${currentSlide.id}`)
       .then((res) => res.json())
       .then((data: any) => {
+        // Always show an image: use TMDB's official logo when available,
+        // otherwise keep the generated title-logo image.
         if (data && data.logo) {
           setLogoUrl(data.logo);
         }
