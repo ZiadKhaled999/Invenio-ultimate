@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import Hls from 'hls.js';
 import { 
   ArrowLeft, 
-  Shield, 
   Tv, 
   AlertCircle, 
   Play, 
@@ -562,56 +561,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#000000] text-white select-none" data-testid="stream-screen">
+    <div className="flex flex-col w-full min-h-screen bg-gradient-to-b from-slate-900/30 via-black/60 to-black text-white select-none" data-testid="stream-screen">
       
-      {/* Top Header Bar */}
-      <header className="sticky top-0 z-40 flex items-center justify-between px-4 sm:px-8 py-3.5 bg-[#000000]/95 backdrop-blur-md border-b border-white/10 shadow-lg">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 active:scale-95 rounded-xl transition-all shadow-sm"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back</span>
-          </button>
+      {/* Floating back arrow */}
+      <button
+        onClick={onBack}
+        className="fixed top-4 left-4 z-40 flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md transition-all"
+        aria-label="Back"
+      >
+        <ArrowLeft className="w-5 h-5" />
+      </button>
 
-          <div className="flex items-center gap-2">
-            <h1 className="text-sm sm:text-base font-bold text-white font-['Outfit'] line-clamp-1">
-              {media.title}
-            </h1>
-          </div>
-        </div>
-
-        {/* Action Controls */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          {isSeries && (
-            <div className="sm:flex hidden items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
-              <button
-                disabled={!hasPrevEpisode}
-                onClick={handlePrevEpisode}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-white/10 transition-all"
-                title="Previous Episode"
-              >
-                <SkipBack className="w-4 h-4" />
-              </button>
-              <button
-                disabled={!hasNextEpisode}
-                onClick={handleNextEpisode}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none hover:bg-white/10 transition-all"
-                title="Next Episode"
-              >
-                <SkipForward className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
-        
-        {/* Video Player Box */}
-        <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/10 flex items-center justify-center">
+      {/* Video Player Box */}
+      <div className="relative w-full bg-black/40 flex items-center justify-center min-h-[400px]">
           
           {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
@@ -663,7 +625,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 {/* Loading Indicator */}
                 <div className="flex flex-col items-center gap-4 mt-2">
                   <LoaderOne size="lg" />
-                  <p className="text-sm font-semibold text-slate-300">Searching sources via Invenio SDK...</p>
+                  <p className="text-sm font-semibold text-slate-300">Loading stream...</p>
                   <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-[#E50914] to-red-500 rounded-full animate-pulse" style={{ width: '100%' }} />
                   </div>
@@ -750,75 +712,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           )}
         </div>
 
-        {/* Stream Sources & Quality Switcher */}
-        {currentStreams.length > 0 && (
-          <div className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 px-4 py-2.5 bg-[#141215] border border-white/[0.08] rounded-2xl text-xs sm:text-sm font-black text-[#e1e0ea] shadow-md">
-                <Server className={`w-4 h-4 text-[#E50914] ${isAutoSwitching ? 'animate-spin' : ''}`} />
-                <span>
-                  {isAutoSwitching ? (
-                    <>
-                      <RotateCcw className="w-4 h-4 inline-block animate-spin mr-1" />
-                      Auto-switching to source {selectedStreamIndex + 1} of {currentStreams.length}...
-                    </>
-                  ) : (
-                    <>
-                      {activeStream?.title || activeStream?.provider || `Source ${selectedStreamIndex + 1}`}
-                      {currentStreams.length > 1 ? ` (${selectedStreamIndex + 1}/${currentStreams.length})` : ''}
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                {isAutoSwitching && (
-                  <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                    <WifiOff className="w-3 h-3" />
-                    Trying next source...
-                  </span>
-                )}
-                <button
-                  onClick={() => setIsUseProxy(!isUseProxy)}
-                  className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border transition-all ${
-                    isUseProxy
-                      ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
-                      : 'bg-white/5 border-white/10 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                  <span>{isUseProxy ? 'Proxy ON' : 'Proxy OFF'}</span>
-                </button>
-              </div>
-            </div>
-
-            {currentStreams.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                {currentStreams.map((stream, idx) => {
-                  const isCurrent = idx === selectedStreamIndex;
-                  const label = stream.title || `${stream.provider}${stream.quality ? ` • ${stream.quality}` : ''}`;
-                  return (
-                    <button
-                      key={`${stream.url}-${idx}`}
-                      onClick={() => {
-                        setSelectedStreamIndex(idx);
-                        setErrorMsg(null);
-                        setIsAutoSwitching(false);
-                      }}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all border ${
-                        isCurrent
-                          ? 'bg-[#281316] text-white border-[#E50914] shadow-[0_0_16px_rgba(229,9,20,0.3)]'
-                          : 'bg-[#141215] text-slate-300 hover:text-white border-white/10 hover:bg-white/10'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
         {/* Series Stream Navigation Tabs (as shown in images one.png and two.png) */}
         {isSeries && (
           <div className="flex flex-col gap-6">
