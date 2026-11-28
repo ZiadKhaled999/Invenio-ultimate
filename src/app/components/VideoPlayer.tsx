@@ -586,7 +586,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       </button>
 
       {/* Video Player Box */}
-      <div className="relative w-full bg-black/40 flex items-center justify-center min-h-[500px]">
+      <div className="relative z-10 w-full bg-black/40 flex items-center justify-center min-h-[500px]">
           
           {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
@@ -675,7 +675,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           )}
         </div>
 
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+      <main className="relative z-10 flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
         {/* Series Stream Navigation Tabs (as shown in images one.png and two.png) */}
         {isSeries && (
           <div className="flex flex-col gap-6">
