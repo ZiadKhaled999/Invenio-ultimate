@@ -35,20 +35,23 @@ export const NetflixBillboard: React.FC<NetflixBillboardProps> = ({
   onToggleWatchlist,
   isInWatchlist,
 }) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const SEGMENT_COUNT = 7;
+  const [current, setCurrent] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [progress, setProgress] = useState(0);
 
   // Reset index when items change (e.g. after category filter change)
   useEffect(() => {
-    setCurrentIndex(0);
+    setCurrent(0);
+    setProgress(0);
   }, [items]);
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const autoPlayTimer = useRef<NodeJS.Timeout | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   // Extract top 10 items from API for the slideshow
-  const trendingSlides = items.slice(0, 10);
-  const currentSlide = trendingSlides[currentIndex] || null;
+  const trendingSlides = items.slice(0, SEGMENT_COUNT);
+  const currentSlide = trendingSlides[current] || null;
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -63,27 +66,34 @@ export const NetflixBillboard: React.FC<NetflixBillboardProps> = ({
     if (Math.abs(diffX) > 50) {
       if (diffX > 0) {
         // Swiped left -> Next Slide
-        setCurrentIndex((prev) => (prev + 1) % trendingSlides.length);
+        setCurrent((prev) => (prev + 1) % trendingSlides.length);
+        setProgress(0);
       } else {
         // Swiped right -> Previous Slide
-        setCurrentIndex((prev) => (prev - 1 + trendingSlides.length) % trendingSlides.length);
+        setCurrent((prev) => (prev - 1 + trendingSlides.length) % trendingSlides.length);
+        setProgress(0);
       }
     }
     touchStartX.current = null;
   };
 
-  // Handle auto-rotation interval
+  // Segmented progress bar auto-rotation (5s per slide)
   useEffect(() => {
-    if (trendingSlides.length <= 1) return;
+    if (!isPlaying || trendingSlides.length <= 1) return;
 
-    autoPlayTimer.current = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % trendingSlides.length);
-    }, 6500);
+    const interval = setInterval(() => {
+      setProgress((prev) => {
+        const next = prev + (100 * 50) / 5000;
+        if (next >= 100) {
+          setCurrent((i) => (i + 1) % trendingSlides.length);
+          return 0;
+        }
+        return next;
+      });
+    }, 50);
 
-    return () => {
-      if (autoPlayTimer.current) clearInterval(autoPlayTimer.current);
-    };
-  }, [trendingSlides.length]);
+    return () => clearInterval(interval);
+  }, [isPlaying, trendingSlides.length]);
 
   // Fetch logo for currently active slide automatically
   useEffect(() => {
@@ -199,29 +209,48 @@ export const NetflixBillboard: React.FC<NetflixBillboardProps> = ({
 
         </div>
 
-        {/* Dot Pagination indicators corresponding to top 10 slide count */}
+        {/* Story-style segmented progress bar */}
         {trendingSlides.length > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-2 select-none">
-            {trendingSlides.map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  setCurrentIndex(idx);
-                  if (autoPlayTimer.current) {
-                    clearInterval(autoPlayTimer.current);
-                    autoPlayTimer.current = setInterval(() => {
-                      setCurrentIndex((prev) => (prev + 1) % trendingSlides.length);
-                    }, 6500);
-                  }
-                }}
-                className={`transition-all duration-300 rounded-full h-1.5 ${
-                  currentIndex === idx 
-                    ? 'w-5 sm:w-6 bg-white' 
-                    : 'w-1.5 bg-white/30 hover:bg-white/50'
-                }`}
-                aria-label={`Go to slide ${idx + 1}`}
-              />
-            ))}
+          <div className="flex items-center justify-center gap-3 pt-4 select-none w-full max-w-xl mx-auto px-4">
+            {/* Play / Pause button */}
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              className="shrink-0 w-8 h-8 flex items-center justify-center text-white"
+            >
+              {isPlaying ? (
+                <span className="flex items-center justify-center gap-0.5">
+                  <span className="w-1 h-4 bg-white rounded-sm" />
+                  <span className="w-1 h-4 bg-white rounded-sm" />
+                </span>
+              ) : (
+                <Play className="w-4 h-4 fill-white text-white" />
+              )}
+            </button>
+            {trendingSlides.map((_, idx) => {
+              const isCompleted = idx < current;
+              const isActive = idx === current;
+              const fillWidth = isCompleted ? 100 : isActive ? progress : 0;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setCurrent(idx);
+                    setProgress(0);
+                  }}
+                  aria-label={`Go to slide ${idx + 1}`}
+                  className="relative h-1 flex-1 rounded-full overflow-hidden bg-white/30"
+                  style={{ borderRadius: '999px' }}
+                >
+                  <span
+                    className="absolute inset-y-0 left-0 bg-white rounded-full"
+                    style={{ width: `${fillWidth}%`, borderRadius: '999px' }}
+                  />
+                </button>
+              );
+            })}
           </div>
         )}
 
