@@ -270,81 +270,44 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   };
 
   return (
-    <div className="flex flex-col w-full min-h-screen bg-[#070a12] text-white">
-      
-      {/* Top Header Bar */}
-      <header className="flex items-center justify-between px-4 sm:px-8 py-3.5 bg-slate-900/90 border-b border-slate-800/80 sticky top-0 z-30">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-xl transition-all"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Catalog</span>
-        </button>
+    <div className="flex flex-col w-full min-h-screen bg-gradient-to-b from-slate-900/30 via-black/60 to-black text-white">
+      {/* Floating back arrow */}
+      <button
+        onClick={onBack}
+        className="fixed top-4 left-4 z-40 flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md transition-all"
+        aria-label="Back"
+      >
+        <ArrowLeft className="w-5 h-5" />
+      </button>
 
-        <div className="flex items-center gap-3 text-center">
-          <span className="text-xs sm:text-sm font-bold text-red-400 capitalize px-2.5 py-1 bg-red-950/50 border border-red-800/40 rounded-lg">
-            {activeStream?.provider || media.provider} Engine
-          </span>
-          <h2 className="text-sm sm:text-base font-bold text-white line-clamp-1 font-['Outfit']">
-            {media.title} {selectedEpisode ? `— S${selectedEpisode.seasonNumber ?? 1}E${selectedEpisode.episodeNumber ?? selectedEpisode.number}` : ''}
-          </h2>
-        </div>
+      {/* Player - full width, default height */}
+      <div className="w-full bg-black/40">
+        <div className="relative w-full aspect-video bg-black flex items-center justify-center">
+          {isLoadingStream ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950 z-20">
+              <LoaderOne size="lg" className="mb-4" />
+              <p className="text-sm font-semibold text-slate-300">Resolving HD Stream...</p>
+            </div>
+          ) : errorMsg ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950 text-slate-300 z-20">
+              <AlertCircle className="w-12 h-12 text-red-500 mb-3" />
+              <p className="text-sm font-bold text-red-200 mb-2">{errorMsg}</p>
+            </div>
+          ) : null}
 
-        {/* Proxy Mode Toggle */}
-        <button
-          onClick={() => setIsUseProxy(!isUseProxy)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
-            isUseProxy 
-              ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300' 
-              : 'bg-slate-800/80 border-slate-700/60 text-slate-400 hover:text-slate-200'
-          }`}
-          title="Toggle CORS Proxy mode for protected video streams"
-        >
-          <Shield className={`w-3.5 h-3.5 ${isUseProxy ? 'text-emerald-400' : 'text-slate-500'}`} />
-          <span className="hidden sm:inline">CORS Proxy {isUseProxy ? 'ON' : 'OFF'}</span>
-        </button>
-      </header>
-
-      {/* Main Player Area */}
-      <main className="flex-1 flex flex-col lg:flex-row max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 gap-6">
-        
-        {/* Left / Top: Video Container */}
-        <div className="flex-1 flex flex-col items-center">
-          <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-800/80 shadow-2xl flex items-center justify-center">
-            
-            {isLoadingStream ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950 z-20">
-                <LoaderOne size="lg" className="mb-4" />
-                <p className="text-sm font-semibold text-slate-300">Resolving HD Stream...</p>
-              </div>
-            ) : errorMsg ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950 text-slate-300 z-20">
-                <AlertCircle className="w-12 h-12 text-red-500 mb-3" />
-                <p className="text-sm font-bold text-red-200 mb-2">{errorMsg}</p>
-                <button
-                  onClick={() => setIsUseProxy(!isUseProxy)}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-medium text-xs rounded-xl"
-                >
-                  Switch to Proxy Engine
-                </button>
-              </div>
-            ) : null}
-
-            {/* Standard Chrome Video Player with Native Browser Controls */}
-            {isIframe ? (
-              <iframe
-                key={activeUrl}
-                src={activeUrl}
-                className="w-full h-full border-0 bg-black"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allow="autoplay; fullscreen"
-                allowFullScreen
-                onLoad={() => { loadedRef.current = true; }}
-                data-testid="player-iframe"
-              />
-            ) : (
-              <>
+          {isIframe ? (
+            <iframe
+              key={activeUrl}
+              src={activeUrl}
+              className="w-full h-full border-0 bg-black"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="autoplay; fullscreen"
+              allowFullScreen
+              onLoad={() => { loadedRef.current = true; }}
+              data-testid="player-iframe"
+            />
+          ) : (
+            <>
               <video
                 ref={videoRef}
                 controls
@@ -365,53 +328,44 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                   <span className="text-sm font-bold">Tap to play with sound</span>
                 </button>
               )}
-              </>
-            )}
-            {isIframe && iframeStale && (
-              <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center p-2 bg-black/70 text-xs text-slate-300">
-                Stream is taking longer than expected…
-              </div>
-            )}
-
-          </div>
-
-          {/* Details below Player */}
-          <div className="w-full mt-6 bg-slate-900/60 p-6 rounded-2xl border border-slate-800/80 flex flex-col gap-3">
-            <h1 className="text-2xl font-bold text-white font-['Outfit']">{media.title}</h1>
-            
-            <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
-              <span>{media.year}</span>
-              <span>·</span>
-              <span className="capitalize">{media.type}</span>
-              <span>·</span>
-              <span className="text-amber-400 font-bold">★ {media.rating || '8.5'}</span>
-              <span>·</span>
-              <span>Engine: {media.provider}</span>
+            </>
+          )}
+          {isIframe && iframeStale && (
+            <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center p-2 bg-black/70 text-xs text-slate-300">
+              Stream is taking longer than expected…
             </div>
+          )}
+        </div>
+      </div>
 
-            {media.genre && (
-              <div className="flex items-center gap-2 text-xs text-red-400 font-semibold">
-                {media.genre.join(' · ')}
-              </div>
-            )}
-
-            <p className="text-sm text-slate-300 leading-relaxed mt-1">{media.overview}</p>
+      {/* Content below player */}
+      <div className="w-full px-4 sm:px-8 py-6 flex flex-col gap-6">
+        {/* Details */}
+        <div className="w-full max-w-7xl mx-auto bg-white/5 backdrop-blur-md p-6 rounded-2xl border border-white/10 flex flex-col gap-3">
+          <h1 className="text-2xl font-bold text-white font-['Outfit']">{media.title}</h1>
+          <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
+            <span>{media.year}</span>
+            <span>·</span>
+            <span className="capitalize">{media.type}</span>
+            <span>·</span>
+            <span className="text-amber-400 font-bold">★ {media.rating || '8.5'}</span>
           </div>
-
+          {media.genre && (
+            <div className="flex items-center gap-2 text-xs text-red-400 font-semibold">
+              {media.genre.join(' · ')}
+            </div>
+          )}
+          <p className="text-sm text-slate-300 leading-relaxed mt-1">{media.overview}</p>
         </div>
 
-        {/* Right / Sidebar: Episode List for Series */}
+        {/* Seasons & Episodes at bottom */}
         {episodes && episodes.length > 0 && (
-          <div className="w-full lg:w-80 flex flex-col gap-3 bg-slate-900/80 p-4 rounded-2xl border border-slate-800/80 h-fit max-h-[600px]">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <Tv className="w-4 h-4 text-red-500" />
-                Episodes ({episodes.length})
-              </h3>
-              <span className="text-xs text-slate-400">Season 1</span>
+          <div className="w-full max-w-7xl mx-auto flex flex-col gap-4">
+            <div className="flex items-center gap-2 text-white font-bold">
+              <Tv className="w-5 h-5 text-red-500" />
+              <span>Episodes ({episodes.length})</span>
             </div>
-
-            <div className="flex flex-col gap-2 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-700">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
               {episodes.map((ep) => {
                 const isCurrent = selectedEpisode?.id === ep.id;
                 return (
@@ -421,7 +375,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     className={`p-3 rounded-xl text-left transition-all flex flex-col gap-1 border ${
                       isCurrent
                         ? 'bg-red-950/60 border-red-500/80 text-white'
-                        : 'bg-slate-800/40 border-slate-800 hover:bg-slate-800 text-slate-300'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10 text-slate-300'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs">
@@ -435,11 +389,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             </div>
           </div>
         )}
-
-      </main>
-
+      </div>
     </div>
   );
+
 };
 
 export default VideoPlayer;
