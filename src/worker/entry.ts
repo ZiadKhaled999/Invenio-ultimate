@@ -18,7 +18,6 @@ import { registerWorkerRoutes } from './index.js';
 interface Env {
   ASSETS: { fetch(request: Request | string): Promise<Response> };
   TMDB_API_KEY?: string;
-  VIDSRC_RCP_DOMAIN?: string;
   STREMIO_ADDON_URL?: string;
   [key: string]: unknown;
 }

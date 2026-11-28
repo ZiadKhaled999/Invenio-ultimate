@@ -1,7 +1,7 @@
 import type { MediaProvider } from './types.js';
-import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
+import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
-import { buildVidriftStreamList } from './vidrift.js';
+import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 
 /**
  * Stremio provider ported from Rust `src/providers/stremio.rs`.
@@ -99,10 +99,29 @@ export class StremioProvider implements MediaProvider {
     };
   }
 
-  async streams(id: string, season?: number, episode?: number): Promise<StreamInfo[]> {
-    const rawId = id.replace('stremio-', '');
-    const isTv = id.includes('series') || Boolean(season || episode);
-    return buildVidriftStreamList(rawId, isTv ? 'tv' : 'movie', season || 1, episode || 1);
+  async streams(id: string, season?: number, episode?: number, hint?: StreamHint): Promise<StreamInfo[]> {
+    let title = hint?.title;
+    let year = hint?.year;
+    let type = hint?.type;
+
+    if (!title) {
+      const meta = await this.details(id);
+      title = meta.title;
+      year = meta.year;
+      type = meta.type;
+    }
+    if (!title) return [];
+
+    const isTv = type === 'series' || id.includes('series') || Boolean(season || episode);
+    return resolveStreamsByQuery({
+      title,
+      originalTitle: hint?.originalTitle,
+      year,
+      type: isTv ? 'series' : 'movie',
+      season: isTv ? (season ?? 1) : undefined,
+      episode: isTv ? (episode ?? 1) : undefined,
+      languages: hint?.languages,
+    });
   }
 
   private async getTrending(): Promise<MediaItem[]> {

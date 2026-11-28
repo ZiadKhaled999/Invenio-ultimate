@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import type { MediaType, StreamHint } from '../../shared/types.js';
 import { getProvider } from '../providers/registry.js';
 import { cachedResponse } from '../lib/cache.js';
 
@@ -12,6 +13,31 @@ function parseSeasonEpisode(value: unknown): number | undefined | null {
   return n;
 }
 
+function parseHint(query: Request['query']): StreamHint | undefined {
+  const rawTitle = typeof query.title === 'string' ? query.title.trim().slice(0, 200) : '';
+  const rawOrig = typeof query.originalTitle === 'string' ? query.originalTitle.trim().slice(0, 200) : '';
+  const rawYear = typeof query.year === 'string' && /^\d{4}$/.test(query.year.trim())
+    ? parseInt(query.year.trim(), 10)
+    : undefined;
+  const rawType = typeof query.type === 'string' ? query.type.trim().toLowerCase() : '';
+  const type: MediaType | undefined = rawType === 'movie' || rawType === 'series' ? rawType : undefined;
+  const rawLangs = typeof query.languages === 'string'
+    ? query.languages.split(',').map((l) => l.trim().slice(0, 12)).filter(Boolean).slice(0, 5)
+    : undefined;
+
+  if (!rawTitle && !rawOrig && !rawYear && !type && (!rawLangs || rawLangs.length === 0)) {
+    return undefined;
+  }
+
+  return {
+    title: rawTitle || undefined,
+    originalTitle: rawOrig || undefined,
+    year: rawYear && rawYear >= 1880 && rawYear <= 2100 ? rawYear : undefined,
+    type,
+    languages: rawLangs && rawLangs.length > 0 ? rawLangs : undefined,
+  };
+}
+
 export function registerStreamsRoute(app: Express): void {
   app.get('/api/streams/:provider/:id', async (req: Request, res: Response) => {
     try {
@@ -22,9 +48,10 @@ export function registerStreamsRoute(app: Express): void {
         res.status(400).json({ error: 'Invalid season/episode (must be integers 0..99)', code: 'BAD_REQUEST', status: 400 });
         return;
       }
+      const hint = parseHint(req.query);
       const reqUrl = req.originalUrl || req.url;
 
-      const response = await cachedResponse(reqUrl, 20, async () => {
+      const response = await cachedResponse(reqUrl, 120, async () => {
         const p = getProvider(providerName);
         if (!p) {
           return new Response(
@@ -33,7 +60,7 @@ export function registerStreamsRoute(app: Express): void {
           );
         }
 
-        const list = await p.streams(id, season, episode);
+        const list = await p.streams(id, season, episode, hint);
         return new Response(
           JSON.stringify({ streams: list, provider: providerName }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }

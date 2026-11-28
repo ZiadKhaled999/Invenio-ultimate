@@ -1,11 +1,18 @@
 import { useState, useEffect } from 'react';
 import { fetchStreams } from '../lib/api.js';
-import type { StreamInfo } from '../types.js';
+import type { StreamInfo, StreamHint } from '../types.js';
 
-export function useStreams(provider: string, id: string, season?: number, episode?: number) {
+export function useStreams(
+  provider: string,
+  id: string,
+  season?: number,
+  episode?: number,
+  hint?: StreamHint
+) {
   const [streams, setStreams] = useState<StreamInfo[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const hintKey = JSON.stringify(hint ?? null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -18,7 +25,7 @@ export function useStreams(provider: string, id: string, season?: number, episod
       setLoading(true);
       setError(null);
       try {
-        const res = await fetchStreams(provider, id, season, episode);
+        const res = await fetchStreams(provider, id, season, episode, hint);
         if (!isCancelled) {
           setStreams(res.streams || []);
         }
@@ -37,7 +44,7 @@ export function useStreams(provider: string, id: string, season?: number, episod
     return () => {
       isCancelled = true;
     };
-  }, [provider, id, season, episode]);
+  }, [provider, id, season, episode, hintKey]);
 
   return { streams, loading, error };
 }

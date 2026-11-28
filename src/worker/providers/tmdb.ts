@@ -1,6 +1,6 @@
 import type { MediaProvider } from './types.js';
-import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
-import { buildVidriftStreamList } from './vidrift.js';
+import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
+import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 import { appendParams, filterForAudience, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
 import { NotFoundError } from '../lib/errors.js';
 
@@ -606,14 +606,33 @@ export class TMDBProvider implements MediaProvider {
     throw new NotFoundError(`TMDB title not found: ${id}`);
   }
 
-  async streams(id: string, season?: number, episode?: number): Promise<StreamInfo[]> {
-    const rawId = id.replace(/^tmdb-(movie|tv)-/, '').replace(/^tmdb-/, '');
-    const isTv = id.includes('-tv-') || Boolean(season || episode);
+  async streams(id: string, season?: number, episode?: number, hint?: StreamHint): Promise<StreamInfo[]> {
+    const isTv = id.includes('-tv-') || hint?.type === 'series' || Boolean(season || episode);
+    let title = hint?.title;
+    let originalTitle = hint?.originalTitle;
+    let year = hint?.year;
 
-    let extractedHlsUrl: string | null = null;
-    // VidSrc removed. Vidrift is used for stream list generation.
+    if (!title) {
+      try {
+        const meta = await this.details(id, season);
+        title = meta.title;
+        year = meta.year;
+      } catch {
+        return [];
+      }
+    }
 
-    return buildVidriftStreamList(rawId, isTv ? 'tv' : 'movie', season, episode);
+    if (!title) return [];
+
+    return resolveStreamsByQuery({
+      title,
+      originalTitle,
+      year,
+      type: isTv ? 'series' : 'movie',
+      season: isTv ? (season ?? 1) : undefined,
+      episode: isTv ? (episode ?? 1) : undefined,
+      languages: hint?.languages,
+    });
   }
 
   async getTrending(page = 1, type = 'all', audience: MaturityAudience = 'mature', languages: string[] = [], countryIso = ''): Promise<MediaItem[]> {

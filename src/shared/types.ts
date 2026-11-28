@@ -174,6 +174,22 @@ export interface MovieCollection {
   photos?: string[];
 }
 
+export interface StreamSubtitle {
+  url: string;
+  lang: string;
+  label: string;
+  source: string;
+}
+
+export interface StreamHint {
+  title?: string;
+  originalTitle?: string;
+  year?: number;
+  type?: MediaType;
+  imdbId?: string;
+  languages?: string[];
+}
+
 export interface StreamInfo {
   title?: string;
   url: string;
@@ -183,6 +199,7 @@ export interface StreamInfo {
   format?: 'hls' | 'mp4' | 'm3u8' | 'iframe';
   provider: string;
   qualities?: { label: string; url: string; format?: string }[];
+  subtitles?: StreamSubtitle[];
 }
 
 export interface MediaList {

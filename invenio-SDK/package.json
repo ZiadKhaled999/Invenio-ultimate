@@ -1,0 +1,62 @@
+{
+  "name": "invenio-sdk",
+  "version": "1.0.0-beta.2",
+  "description": "TypeScript SDK for searching and streaming content across 131 CloudStream provider sources",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weroperking/invenio-SDK.git"
+  },
+  "homepage": "https://github.com/weroperking/invenio-SDK#readme",
+  "bugs": {
+    "url": "https://github.com/weroperking/invenio-SDK/issues"
+  },
+  "keywords": [
+    "streaming",
+    "scraper",
+    "cloudstream",
+    "providers",
+    "hls",
+    "mp4",
+    "sdk",
+    "cli"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "invenio": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --exclude '**/*.e2e.test.ts'",
+    "test:e2e": "vitest run --include '**/*.e2e.test.ts'",
+    "test:all": "vitest run",
+    "lint": "eslint src tests --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\""
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "cheerio": "^1.0.0",
+    "ghostfetch": "^0.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "nock": "^13.5.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "license": "UNLICENSED",
+  "private": false
+}

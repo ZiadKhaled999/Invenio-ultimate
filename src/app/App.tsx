@@ -88,6 +88,7 @@ export function App() {
   const [playingMedia, setPlayingMedia] = useState<MediaItem | null>(null);
   const [playingEpisode, setPlayingEpisode] = useState<Episode | null>(null);
   const [streams, setStreams] = useState<StreamInfo[]>([]);
+  const [isLoadingStreams, setIsLoadingStreams] = useState<boolean>(false);
 
   // Active Details State
   const [selectedDetailsItem, setSelectedDetailsItem] = useState<MediaItem | null>(null);
@@ -119,6 +120,7 @@ export function App() {
     setSelectedPersonId(null);
     setPlayingMedia(null);
     setStreams([]);
+    setIsLoadingStreams(false);
     setShowProfileSelector(false);
     window.scrollTo({ top: 0 });
   };
@@ -141,19 +143,28 @@ export function App() {
     setPlayingMedia(media);
     setPlayingEpisode(episode || null);
     setStreams([]);
+    setIsLoadingStreams(true);
 
     try {
       const res = await fetchStreams(
         media.provider,
         media.id,
         episode?.seasonNumber || (media.type === 'series' ? 1 : undefined),
-        episode?.episodeNumber || episode?.number
+        episode?.episodeNumber || episode?.number,
+        {
+          title: media.title,
+          year: media.year,
+          type: media.type,
+          languages: contentLanguages,
+        }
       );
       if (res && res.streams) {
         setStreams(res.streams);
       }
     } catch (e) {
       console.warn('Failed to load stream:', e);
+    } finally {
+      setIsLoadingStreams(false);
     }
   };
 
@@ -240,6 +251,7 @@ export function App() {
       <PlayerRoute
         media={playingMedia}
         streams={streams}
+        isLoadingStreams={isLoadingStreams}
         initialEpisode={playingEpisode}
         onBack={() => {
           setPlayingMedia(null);

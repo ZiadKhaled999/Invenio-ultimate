@@ -14,7 +14,9 @@
     "deploy": "vite build && wrangler deploy",
     "deploy:dry": "vite build && wrangler deploy --dry-run",
     "cf:types": "wrangler types",
-    "secret:tmdb": "wrangler secret put TMDB_API_KEY"
+    "secret:tmdb": "wrangler secret put TMDB_API_KEY",
+    "sdk:build": "npm --prefix invenio-SDK install && npm --prefix invenio-SDK run build",
+    "sdk:update": "git -C invenio-SDK pull && npm --prefix invenio-SDK install && npm --prefix invenio-SDK run build"
   },
   "dependencies": {
     "@clerk/react": "^6.17.5",
@@ -28,6 +30,7 @@
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "hls.js": "^1.7.3",
+    "invenio-sdk": "file:./invenio-SDK",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",

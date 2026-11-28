@@ -1,8 +1,8 @@
 import type { MediaProvider } from './types.js';
-import type { MediaItem, MediaDetails, StreamInfo, MaturityAudience } from '../../shared/types.js';
+import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience } from '../../shared/types.js';
 import { httpFetch } from '../lib/http.js';
 import { parseHtml } from '../lib/parse.js';
-import { buildVidriftStreamList } from './vidrift.js';
+import { resolveStreamsByQuery } from '../lib/invenio-aggregator.js';
 
 /** Buffer-free base64url encoding that works in Workers (no Node Buffer). */
 function toBase64UrlSafe(input: string): string {
@@ -76,9 +76,29 @@ export class FourKHDHubProvider implements MediaProvider {
     };
   }
 
-  async streams(id: string): Promise<StreamInfo[]> {
-    const rawId = id.replace('4khd-', '');
-    return buildVidriftStreamList(rawId, 'movie');
+  async streams(id: string, season?: number, episode?: number, hint?: StreamHint): Promise<StreamInfo[]> {
+    let title = hint?.title;
+    let year = hint?.year;
+    let type = hint?.type;
+
+    if (!title) {
+      const meta = await this.details(id);
+      title = meta.title;
+      year = meta.year;
+      type = meta.type;
+    }
+    if (!title) return [];
+
+    const isTv = type === 'series' || Boolean(season || episode);
+    return resolveStreamsByQuery({
+      title,
+      originalTitle: hint?.originalTitle,
+      year,
+      type: isTv ? 'series' : 'movie',
+      season: isTv ? (season ?? 1) : undefined,
+      episode: isTv ? (episode ?? 1) : undefined,
+      languages: hint?.languages,
+    });
   }
 
   private async getTrending(): Promise<MediaItem[]> {

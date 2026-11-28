@@ -173,27 +173,14 @@ export class TMDBProvider {
 
   async getStream(id: string): Promise<StreamInfo> {
     const rawId = id.replace(/^tmdb-(movie|tv)-/, '').replace(/^tmdb-/, '');
-    const isTv = id.includes('-tv-');
-
-    try {
-      const res = await fetch(`/api/streams/tmdb/${rawId}`);
-      if (res.ok) {
-        const data = await res.json() as { streams?: any[] };
-        if (data && data.streams && data.streams.length > 0) {
-          return data.streams[0];
-        }
+    const res = await fetch(`/api/streams/tmdb/${rawId}`);
+    if (res.ok) {
+      const data = await res.json() as { streams?: StreamInfo[] };
+      if (data && Array.isArray(data.streams) && data.streams.length > 0) {
+        return data.streams[0];
       }
-    } catch (e) {
-      console.warn('Failed to fetch worker stream, using VidSrc embed fallback:', e);
     }
-
-    return {
-      title: 'Vidrift Official Embed',
-      url: !isTv ? `https://embed.vidrift.net/embed/movie/${rawId}` : `https://embed.vidrift.net/embed/tv/${rawId}/1/1`,
-      type: 'iframe',
-      format: 'iframe',
-      provider: 'tmdb'
-    };
+    throw new Error(`No direct streams resolved for ${id}`);
   }
 
   private mapTMDBToMedia(item: any): MediaItem {

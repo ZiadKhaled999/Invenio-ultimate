@@ -1,6 +1,5 @@
 import { MediaItem, MediaDetails, StreamInfo } from '../shared/types.js';
 import { TMDBProvider } from './tmdb.js';
-import { VidriftProvider } from './vidrift.js';
 import { CircleFTPProvider } from './circleftp.js';
 import { DramachiProvider } from './dramachi.js';
 import { StremioProvider } from './stremio.js';
@@ -10,7 +9,6 @@ import { GeminiAIProvider } from './gemini_ai.js';
 
 export class ProviderRegistry {
   private tmdb = new TMDBProvider();
-  private vidrift = new VidriftProvider();
   private circle = new CircleFTPProvider();
   private dramachi = new DramachiProvider();
   private stremio = new StremioProvider();
@@ -58,8 +56,6 @@ export class ProviderRegistry {
         const aiResults = await this.gemini.recommendOrSearch(query).catch(() => []);
         results = [...results, ...aiResults];
       }
-    } else if (providerFilter === 'vidrift') {
-      results = await this.vidrift.search(query);
     } else if (providerFilter === 'tmdb') {
       results = await this.tmdb.search(query);
     } else if (providerFilter === 'circleftp') {
@@ -127,8 +123,7 @@ export class ProviderRegistry {
     if (cached) return cached;
 
     let details: MediaDetails | null = null;
-    if (provider === 'vidrift' || id.startsWith('vidrift-')) details = await this.vidrift.getDetails(id);
-    else if (provider === 'tmdb' || id.startsWith('tmdb-')) details = await this.tmdb.getDetails(id);
+    if (provider === 'tmdb' || id.startsWith('tmdb-')) details = await this.tmdb.getDetails(id);
     else if (provider === 'circleftp') details = await this.circle.getDetails(id);
     else if (provider === 'dramachi') details = await this.dramachi.getDetails(id);
     else if (provider === 'stremio') details = await this.stremio.getDetails(id);
@@ -141,7 +136,6 @@ export class ProviderRegistry {
   }
 
   async getStream(provider: string, id: string): Promise<StreamInfo> {
-    if (provider === 'vidrift' || id.startsWith('vidrift-')) return this.vidrift.getStream(id);
     if (provider === 'tmdb' || id.startsWith('tmdb-')) return this.tmdb.getStream(id);
     if (provider === 'circleftp') return this.circle.getStream(id);
     if (provider === 'dramachi') return this.dramachi.getStream(id);

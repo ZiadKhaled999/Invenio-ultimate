@@ -40,6 +40,7 @@ interface ContinueWatchingItem extends MediaItem {
 interface VideoPlayerProps {
   media: MediaItem;
   streams: StreamInfo[];
+  isLoadingStreams?: boolean;
   initialEpisode?: Episode | null;
   onBack: () => void;
   profileId: string | null;
@@ -48,6 +49,7 @@ interface VideoPlayerProps {
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   media,
   streams,
+  isLoadingStreams = false,
   initialEpisode,
   onBack,
   profileId,
@@ -99,7 +101,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setSelectedStreamIndex(0);
     setTriedStreamIndices(new Set());
     setIsAutoSwitching(false);
-  }, [streams]);
+    if (!isLoadingStreams && streams.length === 0) {
+      setErrorMsg('No direct streaming sources were found for this title. Try retrying or choosing another title.');
+    } else {
+      setErrorMsg(null);
+    }
+  }, [streams, isLoadingStreams]);
 
   // Auto-switch to next available stream on error
   const tryNextStream = useCallback(() => {
@@ -140,14 +147,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     // Fall back to extension regex for direct files, then embed markers.
     const url = activeStream.url || '';
     if (/\.(m3u8|mp4|mpd)(\?|#|$)/i.test(url)) return false;
-    return (
-      url.includes('/embed/') ||
-      url.includes('vidlink.pro') ||
-      url.includes('autoembed.cc') ||
-      url.includes('2embed.cc') ||
-      url.includes('embed.su') ||
-      url.includes('videasy.net')
-    );
+    return url.includes('/embed/');
   }, [activeStream]);
 
   // Compute active stream URL (direct or proxied)
@@ -158,7 +158,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
     if (isUseProxy || (activeStream.headers && Object.keys(activeStream.headers).length > 0)) {
       const referer = activeStream.headers?.Referer || activeStream.headers?.referer || '';
-      return `/api/proxy?url=${encodeURIComponent(url)}&referer=${encodeURIComponent(referer)}`;
+      const origin = activeStream.headers?.Origin || activeStream.headers?.origin || '';
+      const ua = activeStream.headers?.['User-Agent'] || activeStream.headers?.['user-agent'] || '';
+      const params = new URLSearchParams({ url });
+      if (referer) params.set('referer', referer);
+      if (origin) params.set('origin', origin);
+      if (ua) params.set('user-agent', ua);
+      return `/api/proxy?${params.toString()}`;
     }
     return url;
   }, [activeStream, isUseProxy, isIframe]);
@@ -264,7 +270,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         media.provider,
         media.id,
         validSeason,
-        epNum
+        epNum,
+        {
+          title: media.title,
+          year: media.year,
+          type: media.type,
+        }
       );
       if (reqSeqRef.current !== seq) return;
       if (res?.streams && res.streams.length > 0) {
@@ -276,6 +287,34 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     } catch (err) {
       if (reqSeqRef.current !== seq) return;
       setErrorMsg('Failed to fetch episode stream links.');
+    } finally {
+      if (reqSeqRef.current === seq) setIsLoadingStream(false);
+    }
+  };
+
+  const handleRetryStreams = async () => {
+    const seq = ++reqSeqRef.current;
+    setIsLoadingStream(true);
+    setErrorMsg(null);
+    setTriedStreamIndices(new Set());
+    try {
+      const s = isSeries ? activeSeason : undefined;
+      const e = isSeries ? clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 1) : undefined;
+      const res = await fetchStreams(media.provider, media.id, s, e, {
+        title: media.title,
+        year: media.year,
+        type: media.type,
+      });
+      if (reqSeqRef.current !== seq) return;
+      if (res?.streams && res.streams.length > 0) {
+        setCurrentStreams(res.streams);
+        setSelectedStreamIndex(0);
+      } else {
+        setErrorMsg('No direct streaming sources were found for this title.');
+      }
+    } catch {
+      if (reqSeqRef.current !== seq) return;
+      setErrorMsg('Failed to fetch streams from sources.');
     } finally {
       if (reqSeqRef.current === seq) setIsLoadingStream(false);
     }
@@ -574,7 +613,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         {/* Video Player Box */}
         <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/10 flex items-center justify-center">
           
-          {isLoadingStream ? (
+          {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
               {/* Background Poster */}
               {(media.banner || media.poster) && (
@@ -624,7 +663,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 {/* Loading Indicator */}
                 <div className="flex flex-col items-center gap-4 mt-2">
                   <LoaderOne size="lg" />
-                  <p className="text-sm font-semibold text-slate-300">Resolving HD Stream...</p>
+                  <p className="text-sm font-semibold text-slate-300">Searching sources via Invenio SDK...</p>
                   <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-[#E50914] to-red-500 rounded-full animate-pulse" style={{ width: '100%' }} />
                   </div>
@@ -637,11 +676,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               <p className="text-sm font-bold text-slate-200 max-w-md">{errorMsg}</p>
               <div className="flex items-center gap-3 mt-2">
                 <button
-                  onClick={() => setIsUseProxy(!isUseProxy)}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition-all shadow-md active:scale-95"
+                  onClick={handleRetryStreams}
+                  className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-1.5"
                 >
-                  {isUseProxy ? 'Try Direct Connection' : 'Try Proxy Connection'}
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retry Sources</span>
                 </button>
+                {currentStreams.length > 0 && (
+                  <button
+                    onClick={() => setIsUseProxy(!isUseProxy)}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition-all shadow-md active:scale-95"
+                  >
+                    {isUseProxy ? 'Try Direct Connection' : 'Try Proxy Connection'}
+                  </button>
+                )}
               </div>
               {isAutoSwitching && (
                 <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
@@ -674,7 +722,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               poster={media.banner || media.poster}
               onTimeUpdate={handleTimeUpdate}
               className="w-full h-full object-contain bg-black focus:outline-none"
-            />
+            >
+              {activeStream?.subtitles?.map((sub, sIdx) => (
+                <track
+                  key={`${sub.url}-${sIdx}`}
+                  kind="subtitles"
+                  src={sub.url}
+                  srcLang={sub.lang}
+                  label={sub.label}
+                  default={sIdx === 0}
+                />
+              ))}
+            </video>
             {needsGesture && (
               <button
                 onClick={handleGesturePlay}
@@ -691,27 +750,71 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           )}
         </div>
 
-        {/* Automatic Stream Status Indicator */}
-        {currentStreams.length > 1 && (
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 px-4 py-3 bg-[#141215] border border-white/[0.08] rounded-2xl text-xs sm:text-sm font-black text-[#e1e0ea] shadow-md">
-              <Server className={`w-4 h-4 text-[#E50914] ${isAutoSwitching ? 'animate-spin' : ''}`} />
-              <span>
-                {isAutoSwitching ? (
-                  <>
-                    <RotateCcw className="w-4 h-4 inline-block animate-spin mr-1" />
-                    Auto-switching to mirror {selectedStreamIndex + 1} of {currentStreams.length}...
-                  </>
-                ) : (
-                  <>Mirror {selectedStreamIndex + 1} of {currentStreams.length}</>
+        {/* Stream Sources & Quality Switcher */}
+        {currentStreams.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 px-4 py-2.5 bg-[#141215] border border-white/[0.08] rounded-2xl text-xs sm:text-sm font-black text-[#e1e0ea] shadow-md">
+                <Server className={`w-4 h-4 text-[#E50914] ${isAutoSwitching ? 'animate-spin' : ''}`} />
+                <span>
+                  {isAutoSwitching ? (
+                    <>
+                      <RotateCcw className="w-4 h-4 inline-block animate-spin mr-1" />
+                      Auto-switching to source {selectedStreamIndex + 1} of {currentStreams.length}...
+                    </>
+                  ) : (
+                    <>
+                      {activeStream?.title || activeStream?.provider || `Source ${selectedStreamIndex + 1}`}
+                      {currentStreams.length > 1 ? ` (${selectedStreamIndex + 1}/${currentStreams.length})` : ''}
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {isAutoSwitching && (
+                  <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                    <WifiOff className="w-3 h-3" />
+                    Trying next source...
+                  </span>
                 )}
-              </span>
+                <button
+                  onClick={() => setIsUseProxy(!isUseProxy)}
+                  className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border transition-all ${
+                    isUseProxy
+                      ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
+                      : 'bg-white/5 border-white/10 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>{isUseProxy ? 'Proxy ON' : 'Proxy OFF'}</span>
+                </button>
+              </div>
             </div>
-            {isAutoSwitching && (
-              <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                <WifiOff className="w-3 h-3" />
-                Trying next mirror automatically...
-              </span>
+
+            {currentStreams.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {currentStreams.map((stream, idx) => {
+                  const isCurrent = idx === selectedStreamIndex;
+                  const label = stream.title || `${stream.provider}${stream.quality ? ` • ${stream.quality}` : ''}`;
+                  return (
+                    <button
+                      key={`${stream.url}-${idx}`}
+                      onClick={() => {
+                        setSelectedStreamIndex(idx);
+                        setErrorMsg(null);
+                        setIsAutoSwitching(false);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all border ${
+                        isCurrent
+                          ? 'bg-[#281316] text-white border-[#E50914] shadow-[0_0_16px_rgba(229,9,20,0.3)]'
+                          : 'bg-[#141215] text-slate-300 hover:text-white border-white/10 hover:bg-white/10'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}

@@ -70,7 +70,7 @@ export async function cachedResponse(
     if (fresh.ok) {
       const text = await fresh.clone().text();
       // Don't cache empty result sets
-      if (text.includes('"items":[]')) {
+      if (text.includes('"items":[]') || text.includes('"streams":[]')) {
         return new Response(text, {
           status: fresh.status,
           headers: {

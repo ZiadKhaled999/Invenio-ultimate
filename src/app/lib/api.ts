@@ -68,18 +68,34 @@ export async function fetchTrailer(provider: string, id: string): Promise<{ id: 
   return res.json();
 }
 
+const STREAM_TIMEOUT = 30_000;
+
 export async function fetchStreams(
   provider: string,
   id: string,
   season?: number,
-  episode?: number
+  episode?: number,
+  hint?: {
+    title?: string;
+    originalTitle?: string;
+    year?: number;
+    type?: string;
+    languages?: string[];
+  }
 ): Promise<StreamsResponse> {
   const params = new URLSearchParams();
   if (season !== undefined) params.set('season', season.toString());
   if (episode !== undefined) params.set('episode', episode.toString());
+  if (hint?.title) params.set('title', hint.title);
+  if (hint?.originalTitle) params.set('originalTitle', hint.originalTitle);
+  if (hint?.year) params.set('year', String(hint.year));
+  if (hint?.type) params.set('type', hint.type);
+  if (hint?.languages && hint.languages.length > 0) {
+    params.set('languages', hint.languages.join(','));
+  }
 
   const url = `/api/streams/${provider}/${id}${params.toString() ? `?${params.toString()}` : ''}`;
-  const res = await fetch(url, { signal: timeoutSignal() });
+  const res = await fetch(url, { signal: AbortSignal.timeout(STREAM_TIMEOUT) });
   if (!res.ok) throw new Error('Failed to fetch streams');
   return res.json();
 }

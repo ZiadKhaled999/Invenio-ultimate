@@ -5,6 +5,7 @@ import type { MediaItem, StreamInfo, Episode } from '../types.js';
 interface PlayerRouteProps {
   media: MediaItem;
   streams: StreamInfo[];
+  isLoadingStreams?: boolean;
   initialEpisode?: Episode | null;
   onBack: () => void;
   profileId: string | null;

@@ -70,14 +70,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
     const url = activeStream.url || '';
     if (/\.(m3u8|mp4|mpd)(\?|#|$)/i.test(url)) return false;
-    return (
-      url.includes('/embed/') ||
-      url.includes('vidlink.pro') ||
-      url.includes('autoembed.cc') ||
-      url.includes('2embed.cc') ||
-      url.includes('embed.su') ||
-      url.includes('videasy.net')
-    );
+    return url.includes('/embed/');
   }, [activeStream]);
 
   // Compute active video stream URL
@@ -87,7 +80,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const target = activeStream.url;
     if (isUseProxy || (activeStream.headers && Object.keys(activeStream.headers).length > 0)) {
       const referer = activeStream.headers?.Referer || activeStream.headers?.referer || '';
-      return `/api/proxy?url=${encodeURIComponent(target)}&referer=${encodeURIComponent(referer)}`;
+      const origin = activeStream.headers?.Origin || activeStream.headers?.origin || '';
+      const ua = activeStream.headers?.['User-Agent'] || activeStream.headers?.['user-agent'] || '';
+      const params = new URLSearchParams({ url: target });
+      if (referer) params.set('referer', referer);
+      if (origin) params.set('origin', origin);
+      if (ua) params.set('user-agent', ua);
+      return `/api/proxy?${params.toString()}`;
     }
     return target;
   }, [activeStream, isUseProxy, isIframe]);
