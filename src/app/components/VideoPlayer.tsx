@@ -573,7 +573,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       </button>
 
       {/* Video Player Box */}
-      <div className="relative w-full bg-black/40 flex items-center justify-center min-h-[400px]">
+      <div className="relative w-full bg-black/40 flex items-center justify-center min-h-[500px]">
           
           {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
@@ -717,6 +717,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         {isSeries && (
           <div className="flex flex-col gap-6">
             
+            {/* Navigation arrows */}
+            <div className="flex items-center gap-3">
+              <button
+                disabled={!hasPrevEpisode}
+                onClick={handlePrevEpisode}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-all"
+              >
+                <ChevronLeft className="w-5 h-5" />
+                <span className="text-sm font-bold">Prev</span>
+              </button>
+              <button
+                disabled={!hasNextEpisode}
+                onClick={handleNextEpisode}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-all"
+              >
+                <span className="text-sm font-bold">Next</span>
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+
             {/* 1. Season Navigation Tabs (exact style as in image one.png) */}
             {seasonsCount > 1 && (
               <div className="flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto pb-1 scrollbar-none">

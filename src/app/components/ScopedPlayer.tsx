@@ -63,7 +63,7 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, o
   if (!allowed) {
     return (
       <div
-        className="relative w-full h-[60vh] min-h-[360px] bg-black flex items-center justify-center"
+        className="relative w-full h-[75vh] min-h-[500px] bg-black flex items-center justify-center"
         data-testid="player-playing"
       >
         <BlockedEmbed url={embedUrl} onClose={onClose} />
@@ -73,7 +73,7 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, o
 
   return (
     <div
-      className="relative w-full h-[60vh] min-h-[360px] bg-black flex items-center justify-center"
+      className="relative w-full h-[75vh] min-h-[500px] bg-black flex items-center justify-center"
       data-testid="player-playing"
     >
       <iframe
