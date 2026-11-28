@@ -1227,10 +1227,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             src={heroImage}
             alt=""
             aria-hidden="true"
-            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.35] saturate-[1.2]"
+            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.45] saturate-[1.2]"
             referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/80" />
         </div>
       )}
 
