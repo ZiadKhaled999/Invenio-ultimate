@@ -202,9 +202,10 @@ export function getProfiles(): Profile[] {
   const list = Array.isArray(stored) ? stored.filter(isProfile) : [];
 
   if (list.length === 0) {
-    const seeded = [...DEFAULT_PROFILES];
-    writeJSON(PROFILES_KEY, seeded);
-    return seeded;
+    // No static/default profiles are seeded. A household is created only
+    // through the onboarding flow (or by explicitly adding a profile), so a
+    // brand-new or signed-out account never inherits shared demo profiles.
+    return [];
   }
 
   // Migrate legacy households (multiple kids / no kids) to 5 + 1.

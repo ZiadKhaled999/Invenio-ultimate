@@ -184,6 +184,19 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
         <div className="mt-8 sm:mt-10 flex justify-center px-4">
           <button
             onClick={() => {
+              // Drop all per-account profile/data state so the next sign-in
+              // (possibly a different account) never inherits this account's
+              // profiles, watchlists or settings.
+              try {
+                const keysToRemove: string[] = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                  const k = localStorage.key(i);
+                  if (k && k.startsWith('invenio_')) keysToRemove.push(k);
+                }
+                keysToRemove.forEach((k) => localStorage.removeItem(k));
+              } catch {
+                // Storage may be unavailable — ignore.
+              }
               try {
                 signOut({ redirectUrl: '/' });
               } catch {

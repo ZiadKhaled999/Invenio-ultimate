@@ -52,6 +52,15 @@ export function App() {
   // Profile States — initialized synchronously from localStorage to prevent unneeded re-render loops
   const [activeProfile, setActiveProfileState] = useState<Profile | null>(() => getActiveProfile());
   const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
+
+  // Drop the in-memory profile when the Clerk session ends so a signed-out
+  // (or account-switched) session can never keep using the previous account's
+  // profile surface.
+  useEffect(() => {
+    if (authReady && !isSignedIn) {
+      setActiveProfileState(null);
+    }
+  }, [authReady, isSignedIn]);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
 
