@@ -663,24 +663,34 @@ export class TMDBProvider implements MediaProvider {
             : `https://api.themoviedb.org/3/trending/tv/day?api_key=${key}&page=${page}`;
           isTvSource = true;
         } else if (cleanType === 'upcoming') {
-          // Use the viewer's selected country as the origin so the row reflects
-          // their geographical region instead of the default US feed.
+          // Real TMDB endpoints: upcoming movies for the viewer's region and
+          // series that are actually on the air right now (never old/cancelled).
           const region = (countryIso || 'US').toUpperCase();
           const today = new Date().toISOString().slice(0, 10);
-          const movieUpcoming = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_origin_country=${encodeURIComponent(region)}&primary_release_date.gte=${today}&sort_by=popularity.desc&region=${encodeURIComponent(region)}&page=${page}`;
-          const tvOnTheAir = `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_origin_country=${encodeURIComponent(region)}&sort_by=popularity.desc&page=${page}`;
+          const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const movieUpcoming = `https://api.themoviedb.org/3/movie/upcoming?api_key=${key}&page=${page}&region=${encodeURIComponent(region)}`;
+          const tvOnTheAir = `https://api.themoviedb.org/3/tv/on_the_air?api_key=${key}&page=${page}`;
           
           try {
             const [mRes, tRes] = await Promise.all([fetch(movieUpcoming), fetch(tvOnTheAir)]);
             if (mRes.ok && tRes.ok) {
               const mData = await mRes.json() as { results?: any[] };
               const tData = await tRes.json() as { results?: any[] };
-              const combined = [
-                ...(mData.results || []).map((i: any) => ({ ...i, media_type: 'movie' })),
-                ...(tData.results || []).map((i: any) => ({ ...i, media_type: 'tv' }))
-              ].sort((a, b) => {
-                const dateA = a.release_date || a.first_air_date || '0000';
-                const dateB = b.release_date || b.first_air_date || '0000';
+              const movies = (mData.results || [])
+                .filter((i: any) => i.release_date && i.release_date >= today)
+                .map((i: any) => ({ ...i, media_type: 'movie' }));
+              let tvShows = (tData.results || [])
+                .filter((i: any) => (i.first_air_date || '') >= oneYearAgo)
+                .map((i: any) => ({ ...i, media_type: 'tv' }));
+              // Prefer shows originating from the selected country when possible.
+              const localTv = tvShows.filter((i: any) =>
+                Array.isArray(i.origin_country) && i.origin_country.some((c: string) => c.toUpperCase() === region)
+              );
+              if (localTv.length > 0) tvShows = localTv;
+
+              const combined = [...movies, ...tvShows].sort((a, b) => {
+                const dateA = a.release_date || a.first_air_date || '9999';
+                const dateB = b.release_date || b.first_air_date || '9999';
                 return dateA.localeCompare(dateB);
               });
               
