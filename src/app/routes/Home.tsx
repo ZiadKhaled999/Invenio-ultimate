@@ -129,7 +129,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
             try {
               if (row.id === 'collections') {
                 try {
-                  const data = await fetchCollections();
+                  const data = await fetchCollections(countryIso);
                   if (data && data.collections && data.collections.length > 0) {
                     results[row.id] = data.collections
                       .filter(col => filterForAudience(col.parts, audience).length > 0)

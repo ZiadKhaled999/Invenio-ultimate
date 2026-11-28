@@ -179,7 +179,7 @@ export class TMDBProvider implements MediaProvider {
             const enriched = await Promise.all(
               filtered.slice(0, 15).map(async (item: any) => {
                 const rawId = item.id.split('-').pop() || '';
-                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key);
+                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key, languageFilter);
                 return { ...item, logo };
               })
             );
@@ -201,7 +201,7 @@ export class TMDBProvider implements MediaProvider {
       const key = this.apiKey;
       if (!isNaN(rawColId) && key) {
         try {
-          const colRes = await fetch(`https://api.themoviedb.org/3/collection/${rawColId}?api_key=${key}&append_to_response=images&include_image_language=en,null`);
+          const colRes = await fetch(`https://api.themoviedb.org/3/collection/${rawColId}?api_key=${key}&append_to_response=images`);
           if (colRes.ok) {
             const colData = await colRes.json() as any;
             const rawParts = Array.isArray(colData.parts) ? colData.parts : [];
@@ -349,20 +349,20 @@ export class TMDBProvider implements MediaProvider {
         let type: 'movie' | 'series' = 'movie';
 
         if (isTv) {
-          res = await fetch(`https://api.themoviedb.org/3/tv/${rawId}?api_key=${key}&append_to_response=videos,credits,aggregate_credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+          res = await fetch(`https://api.themoviedb.org/3/tv/${rawId}?api_key=${key}&append_to_response=videos,credits,aggregate_credits,similar,recommendations,reviews,images,content_ratings`);
           type = 'series';
         } else {
-          res = await fetch(`https://api.themoviedb.org/3/movie/${rawId}?api_key=${key}&append_to_response=videos,credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+          res = await fetch(`https://api.themoviedb.org/3/movie/${rawId}?api_key=${key}&append_to_response=videos,credits,similar,recommendations,reviews,images,content_ratings`);
           type = 'movie';
         }
 
         // Fallback split if first type request failed
         if (!res.ok) {
           if (isTv) {
-            res = await fetch(`https://api.themoviedb.org/3/movie/${rawId}?api_key=${key}&append_to_response=videos,credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+            res = await fetch(`https://api.themoviedb.org/3/movie/${rawId}?api_key=${key}&append_to_response=videos,credits,similar,recommendations,reviews,images,content_ratings`);
             type = 'movie';
           } else {
-            res = await fetch(`https://api.themoviedb.org/3/tv/${rawId}?api_key=${key}&append_to_response=videos,credits,aggregate_credits,similar,recommendations,reviews,images,content_ratings&include_image_language=en,null`);
+            res = await fetch(`https://api.themoviedb.org/3/tv/${rawId}?api_key=${key}&append_to_response=videos,credits,aggregate_credits,similar,recommendations,reviews,images,content_ratings`);
             type = 'series';
           }
         }
@@ -742,7 +742,7 @@ export class TMDBProvider implements MediaProvider {
             const enriched = await Promise.all(
               filtered.slice(0, 15).map(async (item: any) => {
                 const rawId = item.id.split('-').pop() || '';
-                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key);
+                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key, languageFilter);
                 return { ...item, logo };
               })
             );
@@ -966,16 +966,21 @@ export class TMDBProvider implements MediaProvider {
     return allFallbacks;
   }
 
-  private async fetchLogoForItem(id: string, isTv: boolean, key: string): Promise<string | undefined> {
+  private async fetchLogoForItem(id: string, isTv: boolean, key: string, language = ''): Promise<string | undefined> {
     try {
       const type = isTv ? 'tv' : 'movie';
-      const url = `https://api.themoviedb.org/3/${type}/${id}/images?api_key=${key}&include_image_language=en,null`;
+      // Don't restrict to English-only — localized feeds (e.g. Arabic) often
+      // have their own title logos that should be shown on cards.
+      const url = `https://api.themoviedb.org/3/${type}/${id}/images?api_key=${key}`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json() as { logos?: any[] };
         if (data.logos && Array.isArray(data.logos) && data.logos.length > 0) {
+          const preferred = language
+            ? data.logos.find((l: any) => l.iso_639_1 === language)
+            : undefined;
           const engLogo = data.logos.find((l: any) => l.iso_639_1 === 'en');
-          const chosenLogo = engLogo || data.logos[0];
+          const chosenLogo = preferred || engLogo || data.logos[0];
           return `https://image.tmdb.org/t/p/w500${chosenLogo.file_path}`;
         }
       }

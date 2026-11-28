@@ -55,8 +55,13 @@ async function fetchTMDBCollection(collectionId: number, apiKey?: string): Promi
             provider: 'tmdb',
             rating: item.vote_average ? Math.round(item.vote_average * 10) / 10 : 8.0,
             overview: item.overview,
-            genre: ['Collection', 'Movie']
-          };
+            genre: ['Collection', 'Movie'],
+            countries: Array.isArray(item.origin_country)
+              ? item.origin_country
+              : Array.isArray(item.production_countries)
+                ? item.production_countries.map((c: any) => c.iso_3166_1 || c.name).filter(Boolean)
+                : undefined
+          } as MediaItem & { countries?: string[] };
         });
 
         // Collection Posters and Backdrops
@@ -155,6 +160,7 @@ export function registerCollectionsRoute(app: Express): void {
   app.get('/api/collections', async (req: Request, res: Response) => {
     try {
       const reqUrl = req.originalUrl || req.url;
+      const countryIso = ((req.query.countryIso as string) || '').toUpperCase();
       const response = await cachedResponse(reqUrl, 600, async () => {
         const collections: MovieCollection[] = [];
         
@@ -165,6 +171,18 @@ export function registerCollectionsRoute(app: Express): void {
 
         for (const col of fetched) {
           if (col && col.parts.length > 0) collections.push(col);
+        }
+
+        // Prefer collections whose films originate from the user's region.
+        if (countryIso) {
+          const local = collections.filter((col) =>
+            col.parts.some((part) =>
+              ((part as MediaItem & { countries?: string[] }).countries || []).some((c: string) => c.toUpperCase() === countryIso)
+            )
+          );
+          if (local.length > 0) {
+            collections.splice(0, collections.length, ...local, ...collections.filter((c) => !local.includes(c)));
+          }
         }
 
         return new Response(JSON.stringify({ collections }), {

@@ -100,8 +100,11 @@ export async function fetchStreams(
   return res.json();
 }
 
-export async function fetchCollections(): Promise<{ collections: import('../types.js').MovieCollection[] }> {
-  const res = await fetch('/api/collections', { signal: timeoutSignal() });
+export async function fetchCollections(countryIso = ''): Promise<{ collections: import('../types.js').MovieCollection[] }> {
+  const params = new URLSearchParams();
+  if (countryIso) params.set('countryIso', countryIso);
+  const query = params.toString();
+  const res = await fetch(`/api/collections${query ? `?${query}` : ''}`, { signal: timeoutSignal() });
   if (!res.ok) return { collections: [] };
   return res.json();
 }
