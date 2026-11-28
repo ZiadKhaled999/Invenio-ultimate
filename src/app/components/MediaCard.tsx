@@ -14,6 +14,7 @@ const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-4
       opacity=".35" 
     />
     <path 
+      fill="#E50914"
       d="M19.5,3c-0.4,0-14.6,0-15,0C3.7,3,3,3.7,3,4.5S3.7,6,4.5,6c0.4,0,14.6,0,15,0C20.3,6,21,5.3,21,4.5S20.3,3,19.5,3z" 
     />
   </svg>

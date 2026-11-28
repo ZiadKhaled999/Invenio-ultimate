@@ -1286,10 +1286,21 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               </div>
             )}
 
-            {/* Cinematic Vignette overlays and bottom/left gradients for maximum readability */}
-            <div className="absolute inset-y-0 left-0 w-full md:w-[65%] bg-gradient-to-r from-black via-black/85 md:via-black/70 to-transparent pointer-events-none z-10" />
-            <div className="absolute inset-x-0 bottom-0 h-[75%] bg-gradient-to-t from-[#000] via-[#000]/90 to-transparent pointer-events-none z-10" />
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-10" />
+            {/* Subtle blurred thumbnail backdrop that doesn't block the trailer */}
+            {heroImage && (
+              <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+                <img
+                  src={heroImage}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover scale-110 blur-2xl brightness-[0.5] saturate-[1.2] opacity-60"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            )}
+            {/* Light readability gradients (kept subtle so the trailer stays visible) */}
+            <div className="absolute inset-x-0 bottom-0 h-[40%] bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none z-10" />
+            <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/40 to-transparent pointer-events-none z-10" />
 
             {/* Floating Video Control (Mute/Unmute) placed elegantly in top-right */}
             {trailerKey && (
@@ -2171,7 +2182,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCastRow('left')}
                     aria-label="Scroll cast left"
-                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/cast:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -2202,7 +2213,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCastRow('right')}
                     aria-label="Scroll cast right"
-                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/cast:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -2216,7 +2227,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCrewRow('left')}
                     aria-label="Scroll crew left"
-                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-800/90 hover:bg-zinc-700 border border-white/10 text-white hidden group-hover/crew:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -left-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/crew:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
@@ -2247,7 +2258,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   <button
                     onClick={() => scrollCrewRow('right')}
                     aria-label="Scroll crew right"
-                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-800/90 hover:bg-zinc-700 border border-white/10 text-white hidden group-hover/crew:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
+                    className="absolute -right-3 top-[52px] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/crew:flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
