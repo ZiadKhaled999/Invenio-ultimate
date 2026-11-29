@@ -67,6 +67,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const lastIframeSaveRef = useRef(0);
   const iframeDurationRef = useRef(0);
   const iframeReadyAtRef = useRef(0);
+  const iframeElapsedRef = useRef(0);
+  const iframeTickRef = useRef(0);
+  const iframeLastEventRef = useRef(0);
   const [needsGesture, setNeedsGesture] = useState(false);
 
   const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
@@ -205,7 +208,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           body: JSON.stringify(body),
           keepalive: true,
         });
-        if (!res.ok) console.warn(`[progress] ${path} failed (${res.status})`);
+        if (!res.ok) {
+          const detail = await res.text().catch(() => '');
+          console.warn(`[progress] ${path} failed (${res.status}) ${detail.slice(0, 160)}`);
+        }
       } catch (e) {
         console.warn(`[progress] ${path} error`, e);
       }
@@ -320,6 +326,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           mediaId: media.id,
           episodeKey: episodeKeyFor(media.provider, media.id, episodeNumber),
           position: cwItem.currentTime,
+          episodeId: cwItem.episodeId ?? '',
+          duration: cwItem.duration,
+          seasonNumber: cwItem.seasonNumber,
+          episodeNumber: cwItem.episodeNumber,
+          lastWatchedAt: cwItem.lastWatchedAt,
+          media: cwItem,
         });
       }
     } catch (e) {
@@ -349,19 +361,50 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeUrl]);
 
-  // Iframe progress comes from the provider's postMessage events rather than
-  // a wall-clock estimate, so it is exact and survives pauses/seeks.
+  // Prefer exact postMessage time events; fall back to elapsed time when an
+  // embed does not emit them (e.g. it stays on the welcome/verification page).
   useEffect(() => {
-    iframeReadyAtRef.current = Date.now();
+    const now = Date.now();
+    iframeReadyAtRef.current = now;
+    iframeTickRef.current = now;
+    iframeLastEventRef.current = 0;
+    iframeElapsedRef.current = getSavedContinueTime();
     lastIframeSaveRef.current = 0;
     iframeDurationRef.current = 0;
-  }, [activeUrl]);
+
+    if (!isIframe || !activeUrl) return;
+    const timer = setInterval(() => {
+      const tick = Date.now();
+      if (document.visibilityState !== 'visible') {
+        iframeTickRef.current = tick;
+        return;
+      }
+      const delta = Math.floor((tick - iframeTickRef.current) / 1000);
+      iframeTickRef.current = tick;
+      // Real time events are flowing — don't overwrite them with an estimate.
+      if (tick - iframeLastEventRef.current < 6000) return;
+      if (tick - lastIframeSaveRef.current < 5000) return;
+      lastIframeSaveRef.current = tick;
+      const duration = iframeDurationRef.current > 0
+        ? iframeDurationRef.current
+        : runtimeMinutesRef.current() * 60;
+      iframeElapsedRef.current += delta;
+      const capped = duration > 0 ? Math.min(iframeElapsedRef.current, duration - 1) : iframeElapsedRef.current;
+      if (duration > 0 && capped / duration >= 0.9) return;
+      persistContinueWatchingRef.current(capped, duration);
+    }, 5000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUrl, isIframe]);
 
   const handleIframeTime = (seconds: number) => {
     if (!Number.isFinite(seconds) || seconds < 0) return;
     const now = Date.now();
     // Ignore pre-seek `time` events so the resume point isn't overwritten by 0.
     if (now - iframeReadyAtRef.current < 2000) return;
+    iframeElapsedRef.current = seconds;
+    iframeLastEventRef.current = now;
+    iframeTickRef.current = now;
     if (now - lastIframeSaveRef.current < 5000) return;
     lastIframeSaveRef.current = now;
     const duration = iframeDurationRef.current > 0

@@ -221,6 +221,7 @@ export function registerDataRoute(app: Express): void {
       // watchlist: replace set
       await db.delete(watchlistItems).where(and(eq(watchlistItems.userId, userId), eq(watchlistItems.profileId, profileId)));
       for (const m of data.watchlist ?? []) {
+        if (!m || !m.id) continue;
         await db.insert(watchlistItems).values({
           userId, profileId, mediaId: m.id, media: m, addedAt: nowMs(),
         }).onConflictDoNothing();
@@ -229,6 +230,7 @@ export function registerDataRoute(app: Express): void {
       // continue watching
       await db.delete(continueWatching).where(and(eq(continueWatching.userId, userId), eq(continueWatching.profileId, profileId)));
       for (const m of data.continueWatching ?? []) {
+        if (!m || !m.id) continue;
         // episode_id is part of the primary key, so Postgres implicitly makes
         // it NOT NULL. Movies have no episode id — use a stable sentinel
         // instead of NULL, which would abort the whole sync after the DELETE.
@@ -475,12 +477,34 @@ export function registerDataRoute(app: Express): void {
     const db = getDb();
     if (!body.profileId || !body.mediaId) return res.status(400).json({ error: 'profileId and mediaId required' });
     const episodeKey = body.episodeKey ?? '0';
+    const position = Math.max(0, Number(body.position ?? 0));
     await db.insert(playbackPositions).values({
-      userId, profileId: body.profileId, mediaId: body.mediaId, episodeKey, position: Number(body.position ?? 0),
+      userId, profileId: body.profileId, mediaId: body.mediaId, episodeKey, position,
     }).onConflictDoUpdate({
       target: [playbackPositions.userId, playbackPositions.profileId, playbackPositions.mediaId, playbackPositions.episodeKey],
-      set: { position: Number(body.position ?? 0), updatedAt: new Date() },
+      set: { position, updatedAt: new Date() },
     });
+
+    // Mirror the same progress into continue_watching. This route is called
+    // every few seconds by both direct video and iframe playback, so the row
+    // exists even when the debounced full-state sync never completes.
+    if (body.duration !== undefined && body.media) {
+      const episodeId = String(body.episodeId ?? '');
+      const cw = {
+        currentTime: position,
+        duration: Math.max(0, Number(body.duration ?? 0)),
+        seasonNumber: body.seasonNumber == null ? null : Number(body.seasonNumber),
+        episodeNumber: body.episodeNumber == null ? null : Number(body.episodeNumber),
+        lastWatchedAt: Number(body.lastWatchedAt ?? nowMs()),
+        media: body.media,
+      };
+      await db.insert(continueWatching).values({
+        userId, profileId: body.profileId, mediaId: body.mediaId, episodeId, ...cw,
+      }).onConflictDoUpdate({
+        target: [continueWatching.userId, continueWatching.profileId, continueWatching.mediaId, continueWatching.episodeId],
+        set: cw,
+      });
+    }
     res.json({ ok: true });
   });
 
