@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play, ChevronRight, X } from 'lucide-react';
+import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play, ChevronRight } from 'lucide-react';
 import type { PersonDetails, PersonCredit, MediaItem } from '../types.js';
 import { fetchPersonDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
@@ -21,6 +21,8 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isBioExpanded, setIsBioExpanded] = useState<boolean>(false);
+  const [streamedBio, setStreamedBio] = useState<string>('');
+  const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'all' | 'cast' | 'crew'>('all');
 
   useEffect(() => {
@@ -57,6 +59,30 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
       isMounted = false;
     };
   }, [personId]);
+
+  useEffect(() => {
+    if (!isBioExpanded || !data?.biography) {
+      setStreamedBio('');
+      setIsStreaming(false);
+      return;
+    }
+    setIsStreaming(true);
+    setStreamedBio('');
+    const full = data.biography;
+    let i = 0;
+    let raf = 0;
+    const step = () => {
+      i = Math.min(full.length, i + 4);
+      setStreamedBio(full.slice(0, i));
+      if (i < full.length) {
+        raf = requestAnimationFrame(step);
+      } else {
+        setIsStreaming(false);
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [isBioExpanded, data?.biography]);
 
   if (!personId) return null;
 
@@ -198,35 +224,20 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
             src={data.profileUrl}
             alt=""
             aria-hidden="true"
-            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.25] saturate-[1.2]"
+            className="w-full h-full object-cover scale-110 blur-3xl brightness-[0.45] saturate-[1.3]"
             referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#07090e]/70 via-[#07090e]/85 to-[#07090e]" />
         </div>
       )}
 
-      {/* Top Floating Action Bar */}
-      <div className="sticky top-0 z-40 bg-[#07090e]/80 backdrop-blur-2xl border-b border-white/5 px-6 sm:px-12 py-4 flex items-center justify-between">
+      {/* Top Floating Back Button */}
+      <div className="sticky top-0 z-40 bg-transparent px-6 sm:px-12 py-4 flex items-center">
         <button
           onClick={onClose}
           className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs sm:text-sm font-black transition-all active:scale-95 shadow-md group cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
           <span>Back</span>
-        </button>
-
-        {data && (
-          <h2 className="text-sm font-black text-zinc-300 truncate max-w-[200px] sm:max-w-md">
-            {data.name}
-          </h2>
-        )}
-
-        <button
-          onClick={onClose}
-          className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer"
-          title="Close"
-        >
-          <X className="w-4 h-4" />
         </button>
       </div>
 
@@ -321,10 +332,13 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
 
                 {/* Biography */}
                 {data.biography && (
-                  <div className="flex flex-col gap-3 max-w-4xl pt-2">
+                  <div className="flex flex-col gap-3 w-full pt-2">
                     <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
-                    <p className={`font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 ${isBioExpanded ? '' : 'line-clamp-4'}`}>
-                      {data.biography}
+                    <p className={`font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 w-full ${isBioExpanded ? '' : 'line-clamp-4'}`}>
+                      {isBioExpanded ? streamedBio : data.biography}
+                      {isBioExpanded && isStreaming && (
+                        <span className="inline-block w-[2px] h-[1em] bg-[#E50914] ml-1 align-middle animate-pulse" />
+                      )}
                     </p>
                     {data.biography.length > 280 && (
                       <button
@@ -414,7 +428,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                   onClick={() => setActiveTab('all')}
                   className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                     activeTab === 'all'
-                      ? 'bg-[#E50914] text-white shadow-md'
+                      ? 'bg-white/10 backdrop-blur-2xl border border-white/20 text-[#E50914] shadow-lg'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
@@ -425,7 +439,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                     onClick={() => setActiveTab('cast')}
                     className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                       activeTab === 'cast'
-                        ? 'bg-[#E50914] text-white shadow-md'
+                        ? 'bg-white/10 backdrop-blur-2xl border border-white/20 text-[#E50914] shadow-lg'
                         : 'text-zinc-400 hover:text-white'
                     }`}
                   >
@@ -437,7 +451,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                     onClick={() => setActiveTab('crew')}
                     className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                       activeTab === 'crew'
-                        ? 'bg-[#E50914] text-white shadow-md'
+                        ? 'bg-white/10 backdrop-blur-2xl border border-white/20 text-[#E50914] shadow-lg'
                         : 'text-zinc-400 hover:text-white'
                     }`}
                   >
