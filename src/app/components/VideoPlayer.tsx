@@ -23,6 +23,7 @@ import type { StreamInfo, MediaItem, Episode, MediaDetails } from '../types.js';
 import { fetchDetails, fetchStreams } from '../lib/api.js';
 import { saveWatchProgress } from '../../utils/storage.js';
 import { episodeKeyFor, resumeKeyFor } from '../lib/playbackKeys.js';
+import { buildBingeapiFallback } from '../lib/embedFallback.js';
 import { getProfileData, saveProfileData, type ProfileData } from '../lib/profiles.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScopedPlayer } from './ScopedPlayer.js';
@@ -536,11 +537,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         setCurrentStreams(res.streams);
         setSelectedStreamIndex(0);
       } else {
-        setErrorMsg('No direct streaming sources were found for this title.');
+        const fallback = buildBingeapiFallback(media, activeEpisode);
+        if (fallback) {
+          setCurrentStreams([fallback]);
+          setSelectedStreamIndex(0);
+        } else {
+          setErrorMsg('No direct streaming sources were found for this title.');
+        }
       }
     } catch {
       if (reqSeqRef.current !== seq) return;
-      setErrorMsg('Failed to fetch streams from sources.');
+      const fallback = buildBingeapiFallback(media, activeEpisode);
+      if (fallback) {
+        setCurrentStreams([fallback]);
+        setSelectedStreamIndex(0);
+      } else {
+        setErrorMsg('Failed to fetch streams from sources.');
+      }
     } finally {
       if (reqSeqRef.current === seq) setIsLoadingStream(false);
     }

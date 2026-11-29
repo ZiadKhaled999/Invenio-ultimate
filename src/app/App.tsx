@@ -17,6 +17,7 @@ import { filterForAudience } from './lib/maturity.js';
 import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
 import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
 import { hydrateFromCloud } from './lib/hydrateFromCloud.js';
+import { buildBingeapiFallback } from './lib/embedFallback.js';
 import { useAnalytics } from './hooks/useAnalytics.js';import {
   getActiveProfile,
   getAudience,
@@ -186,6 +187,15 @@ export function App() {
     setStreams([]);
     setIsLoadingStreams(true);
 
+    // Used both when the API returns no streams and when the request throws.
+    const useFallback = (): boolean => {
+      const fallback = buildBingeapiFallback(media, episode);
+      if (!fallback) return false;
+      console.warn('Using direct BingeAPI embed fallback');
+      setStreams([fallback]);
+      return true;
+    };
+
     try {
       const res = await fetchStreams(
         media.provider,
@@ -204,34 +214,10 @@ export function App() {
         setStreams(found);
         return;
       }
-
-      // Last-resort fallback: TMDB ids map directly onto BingeAPI embeds. This
-      // keeps playback working when the stream endpoint is unavailable or
-      // returns an empty list, instead of showing a dead "no sources" screen.
-      const rawId = String(media.id)
-        .replace(/^tmdb-(movie|tv)-/, '')
-        .replace(/^tmdb-/, '')
-        .trim();
-      if (/^\d+$/.test(rawId)) {
-        const isTv = media.type === 'series' || Boolean(episode);
-        const season = episode?.seasonNumber || (media.type === 'series' ? 1 : 1);
-        const epNum = episode?.episodeNumber || episode?.number || 1;
-        const path = isTv
-          ? `https://bingeapi.st/embed/tv/${rawId}/${season}/${epNum}`
-          : `https://bingeapi.st/embed/movie/${rawId}`;
-        const fallback: StreamInfo = {
-          title: 'BingeAPI Stream',
-          url: `${path}?color=ff0006&bg=d02f2f&servers=91,92,82,88,84,93,87,86,85,94,80,81`,
-          quality: 'Auto',
-          type: 'iframe',
-          format: 'iframe',
-          provider: 'bingeapi',
-        };
-        console.warn('No streams returned — using direct BingeAPI embed fallback');
-        setStreams([fallback]);
-      }
+      if (!useFallback()) console.warn('No streams returned and no TMDB id to build an embed from');
     } catch (e) {
       console.warn('Failed to load stream:', e);
+      if (!useFallback()) console.warn('Stream request failed and no TMDB id to build an embed from');
     } finally {
       setIsLoadingStreams(false);
     }
