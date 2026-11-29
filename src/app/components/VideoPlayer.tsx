@@ -64,11 +64,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const reqSeqRef = useRef(0);
   const lastSaveRef = useRef(0);
   const watchedMarkedRef = useRef(false);
-  // Iframe embeds cannot report <video> time across origins. Fall back to
-  // wall-clock tracking so opening an embed still creates a Continue Watching
-  // entry (the only stream type our provider emits is an iframe).
-  const iframeStartRef = useRef<number | null>(null);
-  const iframeElapsedRef = useRef(0);
+  const lastIframeSaveRef = useRef(0);
+  const iframeDurationRef = useRef(0);
+  const iframeReadyAtRef = useRef(0);
   const [needsGesture, setNeedsGesture] = useState(false);
 
   const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
@@ -308,32 +306,31 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeUrl]);
 
-  // Cross-origin embeds never fire timeupdate on our <video> element, so keep
-  // the Continue Watching entry fresh from elapsed time while the embed plays.
+  // Iframe progress comes from the provider's postMessage events rather than
+  // a wall-clock estimate, so it is exact and survives pauses/seeks.
   useEffect(() => {
-    if (!isIframe || !activeUrl) return;
-    iframeStartRef.current = null;
-    const timer = setInterval(() => {
-      if (document.visibilityState !== 'visible') {
-        iframeStartRef.current = Date.now(); // paused — don't count hidden time
-        return;
-      }
-      if (!iframeStartRef.current) return;
-      const elapsed = iframeElapsedRef.current + Math.floor((Date.now() - iframeStartRef.current) / 1000);
-      iframeStartRef.current = Date.now();
-      iframeElapsedRef.current = elapsed;
-      // Details can resolve after the iframe loads — refresh duration each tick.
-      const duration = runtimeMinutesRef.current() * 60;
-      const time = duration > 0 ? Math.min(elapsed, duration - 1) : elapsed;
-      // Respect the same 90% "finished" rule used for direct streams.
-      if (duration > 0 && time / duration >= 0.9) return;
-      persistContinueWatchingRef.current(time, duration);
-    }, 5000);
-    return () => {
-      clearInterval(timer);
-      iframeStartRef.current = null;
-    };
-  }, [isIframe, activeUrl]);
+    iframeReadyAtRef.current = Date.now();
+    lastIframeSaveRef.current = 0;
+    iframeDurationRef.current = 0;
+  }, [activeUrl]);
+
+  const handleIframeTime = (seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return;
+    const now = Date.now();
+    // Ignore pre-seek `time` events so the resume point isn't overwritten by 0.
+    if (now - iframeReadyAtRef.current < 2000) return;
+    if (now - lastIframeSaveRef.current < 5000) return;
+    lastIframeSaveRef.current = now;
+    const duration = iframeDurationRef.current > 0
+      ? iframeDurationRef.current
+      : runtimeMinutesRef.current() * 60;
+    if (duration > 0 && seconds / duration >= 0.9) return;
+    persistContinueWatchingRef.current(seconds, duration);
+  };
+  const handleIframeDuration = (seconds: number) => {
+    if (Number.isFinite(seconds) && seconds > 0) iframeDurationRef.current = seconds;
+  };
+  const handleIframeEnded = () => markWatchedIfNeeded(1);
 
   // Load TV show details and episodes catalog (request seq guard against races)
   useEffect(() => {
@@ -761,19 +758,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {/* Video Player Element */}
           {isIframe ? (
             <ScopedPlayer 
-              embedUrl={activeUrl} 
+              embedUrl={activeUrl}
+              initialPosition={getSavedContinueTime()}
+              onTime={handleIframeTime}
+              onDuration={handleIframeDuration}
+              onEnded={handleIframeEnded}
               onLoad={() => {
                 loadedRef.current = true;
                 setIsLoadingStream(false);
                 setIsAutoSwitching(false);
-                // No timeupdate crosses the iframe boundary — create the
-                // Continue Watching entry as soon as the embed is actually
-                // playable, then keep it updated from elapsed time.
-                const duration = runtimeMinutes() * 60;
+                // Seed the row as soon as the embed opens; exact progress is
+                // then updated by the player's `time` events.
                 const savedTime = getSavedContinueTime();
-                iframeElapsedRef.current = savedTime;
-                iframeStartRef.current = Date.now();
-                persistContinueWatching(savedTime, duration);
+                persistContinueWatching(savedTime, iframeDurationRef.current || runtimeMinutes() * 60);
               }}
             />
           ) : (

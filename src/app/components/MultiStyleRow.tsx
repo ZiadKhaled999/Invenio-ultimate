@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, Play, Check, ChevronDown, Film } from 'lucide-react';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
-import { MediaItem } from '../types.js';
+import { MediaItem, Episode } from '../types.js';
 
 const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
   <svg 
@@ -25,7 +25,7 @@ interface MultiStyleRowProps {
   title: string;
   type: 'poster' | 'landscape' | 'continue' | 'collections' | 'top10' | 'upcoming';
   items: MediaItem[];
-  onPlay: (item: MediaItem) => void;
+  onPlay: (item: MediaItem, episode?: Episode) => void;
   onOpenDetails: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   isInWatchlist: (id: string) => boolean;
@@ -134,7 +134,7 @@ interface RowCardProps {
   item: MediaItem;
   idx: number;
   type: string;
-  onPlay: (item: MediaItem) => void;
+  onPlay: (item: MediaItem, episode?: Episode) => void;
   onOpenDetails: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   isInWatchlist: (id: string) => boolean;
@@ -215,9 +215,26 @@ const RowCard: React.FC<RowCardProps> = ({
     ? `S${seasonNumber}:E${episodeNumber}`
     : item.type === 'series' ? 'Series' : 'Film';
 
+  // Continue Watching cards resume playback directly, including the exact
+  // episode that was left unfinished. Other rows still open details.
+  const savedEpisode: Episode | undefined =
+    type === 'continue' && episodeNumber
+      ? {
+          id: String((item as any).episodeId ?? `${item.id}-s${seasonNumber || 1}e${episodeNumber}`),
+          number: Number(episodeNumber),
+          episodeNumber: Number(episodeNumber),
+          seasonNumber: Number(seasonNumber || 1),
+          title: `Episode ${episodeNumber}`,
+        }
+      : undefined;
+  const handleCardClick = () => {
+    if (type === 'continue') onPlay(item, savedEpisode);
+    else onOpenDetails(item);
+  };
+
   return (
     <div
-      onClick={() => onOpenDetails(item)}
+      onClick={handleCardClick}
       className={`group/card relative shrink-0 cursor-pointer transition-all duration-300 select-none ${
         isLandscape 
           ? 'w-[260px] sm:w-[320px] lg:w-[360px]' 

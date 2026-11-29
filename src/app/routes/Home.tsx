@@ -11,7 +11,7 @@ import { useProfileCollections } from '../hooks/useProfileCollections.js';
 import { useTranslation } from '../i18n/index.js';
 import { ChevronLeft, ChevronDown, Sparkles, SlidersHorizontal, RotateCcw, MessageSquare } from 'lucide-react';
 import { FeedbackSheet } from '../components/FeedbackSheet.js';
-import type { MediaItem, MaturityAudience } from '../types.js';
+import type { MediaItem, MaturityAudience, Episode } from '../types.js';
 
 interface HomeProps {
   items: MediaItem[];
@@ -20,7 +20,7 @@ interface HomeProps {
   selectedProvider: string;
   onSelectProvider: (p: string) => void;
   audience: MaturityAudience;
-  onPlay: (item: MediaItem) => void;
+  onPlay: (item: MediaItem, episode?: Episode) => void;
   onOpenDetails: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   isInWatchlist: (id: string) => boolean;

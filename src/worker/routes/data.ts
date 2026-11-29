@@ -229,8 +229,11 @@ export function registerDataRoute(app: Express): void {
       // continue watching
       await db.delete(continueWatching).where(and(eq(continueWatching.userId, userId), eq(continueWatching.profileId, profileId)));
       for (const m of data.continueWatching ?? []) {
+        // episode_id is part of the primary key, so Postgres implicitly makes
+        // it NOT NULL. Movies have no episode id — use a stable sentinel
+        // instead of NULL, which would abort the whole sync after the DELETE.
         await db.insert(continueWatching).values({
-          userId, profileId, mediaId: m.id, episodeId: (m as any).episodeId ?? null,
+          userId, profileId, mediaId: m.id, episodeId: String((m as any).episodeId ?? ''),
           currentTime: (m as any).currentTime ?? 0,
           duration: (m as any).duration ?? 0,
           seasonNumber: (m as any).seasonNumber ?? null,

@@ -125,27 +125,45 @@ async function getCloudToken(): Promise<string | null> {
   }
 }
 
+function sendCloudSync(): void {
+  void getCloudToken().then((token) => {
+    if (!token) return;
+    const profiles = getProfiles();
+    const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
+    const payload = {
+      profiles,
+      activeProfileId: getActiveProfile()?.id ?? null,
+      profileData,
+      platformSettings: null,
+      onboarding: readOnboarding(),
+    };
+    fetch('/api/account/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    })
+      .then((res) => {
+        if (!res.ok) console.warn(`Cloud sync failed (${res.status})`);
+      })
+      .catch(() => {});
+  }).catch(() => {});
+}
+
 function scheduleCloudSync(): void {
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
-    getCloudToken().then((token) => {
-      if (!token) return;
-      const profiles = getProfiles();
-      const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
-      const payload = {
-        profiles,
-        activeProfileId: getActiveProfile()?.id ?? null,
-        profileData,
-        platformSettings: null,
-        onboarding: readOnboarding(),
-      };
-      fetch('/api/account/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload),
-      }).catch(() => {});
-    });
+    cloudSyncTimer = null;
+    sendCloudSync();
   }, 1500);
+}
+
+/** Send any pending sync immediately (e.g. when the page is being closed). */
+export function flushCloudSync(): void {
+  if (!cloudSyncTimer) return;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = null;
+  sendCloudSync();
 }
 
 /** Subscribers are notified so every mounted profile surface stays in sync. */

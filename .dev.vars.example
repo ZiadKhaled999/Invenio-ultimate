@@ -1,2 +1,5 @@
 #TMDB_API_KEY=
 #VITE_CLERK_PUBLISHABLE_KEY=
+# Required for authenticated data routes (/api/account/sync, /api/account/state,
+# /api/playback/position, ...). Without it every one of them returns 401.
+#CLERK_SECRET_KEY=

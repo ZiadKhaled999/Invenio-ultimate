@@ -11,6 +11,24 @@ function writeJSON(key: string, value: unknown): void {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
 }
 
+/**
+ * Merge locally saved progress with the cloud snapshot so a failed/partial
+ * sync never wipes Continue Watching. Newest `lastWatchedAt` wins per title.
+ */
+function mergeContinueWatching(local: unknown, cloud: unknown): unknown[] {
+  if (!Array.isArray(cloud) && !Array.isArray(local)) return [];
+  const byKey = new Map<string, any>();
+  for (const item of [...(Array.isArray(local) ? local : []), ...(Array.isArray(cloud) ? cloud : [])]) {
+    if (!item || !item.id) continue;
+    const key = `${item.id}|${item.episodeId ?? ''}`;
+    const existing = byKey.get(key);
+    if (!existing || Number(item.lastWatchedAt ?? 0) >= Number(existing.lastWatchedAt ?? 0)) {
+      byKey.set(key, item);
+    }
+  }
+  return [...byKey.values()];
+}
+
 export async function hydrateFromCloud(getToken: () => Promise<string | null>): Promise<boolean> {
   try {
     const token = await getToken();
@@ -35,14 +53,29 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
       }));
       writeJSON(PROFILES_KEY, profiles);
       if (state.activeProfileId) {
-        localStorage.setItem(ACTIVE_KEY, state.activeProfileId);
+        // Every other profile key is JSON — getActiveProfile() JSON.parses it.
+        writeJSON(ACTIVE_KEY, state.activeProfileId);
       }
     }
 
     // Per-profile data
     if (state.profileData) {
       for (const [pid, data] of Object.entries(state.profileData as any)) {
-        writeJSON(`${DATA_PREFIX}${pid}`, data);
+        const key = `${DATA_PREFIX}${pid}`;
+        let next = data;
+        if (data && typeof data === 'object') {
+          try {
+            const local = JSON.parse(localStorage.getItem(key) || 'null');
+            if (local && typeof local === 'object') {
+              next = {
+                ...local,
+                ...data,
+                continueWatching: mergeContinueWatching((local as any).continueWatching, (data as any).continueWatching),
+              };
+            }
+          } catch { /* ignore malformed local state */ }
+        }
+        writeJSON(key, next);
       }
     }
 

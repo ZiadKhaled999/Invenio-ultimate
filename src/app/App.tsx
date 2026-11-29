@@ -22,6 +22,7 @@ import { useAnalytics } from './hooks/useAnalytics.js';import {
   getAudience,
   setActiveProfile,
   setCloudTokenProvider,
+  flushCloudSync,
   type Profile,
 } from './lib/profiles.js';
 import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
@@ -91,6 +92,14 @@ export function App() {
       setSettingsVersion(v => v + 1);
     });
     return unsubscribe;
+  }, []);
+
+  // The player writes progress every few seconds; make sure the last pending
+  // write reaches the database even if the tab is closed immediately after.
+  useEffect(() => {
+    const flush = () => flushCloudSync();
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
   }, []);
 
   // Everything the signed-in user sees is gated by this profile's maturity.

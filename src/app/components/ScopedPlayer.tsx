@@ -6,6 +6,11 @@ interface ScopedPlayerProps {
   embedUrl: string;
   onClose?: () => void;
   onLoad?: () => void;
+  /** Saved position in seconds; sent to the player once it reports ready. */
+  initialPosition?: number;
+  onTime?: (seconds: number) => void;
+  onDuration?: (seconds: number) => void;
+  onEnded?: () => void;
 }
 
 // Allowlist lives in src/shared/embed-hosts.ts (single source of truth shared
@@ -27,12 +32,29 @@ export const BlockedEmbed: React.FC<{ url: string; onClose?: () => void }> = ({ 
   </div>
 );
 
-export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, onLoad }) => {
+export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
+  embedUrl,
+  onClose,
+  onLoad,
+  initialPosition = 0,
+  onTime,
+  onDuration,
+  onEnded,
+}) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const autoFullscreenAttemptedRef = useRef(false);
+  const seekSentRef = useRef(false);
+  const initialPositionRef = useRef(initialPosition);
+  initialPositionRef.current = initialPosition;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onTimeRef = useRef(onTime);
+  onTimeRef.current = onTime;
+  const onDurationRef = useRef(onDuration);
+  onDurationRef.current = onDuration;
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
 
   const allowed = isAllowedEmbedUrl(embedUrl);
 
@@ -78,6 +100,51 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, o
         /* noop */
       }
     };
+  }, []);
+
+  // A new embed URL (e.g. next episode) gets its own resume seek.
+  useEffect(() => {
+    seekSentRef.current = false;
+  }, [embedUrl]);
+
+  // BingeAPI exposes a postMessage API: commands in, playback events out.
+  // This is the only way to get an exact position out of a cross-origin embed.
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || data.source !== 'bingeapi_player') return;
+      try {
+        const host = new URL(event.origin).hostname.toLowerCase();
+        if (host !== 'bingeapi.st' && !host.endsWith('.bingeapi.st')) return;
+      } catch {
+        return;
+      }
+
+      const info = typeof data.info === 'number' ? data.info : null;
+
+      // Commands sent before the player loads are dropped — wait for the
+      // first duration/time event, then seek once for this embed.
+      if (!seekSentRef.current && (data.event === 'duration' || data.event === 'time')) {
+        seekSentRef.current = true;
+        const seconds = initialPositionRef.current;
+        if (seconds > 0) {
+          try {
+            iframeRef.current?.contentWindow?.postMessage(
+              { source: 'bingeapi_player_command', command: 'seek', value: seconds },
+              '*'
+            );
+          } catch {
+            /* noop */
+          }
+        }
+      }
+
+      if (data.event === 'time' && info !== null) onTimeRef.current?.(info);
+      else if (data.event === 'duration' && info !== null) onDurationRef.current?.(info);
+      else if (data.event === 'ended') onEndedRef.current?.();
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
   }, []);
 
   if (!allowed) {
