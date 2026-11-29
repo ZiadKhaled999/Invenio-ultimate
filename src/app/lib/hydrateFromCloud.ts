@@ -78,7 +78,7 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
     if (Array.isArray(state.notes)) {
       const grouped = new Map<string, Note[]>();
       for (const note of state.notes as Note[]) {
-        if (!note?.profileId || !note?.mediaId) continue;
+        if (!note?.profileId || !note?.mediaId || !note.content?.trim()) continue;
         const key = `${note.profileId}\u0000${note.mediaId}`;
         if (!grouped.has(key)) grouped.set(key, []);
         grouped.get(key)!.push(note);

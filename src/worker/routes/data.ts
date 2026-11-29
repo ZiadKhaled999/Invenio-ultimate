@@ -56,6 +56,8 @@ export function registerDataRoute(app: Express): void {
     const watchedEpisodeRows = await db.select().from(watchedEpisodes).where(eq(watchedEpisodes.userId, userId));
     const notInterestedRows = await db.select().from(notInterested).where(eq(notInterested.userId, userId));
     const positionRows = await db.select().from(playbackPositions).where(eq(playbackPositions.userId, userId));
+    // Drop empty notes so drafts never accumulate in the database.
+    await db.delete(notes).where(and(eq(notes.userId, userId), eq(notes.content, '')));
     const noteRows = await db.select().from(notes).where(eq(notes.userId, userId));
 
     const profileData: Record<string, ProfileData> = {};
@@ -512,6 +514,14 @@ export function registerDataRoute(app: Express): void {
     if (!body.profileId || !body.mediaId) return res.status(400).json({ error: 'profileId and mediaId required' });
     const db = getDb();
     const content = String(body.content ?? '');
+
+    // Empty notes are never stored. If an existing note is cleared, remove it.
+    if (!content.trim()) {
+      if (body.id) {
+        await db.delete(notes).where(and(eq(notes.id, body.id), eq(notes.userId, userId)));
+      }
+      return res.json({ ok: true, note: null });
+    }
 
     if (body.id) {
       const [updated] = await db.update(notes).set({ content, updatedAt: new Date() })

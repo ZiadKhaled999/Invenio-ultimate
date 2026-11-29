@@ -75,28 +75,22 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
   // Load this title's notes when the sheet opens.
   useEffect(() => {
     if (!isOpen || !profileId || !media?.id) return;
-    const local = getLocalNotes(profileId, media.id);
+    const stored = getLocalNotes(profileId, media.id);
+    // Empty notes are never kept — locally or in the database.
+    const emptyRealNotes = stored.filter((n) => !n.id.startsWith('local-') && !n.content?.trim());
+    for (const note of emptyRealNotes) void deleteNoteRemote(getToken, note.id);
+    const local = stored.filter((n) => n.content?.trim());
     if (local.length > 0) {
       setNotes(local);
       setActiveId(local[0].id);
       setDraft(local[0].content);
+      saveLocalNotes(profileId, media.id, local);
       return;
     }
     const fresh = makeLocalNote(profileId, media.id);
     setNotes([fresh]);
     setActiveId(fresh.id);
     setDraft('');
-    void (async () => {
-      const saved = await saveNoteRemote(getToken, { profileId, mediaId: media.id, content: '' });
-      const note = saved ?? fresh;
-      setNotes((prev) => {
-        if (!prev.some((n) => n.id === fresh.id)) return prev;
-        const next = prev.map((n) => (n.id === fresh.id ? note : n));
-        saveLocalNotes(profileId, media.id, next);
-        return next;
-      });
-      setActiveId((prev) => (prev === fresh.id ? note.id : prev));
-    })();
   }, [isOpen, profileId, media?.id, getToken]);
 
   const activeNote = useMemo(
@@ -111,6 +105,26 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
     if (!current || current.content === draft) return;
     setSaving(true);
     const timer = setTimeout(async () => {
+      // Clearing a note deletes it instead of storing an empty row.
+      if (!draft.trim()) {
+        if (!current.id.startsWith('local-')) void deleteNoteRemote(getToken, current.id);
+        const remaining = notesRef.current.filter((n) => n.id !== activeId && n.content?.trim());
+        let nextActive: string;
+        if (remaining.length > 0) {
+          nextActive = remaining[0].id;
+        } else {
+          const fresh = makeLocalNote(profileId, media.id);
+          remaining.push(fresh);
+          nextActive = fresh.id;
+        }
+        setNotes(remaining);
+        setActiveId(nextActive);
+        setDraft('');
+        saveLocalNotes(profileId, media.id, remaining);
+        setSaving(false);
+        return;
+      }
+
       const saved = await saveNoteRemote(getToken, {
         profileId,
         mediaId: media.id,
@@ -143,17 +157,8 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
     setActiveId(fresh.id);
     setDraft('');
     setEditing(true);
-    void (async () => {
-      const saved = await saveNoteRemote(getToken, { profileId, mediaId: media.id, content: '' });
-      const note = saved ?? fresh;
-      setNotes((prev) => {
-        if (!prev.some((n) => n.id === fresh.id)) return prev;
-        const next = prev.map((n) => (n.id === fresh.id ? note : n));
-        saveLocalNotes(profileId, media.id, next);
-        return next;
-      });
-      setActiveId((prev) => (prev === fresh.id ? note.id : prev));
-    })();
+    // New notes stay local and unsaved until the user actually writes something.
+    saveLocalNotes(profileId, media.id, [fresh, ...notesRef.current.filter((n) => n.content?.trim())]);
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -237,11 +242,21 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             onClick={onClose}
           />
 
-          {/* Header — title only, no logo, no red label */}
-          <div className="flex items-center gap-4 px-5 sm:px-8 pt-4 pb-3 border-b border-white/10 shrink-0">
-            <h2 className="flex-1 min-w-0 text-base sm:text-xl font-black text-white font-['Outfit'] tracking-tight truncate">
-              Break down your thoughts for {media.title}
+          {/* Header — brand line + fitted title poster, no logo/red label/title word */}
+          <div className="flex items-center gap-3 px-5 sm:px-8 pt-4 pb-3 border-b border-white/10 shrink-0">
+            <h2 className="flex-1 min-w-0 text-base sm:text-xl font-black text-white font-['Outfit'] tracking-tight">
+              Break down your thoughts for
             </h2>
+            {(media.poster || media.banner) && (
+              <div className="h-12 w-12 shrink-0 rounded-xl border border-white/20 bg-white/5 p-1">
+                <img
+                  src={media.poster || media.banner}
+                  alt={media.title}
+                  className="h-full w-full object-contain rounded-lg"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            )}
             <button
               onClick={onClose}
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-zinc-100 hover:text-white transition-all active:scale-95 shrink-0"
@@ -251,36 +266,15 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             </button>
           </div>
 
-          {/* Toolbar row */}
-          <div className="flex items-center gap-1 px-5 sm:px-8 py-2 border-b border-white/10 shrink-0 overflow-x-auto scrollbar-none">
-            {tools.map(({ label, icon: Icon, run }) => (
-              <button
-                key={label}
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={run}
-                title={label}
-                aria-label={label}
-                className="shrink-0 w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-100 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
-              >
-                <Icon className="w-4 h-4" />
-              </button>
-            ))}
-            <span className={`ml-auto shrink-0 flex items-center gap-1 text-[11px] ${saving ? 'text-amber-200' : 'text-emerald-300'}`}>
-              {saving ? <Clock className="w-3 h-3 animate-pulse" /> : <Check className="w-3 h-3" />}
-              {saving ? 'Saving…' : 'Saved'}
-            </span>
-          </div>
-
-          {/* Two sides: minimal vertical notes history + one shared editor/preview area */}
-          <div className="flex flex-1 min-h-0">
-            {/* Left: notes history */}
-            <div className="w-32 sm:w-52 shrink-0 overflow-y-auto scrollbar-none border-r border-white/10 p-2.5 sm:p-3 flex flex-col gap-1.5">
+          {/* Two sides on desktop; on mobile the notes rail sits directly under the header */}
+          <div className="flex flex-1 min-h-0 flex-col md:flex-row md:h-[300px]">
+            {/* Notes history — fixed height, always scrollable */}
+            <div className="order-1 md:order-none shrink-0 h-[84px] w-full md:h-full md:w-52 overflow-x-auto md:overflow-y-auto scrollbar-none border-b md:border-b-0 md:border-r border-white/10 p-2.5 md:p-3 flex flex-row md:flex-col gap-1.5">
               {notes.map((note) => (
                 <button
                   key={note.id}
                   onClick={() => selectNote(note)}
-                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`shrink-0 w-36 md:w-full flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
                     note.id === activeId
                       ? 'bg-white/20 border-white/30 text-white'
                       : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
@@ -292,23 +286,47 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
               ))}
             </div>
 
-            {/* Right: same area for writing and instant preview */}
-            <div
-              className="flex-1 min-w-0 relative cursor-text"
-              onClick={() => { if (!editing) { setEditing(true); requestAnimationFrame(() => textareaRef.current?.focus()); } }}
-            >
-              <textarea
-                ref={textareaRef}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onFocus={() => setEditing(true)}
-                onBlur={() => setEditing(false)}
-                spellCheck={false}
-                placeholder="Write your breakdown in Markdown…"
-                className={`absolute inset-0 w-full h-full resize-none bg-transparent focus:outline-none p-5 sm:p-6 text-sm sm:text-base leading-[1.85] text-zinc-50 placeholder:text-zinc-400 font-mono ${editing ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-              />
-              <div className={`absolute inset-0 overflow-y-auto scrollbar-none p-5 sm:p-6 text-sm sm:text-base leading-[1.85] text-zinc-50 font-['Plus_Jakarta_Sans',sans-serif] ${editing ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-                <MarkdownPreview content={draft} emptyLabel="Your notes will appear here as you write." />
+            {/* Main area: toolbar + one shared writing/preview surface */}
+            <div className="order-2 md:order-none flex-1 min-h-[260px] md:min-h-0 md:h-full flex flex-col">
+              {/* Toolbar row */}
+              <div className="flex items-center gap-1 px-4 sm:px-6 py-2 border-b border-white/10 shrink-0 overflow-x-auto scrollbar-none">
+                {tools.map(({ label, icon: Icon, run }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={run}
+                    title={label}
+                    aria-label={label}
+                    className="shrink-0 w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-100 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                  >
+                    <Icon className="w-4 h-4" />
+                  </button>
+                ))}
+                <span className={`ml-auto shrink-0 flex items-center gap-1 text-[11px] ${saving ? 'text-amber-200' : 'text-emerald-300'}`}>
+                  {saving ? <Clock className="w-3 h-3 animate-pulse" /> : <Check className="w-3 h-3" />}
+                  {saving ? 'Saving…' : 'Saved'}
+                </span>
+              </div>
+
+              {/* Same place for writing and instant preview */}
+              <div
+                className="relative flex-1 min-h-0 cursor-text"
+                onClick={() => { if (!editing) { setEditing(true); requestAnimationFrame(() => textareaRef.current?.focus()); } }}
+              >
+                <textarea
+                  ref={textareaRef}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onFocus={() => setEditing(true)}
+                  onBlur={() => setEditing(false)}
+                  spellCheck={false}
+                  placeholder="Write your breakdown in Markdown…"
+                  className={`absolute inset-0 w-full h-full resize-none bg-transparent focus:outline-none p-5 sm:p-6 text-sm sm:text-base leading-[1.85] text-zinc-50 placeholder:text-zinc-400 font-mono ${editing ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                />
+                <div className={`absolute inset-0 overflow-y-auto scrollbar-none p-5 sm:p-6 text-sm sm:text-base leading-[1.85] text-zinc-50 font-['Plus_Jakarta_Sans',sans-serif] ${editing ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                  <MarkdownPreview content={draft} emptyLabel="Your notes will appear here as you write." />
+                </div>
               </div>
             </div>
           </div>
