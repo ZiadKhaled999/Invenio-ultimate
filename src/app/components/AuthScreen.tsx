@@ -4,7 +4,7 @@ import { PosterWall } from './PosterWall.js';
 import { useSignIn, useSignUp } from '@clerk/react/legacy';
 import { AUTH_NOT_CONFIGURED_MESSAGE, isClerkEnabled } from '../lib/clerk.js';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, Info, ChevronLeft, ChevronRight, Tv, Globe, Languages, Baby } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw, X, ArrowRight, ChevronLeft, ChevronRight, Tv, Globe, Languages, Baby } from 'lucide-react';
 import { TastePicker } from './TastePicker.js';
 import { ContentRegionPicker } from './ContentRegionPicker.js';
 import { regionOfCountry } from '../lib/countries.js';
@@ -73,7 +73,7 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
-  const [view, setView] = useState<View>('landing');
+  const [view, setView] = useState<View>('signup');
   const [landingEmail, setLandingEmail] = useState('');
 
   return (
@@ -172,68 +172,56 @@ function GlassmorphismErrorModal({
 
   return (
     <div
-      className="fixed inset-0 z-[160] bg-black/70 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 animate-fadeIn select-none"
+      className="fixed inset-0 z-[160] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-fadeIn select-none"
       onClick={onClose}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 12 }}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 12 }}
+        exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md bg-slate-950/80 backdrop-blur-2xl border border-white/15 rounded-3xl p-6 sm:p-7 shadow-[0_24px_70px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.18)] flex flex-col gap-5 text-center items-center overflow-hidden"
+        className="relative w-full max-w-md bg-black/25 backdrop-blur-sm border border-white/5 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col gap-4 text-left overflow-hidden select-text"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Ambient atmospheric glows */}
-        <div className="absolute -top-24 -left-20 w-56 h-56 bg-red-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -right-20 w-56 h-56 bg-slate-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Close button */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 hover:border-white/25 text-slate-400 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95 z-20"
-          aria-label="Close notification"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
         {/* Title */}
-        <div className="space-y-1 relative z-10 text-center w-full pt-1">
-          <h3 className="text-xl font-bold font-['Plus_Jakarta_Sans',sans-serif] text-white tracking-tight">
-            {heading}
-          </h3>
-          <p className="text-xs text-slate-400 font-medium">
-            Review details below to continue
-          </p>
-        </div>
-
-        {/* Structured Message Panel */}
-        <div className="w-full bg-white/[0.04] border border-white/[0.08] backdrop-blur-md rounded-2xl p-4 text-left space-y-1.5 relative z-10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase text-slate-400">
-            <Info className="w-3.5 h-3.5 text-red-400" />
-            <span>Message</span>
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <span className="text-zinc-500 uppercase tracking-widest text-[9px] block">Alert</span>
+            <h3 className="text-lg font-bold font-['Plus_Jakarta_Sans',sans-serif] text-zinc-100 tracking-tight">
+              {heading}
+            </h3>
           </div>
-          <p className="text-sm text-slate-200 leading-relaxed font-normal">
-            {error}
-          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 hover:border-white/20 text-zinc-400 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95 shrink-0"
+            aria-label="Close notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* Duplicate account recommendation banner */}
+        {/* Message */}
+        <p className="text-sm text-zinc-200 leading-relaxed font-normal">
+          {error}
+        </p>
+
+        {/* Duplicate account recommendation */}
         {isDuplicate && (
-          <div className="w-full bg-amber-500/[0.08] border border-amber-500/20 rounded-xl p-3 flex items-start gap-2.5 text-left text-xs text-amber-200/90 leading-relaxed relative z-10">
-            <span className="font-semibold text-amber-300 shrink-0">Tip:</span>
-            <span>You already have an account with this email. Sign in to continue or use another email.</span>
+          <div className="text-xs text-amber-200/90 leading-relaxed">
+            <span className="font-semibold text-amber-300">Tip: </span>
+            You already have an account with this email. Sign in to continue or use another email.
           </div>
         )}
 
         {/* Action Buttons */}
-        <div className="w-full relative z-10">
+        <div className="w-full pt-1">
           {actionLabel && onAction ? (
             <div className="flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
                 onClick={onAction}
-                className="flex-1 py-3 px-4 bg-gradient-to-r from-[#E50914] to-[#C11119] hover:from-[#f40d1a] hover:to-[#d0131c] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-[0_4px_20px_rgba(229,9,20,0.4)] transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 px-4 bg-[#E50914] hover:bg-[#C11119] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-[0_4px_20px_rgba(229,9,20,0.35)] transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span>{actionLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -241,7 +229,7 @@ function GlassmorphismErrorModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="py-3 px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 hover:border-white/20 text-slate-200 font-semibold text-xs uppercase tracking-wider rounded-xl transition-all active:scale-[0.98] cursor-pointer"
+                className="py-2.5 px-4 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-zinc-200 font-semibold text-xs uppercase tracking-wider rounded-xl transition-all active:scale-[0.98] cursor-pointer"
               >
                 Use another email
               </button>
@@ -250,7 +238,7 @@ function GlassmorphismErrorModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-3 px-4 bg-[#E50914] hover:bg-[#C11119] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-[0_4px_20px_rgba(229,9,20,0.35)] transition-all active:scale-[0.98] cursor-pointer"
+              className="w-full py-2.5 px-4 bg-[#E50914] hover:bg-[#C11119] text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-[0_4px_20px_rgba(229,9,20,0.35)] transition-all active:scale-[0.98] cursor-pointer"
             >
               Try Again
             </button>
@@ -1132,7 +1120,7 @@ function SignupFlowView({
   const setActive = legacySignUpActive || clerk.setActive;
   const { isSignedIn } = useUser();
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(4);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState(initialEmail);
