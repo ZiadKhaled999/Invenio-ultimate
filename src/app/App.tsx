@@ -21,6 +21,7 @@ import { useAnalytics } from './hooks/useAnalytics.js';import {
   getActiveProfile,
   getAudience,
   setActiveProfile,
+  setCloudTokenProvider,
   type Profile,
 } from './lib/profiles.js';
 import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
@@ -66,14 +67,21 @@ export function App() {
 
   // One-time migration of legacy localStorage state into Neon.
   useEffect(() => {
-    if (!authReady || !isSignedIn) return;
+    if (!authReady || !isSignedIn) {
+      setCloudTokenProvider(null);
+      return;
+    }
     const getToken = async () => (await clerk.session?.getToken()) ?? null;
+    // Profile/localStorage writes debounce a cloud sync; give them a real
+    // Clerk token source instead of relying on the global window.Clerk object.
+    setCloudTokenProvider(getToken);
     (async () => {
       await runMigrationIfNeeded(isSignedIn, clerk.user, getToken);
       await hydrateFromCloud(getToken);
       // refresh React state from hydrated cache
       setActiveProfileState(getActiveProfile());
     })();
+    return () => setCloudTokenProvider(null);
   }, [authReady, isSignedIn, clerk]);  const [showSettings, setShowSettings] = useState<boolean>(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
 

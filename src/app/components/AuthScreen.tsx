@@ -73,7 +73,7 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
-  const [view, setView] = useState<View>('signup');
+  const [view, setView] = useState<View>('landing');
   const [landingEmail, setLandingEmail] = useState('');
 
   return (
@@ -1120,7 +1120,7 @@ function SignupFlowView({
   const setActive = legacySignUpActive || clerk.setActive;
   const { isSignedIn } = useUser();
 
-  const [step, setStep] = useState(4);
+  const [step, setStep] = useState(0);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState(initialEmail);

@@ -212,6 +212,16 @@ export const HomeRoute: React.FC<HomeProps> = ({
 
   const isAllView = selectedProvider === 'all';
 
+  // Only show Continue Watching for titles the user opened but did not finish.
+  const activeContinueWatching = useMemo(
+    () => continueWatching.filter((item) => {
+      const currentTime = (item as any).currentTime ?? 0;
+      const duration = (item as any).duration ?? 0;
+      return !(duration > 0 && currentTime / duration >= 0.9);
+    }),
+    [continueWatching]
+  );
+
   const visibleRows = useMemo(
     () => {
       const defs = isKids ? kidsHomeRowsDefs : homeRowsDefs;
@@ -341,12 +351,12 @@ export const HomeRoute: React.FC<HomeProps> = ({
         />
       )}
 
-      {/* Continue Watching Row - per profile */}
-      {isAllView && continueWatching.length > 0 && (
+      {/* Continue Watching Row — only unfinished titles, before Upcoming Releases */}
+      {isAllView && activeContinueWatching.length > 0 && (
         <MultiStyleRow
           title={t('home.continue_watching')}
           type="continue"
-          items={continueWatching}
+          items={activeContinueWatching}
           onPlay={onPlay}
           onOpenDetails={onOpenDetails}
           onToggleWatchlist={onToggleWatchlist}

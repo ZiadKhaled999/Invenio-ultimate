@@ -22,6 +22,7 @@ import {
 import type { StreamInfo, MediaItem, Episode, MediaDetails } from '../types.js';
 import { fetchDetails, fetchStreams } from '../lib/api.js';
 import { saveWatchProgress } from '../../utils/storage.js';
+import { episodeKeyFor, resumeKeyFor } from '../lib/playbackKeys.js';
 import { getProfileData, saveProfileData, type ProfileData } from '../lib/profiles.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScopedPlayer } from './ScopedPlayer.js';
@@ -62,6 +63,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const netErrRef = useRef(0);
   const reqSeqRef = useRef(0);
   const lastSaveRef = useRef(0);
+  const watchedMarkedRef = useRef(false);
   const [needsGesture, setNeedsGesture] = useState(false);
 
   const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
@@ -170,10 +172,44 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   }, [activeStream, isUseProxy, isIframe]);
 
   // Stable resume key per provider/media/episode (not per URL, which churns).
-  const resumeKey = useMemo(() => {
-    const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
-    return `pos_${media.provider}_${media.id}_${epNum}`;
-  }, [media.provider, media.id, activeEpisode]);
+  const episodeNumber = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
+  const resumeKey = useMemo(
+    () => resumeKeyFor(media.provider, media.id, episodeNumber),
+    [media.provider, media.id, episodeNumber]
+  );
+
+  /** Mark the title/episode as watched once playback reaches completion. */
+  const markWatchedIfNeeded = (progress: number) => {
+    if (!profileId || watchedMarkedRef.current || progress < 0.9) return;
+    watchedMarkedRef.current = true;
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+        void fetch('/api/details/watched-title', {
+          method: 'POST', headers,
+          body: JSON.stringify({ profileId, mediaId: media.id, watched: true }),
+        }).catch(() => {});
+        if (activeEpisode?.id) {
+          void fetch('/api/details/watched-episode', {
+            method: 'POST', headers,
+            body: JSON.stringify({ profileId, episodeKey: activeEpisode.id, watched: true }),
+          }).catch(() => {});
+        }
+      } catch { /* best effort */ }
+    })();
+
+    // Completed items must not reappear in the Continue Watching row.
+    try {
+      const profileData = getProfileData(profileId);
+      const remaining = (profileData.continueWatching || []).filter(
+        (item) => item.id !== media.id || Boolean(activeEpisode?.id && (item as ContinueWatchingItem).episodeId !== activeEpisode?.id)
+      );
+      saveProfileData(profileId, { ...profileData, continueWatching: remaining });
+    } catch { /* ignore */ }
+    try { localStorage.removeItem(resumeKey); } catch { /* ignore */ }
+  };
 
   // Timeout-based fallback for iframe streams (can't detect errors cross-origin).
   // 8s grace once the URL changes; cancelled as soon as the iframe reports load.
@@ -515,7 +551,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           fetch('/api/playback/position', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ profileId, mediaId: media.id, episodeKey: resumeKey, position: cur }),
+            body: JSON.stringify({
+              profileId,
+              mediaId: media.id,
+              episodeKey: episodeKeyFor(media.provider, media.id, episodeNumber),
+              position: cur,
+            }),
           }).catch(() => {});
         }).catch(() => {});
       }
@@ -529,12 +570,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         epNum
       );
 
-      // Save to profile's continueWatching
-      if (profileId) {
+      // Save to profile's continueWatching only while the title is unfinished.
+      if (profileId && cur / dur < 0.9) {
         try {
           const profileData: ProfileData = getProfileData(profileId);
           const continueWatching = (profileData.continueWatching || []) as ContinueWatchingItem[];
-          
+
           // Create the continue watching item with progress info
           const cwItem: ContinueWatchingItem = {
             ...media,
@@ -550,16 +591,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           const filtered = continueWatching.filter(
             (item) => item.id !== media.id || (activeEpisode?.id && item.episodeId !== activeEpisode?.id)
           );
-          
+
           // Add to front
           const updated = [cwItem, ...filtered].slice(0, 20);
-          
+
           saveProfileData(profileId, { ...profileData, continueWatching: updated });
         } catch (e) {
           console.warn('Failed to save continue watching to profile:', e);
         }
       }
     }
+
+    markWatchedIfNeeded(cur / dur);
   };
 
   const handleGesturePlay = () => {
@@ -659,6 +702,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               crossOrigin="anonymous"
               poster={media.banner || media.poster}
               onTimeUpdate={handleTimeUpdate}
+              onEnded={() => markWatchedIfNeeded(1)}
               className="w-full h-full object-contain bg-black focus:outline-none"
             >
               {activeStream?.subtitles?.map((sub, sIdx) => (

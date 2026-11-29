@@ -1,176 +1,128 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 interface BiographySheetProps {
   isOpen: boolean;
   onClose: () => void;
+  name?: string;
   biography: string;
 }
 
-/* ---------- tiny markdown renderer (no extra deps) ---------- */
-
-const renderInline = (text: string): React.ReactNode[] => {
+/* ----------------------------- tiny markdown renderer ----------------------------- */
+/** Inline markdown → React nodes. Everything is built as text/elements, never HTML. */
+function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
-  let key = 0;
 
-  while ((match = pattern.exec(text)) !== null) {
+  while ((match = pattern.exec(text))) {
     if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
     const token = match[0];
-
+    const key = `${keyPrefix}-${match.index}`;
     if (token.startsWith('**')) {
-      nodes.push(<strong key={key++} className="font-bold text-white">{token.slice(2, -2)}</strong>);
+      nodes.push(<strong key={key} className="font-bold text-white">{token.slice(2, -2)}</strong>);
     } else if (token.startsWith('`')) {
       nodes.push(
-        <code key={key++} className="px-1.5 py-0.5 rounded-md bg-white/10 text-rose-300 font-mono text-[0.9em]">
+        <code key={key} className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.9em] text-white">
           {token.slice(1, -1)}
-        </code>,
+        </code>
       );
     } else if (token.startsWith('[')) {
-      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-      if (linkMatch) {
+      const split = token.indexOf('](');
+      const label = token.slice(1, split);
+      const href = token.slice(split + 2, -1);
+      if (/^https?:\/\//i.test(href)) {
         nodes.push(
-          <a
-            key={key++}
-            href={linkMatch[2]}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[#00d2ff] underline decoration-[#00d2ff]/40 underline-offset-2 hover:text-white transition-colors"
-          >
-            {linkMatch[1]}
-          </a>,
+          <a key={key} href={href} target="_blank" rel="noreferrer" className="text-[#00d2ff] underline underline-offset-2">
+            {label}
+          </a>
         );
       } else {
-        nodes.push(token);
+        nodes.push(label);
       }
     } else {
-      nodes.push(<em key={key++} className="italic text-zinc-100">{token.slice(1, -1)}</em>);
+      nodes.push(<em key={key} className="italic">{token.slice(1, -1)}</em>);
     }
-
     lastIndex = match.index + token.length;
   }
-
   if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
   return nodes;
-};
+}
 
-const MarkdownBody: React.FC<{ source: string }> = ({ source }) => {
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
-  const blocks: React.ReactNode[] = [];
-  const paragraph: string[] = [];
-  let key = 0;
-  let firstParagraph = true;
+type MdBlock =
+  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'quote'; text: string }
+  | { kind: 'hr' }
+  | { kind: 'code'; text: string };
 
-  const flushParagraph = () => {
-    if (paragraph.length === 0) return;
-    const lead = firstParagraph;
-    firstParagraph = false;
-    blocks.push(
-      <p
-        key={key++}
-        className={`font-['Archivo_Black',sans-serif] font-normal leading-[1.9] tracking-normal text-zinc-100/90 ${
-          lead ? 'text-[16px] sm:text-[17px] text-white' : 'text-[15px] sm:text-[16px]'
-        }`}
-      >
-        {renderInline(paragraph.join(' '))}
-      </p>,
-    );
-    paragraph.length = 0;
-  };
+function parseMarkdown(md: string): MdBlock[] {
+  const lines = md.replace(/\r\n/g, '\n').split('\n');
+  const blocks: MdBlock[] = [];
+  let i = 0;
 
-  for (let i = 0; i < lines.length; i++) {
+  while (i < lines.length) {
     const line = lines[i];
+    if (!line.trim()) { i++; continue; }
 
-    if (!line.trim()) {
-      flushParagraph();
+    if (line.trim() === '---') { blocks.push({ kind: 'hr' }); i++; continue; }
+
+    if (line.trim().startsWith('```')) {
+      const code: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith('```')) { code.push(lines[i]); i++; }
+      i++;
+      blocks.push({ kind: 'code', text: code.join('\n') });
       continue;
     }
 
-    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    const heading = line.match(/^(#{1,3})\s+(.*)$/);
     if (heading) {
-      flushParagraph();
-      const level = heading[1].length;
-      const className =
-        level === 1
-          ? 'text-2xl sm:text-3xl font-black text-white font-[\'Outfit\'] tracking-tight'
-          : level === 2
-            ? 'text-xl sm:text-2xl font-black text-white font-[\'Outfit\'] tracking-tight'
-            : level === 3
-              ? 'text-lg font-black text-white font-[\'Outfit\'] tracking-tight'
-              : 'text-base font-black text-white font-[\'Outfit\'] tracking-tight';
-      blocks.push(React.createElement(`h${level}`, { key: key++, className }, renderInline(heading[2])));
+      blocks.push({ kind: 'heading', level: heading[1].length as 1 | 2 | 3, text: heading[2] });
+      i++;
       continue;
     }
 
-    if (/^(\*\*\*|---|___)\s*$/.test(line.trim())) {
-      flushParagraph();
-      blocks.push(<hr key={key++} className="border-white/15 my-1" />);
+    if (/^\s*([-*+]\s+|\d+\.\s+)/.test(line)) {
+      const ordered = /^\s*\d+\.\s+/.test(line);
+      const items: string[] = [];
+      while (i < lines.length && /^\s*([-*+]\s+|\d+\.\s+)/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*([-*+]\s+|\d+\.\s+)/, ''));
+        i++;
+      }
+      blocks.push({ kind: 'list', ordered, items });
       continue;
     }
 
-    if (/^>\s?/.test(line)) {
-      flushParagraph();
+    if (line.trimStart().startsWith('> ')) {
       const quote: string[] = [];
-      while (i < lines.length && /^>\s?/.test(lines[i])) {
-        quote.push(lines[i].replace(/^>\s?/, ''));
+      while (i < lines.length && lines[i].trimStart().startsWith('> ')) {
+        quote.push(lines[i].trimStart().slice(2));
         i++;
       }
-      i--;
-      blocks.push(
-        <blockquote
-          key={key++}
-          className="border-l-2 border-[#E50914]/60 pl-4 italic text-zinc-200 font-['Archivo_Black',sans-serif] font-normal text-[15px] sm:text-[16px] leading-[1.9]"
-        >
-          {renderInline(quote.join(' '))}
-        </blockquote>,
-      );
+      blocks.push({ kind: 'quote', text: quote.join(' ') });
       continue;
     }
 
-    if (/^[-*]\s+/.test(line)) {
-      flushParagraph();
-      const items: string[] = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^[-*]\s+/, ''));
-        i++;
-      }
-      i--;
-      blocks.push(
-        <ul key={key++} className="list-disc pl-5 flex flex-col gap-1.5 font-['Archivo_Black',sans-serif] font-normal text-[15px] text-zinc-100/90 leading-[1.8] marker:text-[#E50914]">
-          {items.map((item, idx) => <li key={idx}>{renderInline(item)}</li>)}
-        </ul>,
-      );
-      continue;
+    const paragraph: string[] = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|[-*+]\s|\d+\.\s|```|---)/.test(lines[i].trim())) {
+      paragraph.push(lines[i].trim());
+      i++;
     }
-
-    if (/^\d+\.\s+/.test(line)) {
-      flushParagraph();
-      const items: string[] = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\d+\.\s+/, ''));
-        i++;
-      }
-      i--;
-      blocks.push(
-        <ol key={key++} className="list-decimal pl-5 flex flex-col gap-1.5 font-['Archivo_Black',sans-serif] font-normal text-[15px] text-zinc-100/90 leading-[1.8] marker:text-[#E50914] marker:font-bold">
-          {items.map((item, idx) => <li key={idx}>{renderInline(item)}</li>)}
-        </ol>,
-      );
-      continue;
-    }
-
-    paragraph.push(line.trim());
+    if (paragraph.length) blocks.push({ kind: 'paragraph', text: paragraph.join(' ') });
+    else i++;
   }
+  return blocks;
+}
 
-  flushParagraph();
-  return <>{blocks}</>;
-};
-
-/* ---------- component ---------- */
-
-export const BiographySheet: React.FC<BiographySheetProps> = ({ isOpen, onClose, biography }) => {
+export const BiographySheet: React.FC<BiographySheetProps> = ({
+  isOpen,
+  onClose,
+  name,
+  biography,
+}) => {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [animateIn, setAnimateIn] = useState(false);
 
@@ -202,35 +154,24 @@ export const BiographySheet: React.FC<BiographySheetProps> = ({ isOpen, onClose,
     };
   }, [isOpen, onClose]);
 
-  const markdown = useMemo(() => {
-    const paragraphs = biography
-      .split(/\n\s*\n/)
-      .map((p) => p.replace(/\s+/g, ' ').trim())
-      .filter(Boolean);
-    const parts: string[] = ['# Biography', ''];
-    paragraphs.forEach((para, idx) => {
-      if (idx > 0) parts.push('---', '');
-      parts.push(para, '');
-    });
-    return parts.join('\n');
-  }, [biography]);
-
   if (!shouldRender) return null;
+
+  const blocks = parseMarkdown(biography || '');
 
   return (
     <div
       className={`fixed inset-0 z-[200] flex items-end md:items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] p-0 md:p-6 ${
         animateIn
-          ? 'backdrop-blur-md opacity-100 pointer-events-auto'
-          : 'backdrop-blur-none opacity-0 pointer-events-none'
+          ? 'bg-white/[0.03] backdrop-blur-2xl opacity-100 pointer-events-auto'
+          : 'bg-transparent backdrop-blur-none opacity-0 pointer-events-none'
       }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Biography"
+      aria-label={name ? `Biography of ${name}` : 'Full biography'}
     >
       <div
-        className={`relative w-full md:max-w-3xl lg:max-w-4xl max-h-[92vh] md:max-h-[86vh] flex flex-col overflow-hidden rounded-t-[2rem] md:rounded-3xl border-t md:border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_30px_80px_rgba(0,0,0,0.35)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`relative w-full md:max-w-3xl lg:max-w-4xl max-h-[92vh] md:max-h-[86vh] flex flex-col overflow-hidden rounded-t-[2rem] md:rounded-3xl border-t md:border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_20px_70px_rgba(255,255,255,0.06)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           animateIn
             ? 'opacity-100 translate-y-0 md:translate-y-0 md:scale-100'
             : 'opacity-0 translate-y-full md:translate-y-4 md:scale-[0.96]'
@@ -243,19 +184,74 @@ export const BiographySheet: React.FC<BiographySheetProps> = ({ isOpen, onClose,
           onClick={onClose}
         />
 
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-all active:scale-95 backdrop-blur-xl"
-          aria-label="Close biography"
-        >
-          <X className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
-        </button>
-
-        {/* MD preview body */}
-        <div className="flex-1 overflow-y-auto px-6 sm:px-8 md:px-10 py-8 sm:py-10 scrollbar-none">
-          <div className="flex flex-col gap-4">
-            <MarkdownBody source={markdown} />
+        {/* Header — name only, no person metadata */}
+        <div className="flex items-center gap-4 px-6 sm:px-8 pt-4 pb-4 border-b border-white/10 shrink-0">
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#E50914] font-['Outfit']">Biography</p>
+            <h2 className="text-lg sm:text-2xl font-black text-white font-['Outfit'] tracking-tight truncate">
+              {name || 'Full Biography'}
+            </h2>
           </div>
+          <button
+            onClick={onClose}
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-zinc-200 hover:text-white transition-all active:scale-95 shrink-0"
+            aria-label="Close biography"
+          >
+            <X className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+          </button>
+        </div>
+
+        {/* Markdown preview body — same font as the hero biography */}
+        <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-6 scrollbar-none font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[17px] leading-[1.85] text-zinc-100">
+          <div className="flex flex-col gap-5">
+            {blocks.map((block, idx) => {
+              const key = `block-${idx}`;
+              switch (block.kind) {
+                case 'heading': {
+                  const content = renderInline(block.text, key);
+                  const headingClass = "font-['Outfit'] font-black tracking-tight text-white text-xl sm:text-2xl";
+                  if (block.level === 1) return <h1 key={key} className={headingClass}>{content}</h1>;
+                  if (block.level === 2) return <h2 key={key} className={headingClass}>{content}</h2>;
+                  return <h3 key={key} className={headingClass}>{content}</h3>;
+                }
+                case 'list': {
+                  const items = block.items.map((t, j) => (
+                    <li key={`${key}-${j}`}>{renderInline(t, `${key}-${j}`)}</li>
+                  ));
+                  return block.ordered
+                    ? <ol key={key} className="list-decimal pl-6 flex flex-col gap-2">{items}</ol>
+                    : <ul key={key} className="list-disc pl-6 flex flex-col gap-2">{items}</ul>;
+                }
+                case 'quote':
+                  return (
+                    <blockquote key={key} className="border-l-2 border-[#E50914]/60 pl-4 text-zinc-300">
+                      {renderInline(block.text, key)}
+                    </blockquote>
+                  );
+                case 'hr':
+                  return <hr key={key} className="border-white/10" />;
+                case 'code':
+                  return (
+                    <pre key={key} className="rounded-xl bg-white/5 border border-white/10 p-4 overflow-x-auto font-mono text-sm">
+                      <code>{block.text}</code>
+                    </pre>
+                  );
+                default:
+                  return <p key={key}>{renderInline(block.text, key)}</p>;
+              }
+            })}
+            {blocks.length === 0 && <p className="text-sm text-zinc-400 italic">No biography available.</p>}
+          </div>
+        </div>
+
+        {/* Footer — close only */}
+        <div className="px-6 sm:px-8 py-4 border-t border-white/10 shrink-0 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-bold text-white transition-all active:scale-95 font-['Outfit']"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

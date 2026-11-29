@@ -3,8 +3,9 @@ import { useAuth } from '@clerk/react';
 import { UAParser } from 'ua-parser-js';
 
 export const ANALYTICS_CONSENT_KEY = 'invenio_analytics_consent';
+/** Analytics is on by default; only an explicit opt-out ("0") disables it. */
 export function hasAnalyticsConsent(): boolean {
-  try { return localStorage.getItem(ANALYTICS_CONSENT_KEY) === '1'; } catch { return false; }
+  try { return localStorage.getItem(ANALYTICS_CONSENT_KEY) !== '0'; } catch { return true; }
 }
 export function setAnalyticsConsent(value: boolean): void {
   try { localStorage.setItem(ANALYTICS_CONSENT_KEY, value ? '1' : '0'); } catch { /* ignore */ }
@@ -15,6 +16,20 @@ export function useAnalytics(profileId: string | null, screenName: string) {
   const sessionIdRef = useRef<string | null>(sessionStorage.getItem('inv_session_id'));
   const screenStartRef = useRef<number>(Date.now());
   const currentScreenRef = useRef<string>(screenName);
+
+  const postBatch = async (body: Record<string, unknown>) => {
+    if (!sessionIdRef.current) return;
+    try {
+      const token = await getToken();
+      if (!token) return;
+      await fetch('/api/analytics/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ sessionId: sessionIdRef.current, userId, profileId, ...body }),
+        keepalive: true,
+      });
+    } catch { /* analytics is best-effort */ }
+  };
 
   // Start session once
   useEffect(() => {
@@ -55,8 +70,15 @@ export function useAnalytics(profileId: string | null, screenName: string) {
         if (data?.sessionId) {
           sessionIdRef.current = data.sessionId;
           sessionStorage.setItem('inv_session_id', data.sessionId);
+          screenStartRef.current = Date.now();
+          // Emit the first screen immediately so screen_events/activity_events
+          // have a row even when the user never leaves the landing screen.
+          await postBatch({
+            screenEvents: [{ screen: currentScreenRef.current, enteredAt: screenStartRef.current }],
+            activityEvents: [{ type: 'session_start', payload: { screen: currentScreenRef.current } }],
+          });
         }
-      } catch {}
+      } catch { /* analytics is best-effort */ }
     })();
   }, []);
 
@@ -67,22 +89,10 @@ export function useAnalytics(profileId: string | null, screenName: string) {
     const prev = currentScreenRef.current;
     if (prev && prev !== screenName && sessionIdRef.current) {
       const duration = now - screenStartRef.current;
-      (async () => {
-        try {
-          const token = await getToken();
-          await fetch('/api/analytics/batch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({
-              sessionId: sessionIdRef.current,
-              userId,
-              profileId,
-              screenEvents: [{ screen: prev, enteredAt: screenStartRef.current, exitedAt: now, durationMs: duration }],
-            }),
-            keepalive: true,
-          });
-        } catch {}
-      })();
+      void postBatch({
+        screenEvents: [{ screen: prev, enteredAt: screenStartRef.current, exitedAt: now, durationMs: duration }],
+        activityEvents: [{ type: 'screen_view', payload: { screen: screenName, previousScreen: prev } }],
+      });
     }
     currentScreenRef.current = screenName;
     screenStartRef.current = now;
@@ -96,7 +106,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
       const body = JSON.stringify({ sessionId: sessionIdRef.current, endedAt: Date.now(), durationMs: Date.now() - screenStartRef.current });
       try {
         navigator.sendBeacon('/api/analytics/session/end', new Blob([body], { type: 'application/json' }));
-      } catch {}
+      } catch { /* analytics is best-effort */ }
     };
     window.addEventListener('pagehide', end);
     return () => window.removeEventListener('pagehide', end);

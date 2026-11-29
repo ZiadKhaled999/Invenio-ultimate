@@ -106,29 +106,46 @@ function writeJSON(key: string, value: unknown): void {
 }
 
 let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Clerk token source injected by App so cloud sync never depends on the
+ * global `window.Clerk` script object being present/initialised. */
+let cloudTokenProvider: (() => Promise<string | null>) | null = null;
+export function setCloudTokenProvider(provider: (() => Promise<string | null>) | null): void {
+  cloudTokenProvider = provider;
+}
+
+async function getCloudToken(): Promise<string | null> {
+  if (cloudTokenProvider) {
+    try { return await cloudTokenProvider(); } catch { return null; }
+  }
+  try {
+    const clerk = (window as any).Clerk;
+    return (await clerk?.session?.getToken?.()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function scheduleCloudSync(): void {
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
-    try {
-      const clerk = (window as any).Clerk;
-      clerk?.session?.getToken?.().then((token: string | null) => {
-        if (!token) return;
-        const profiles = getProfiles();
-        const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
-        const payload = {
-          profiles,
-          activeProfileId: getActiveProfile()?.id ?? null,
-          profileData,
-          platformSettings: null,
-          onboarding: readOnboarding(),
-        };
-        fetch('/api/account/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify(payload),
-        }).catch(() => {});
+    getCloudToken().then((token) => {
+      if (!token) return;
+      const profiles = getProfiles();
+      const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
+      const payload = {
+        profiles,
+        activeProfileId: getActiveProfile()?.id ?? null,
+        profileData,
+        platformSettings: null,
+        onboarding: readOnboarding(),
+      };
+      fetch('/api/account/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(payload),
       }).catch(() => {});
-    } catch { /* ignore */ }
+    });
   }, 1500);
 }
 

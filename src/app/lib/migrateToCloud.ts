@@ -1,6 +1,8 @@
 import { getProfiles, getActiveProfile, getProfileData, readOnboarding } from './profiles.js';
 import { getSettings } from './settings.js';
 import { hashPin } from './pin.js';
+import { episodeKeyFor } from './playbackKeys.js';
+import { getWatchHistory } from '../../utils/storage.js';
 import { useUser } from '@clerk/react';
 
 const MIGRATION_FLAG = 'invenio_migrated_v1';
@@ -56,14 +58,17 @@ export async function collectLocalState(user: any) {
     notInterested[p.id] = readStore(`invenio_not_interested:${p.id}`);
   }
 
-  // Collect any player resume positions (keys like pos_<provider>_<id>_<ep>)
+  // Derive resume positions from the watch-history records so the cloud key
+  // uses the same provider|mediaId|episode format the player writes.
   const positions: Record<string, number> = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.startsWith('pos_')) {
-      const v = localStorage.getItem(k);
-      if (v) positions[k] = Number(v);
-    }
+  for (const entry of getWatchHistory()) {
+    if (!entry?.media?.id || !Number.isFinite(entry.currentTime)) continue;
+    const key = episodeKeyFor(
+      entry.media.provider || 'tmdb',
+      entry.media.id,
+      entry.episodeNumber ?? 0
+    );
+    positions[key] = entry.currentTime;
   }
   if (profiles.length > 0) {
     playbackPositions[profiles[0].id] = positions;

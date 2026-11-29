@@ -195,6 +195,23 @@ const RowCard: React.FC<RowCardProps> = ({
   const isSaved = isInWatchlist(item.id);
   const isLandscape = type === 'landscape' || type === 'continue' || type === 'collections' || type === 'top10' || type === 'upcoming';
 
+  const currentTime = Number((item as any).currentTime ?? 0);
+  const duration = Number((item as any).duration ?? 0);
+  const progressPercent = duration > 0
+    ? Math.min(100, Math.max(0, Math.round((currentTime / duration) * 100)))
+    : 0;
+  const remainingSeconds = Math.max(0, Math.floor(duration - currentTime));
+  const remainingHours = Math.floor(remainingSeconds / 3600);
+  const remainingMinutes = Math.ceil((remainingSeconds % 3600) / 60);
+  const remainingLabel = remainingHours > 0
+    ? `${remainingHours}h ${remainingMinutes}m left`
+    : `${remainingMinutes}m left`;
+  const seasonNumber = (item as any).seasonNumber;
+  const episodeNumber = (item as any).episodeNumber;
+  const episodeLabel = seasonNumber && episodeNumber
+    ? `S${seasonNumber}:E${episodeNumber}`
+    : item.type === 'series' ? 'Series' : 'Film';
+
   return (
     <div
       onClick={() => onOpenDetails(item)}
@@ -256,7 +273,7 @@ const RowCard: React.FC<RowCardProps> = ({
         {/* Continuing Progress Bar Indicator */}
         {type === 'continue' && (
           <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-white/20 z-10">
-            <div className="bg-[#E50914] h-full w-[65%]" />
+            <div className="bg-[#E50914] h-full transition-all" style={{ width: `${progressPercent}%` }} />
           </div>
         )}
 
@@ -306,7 +323,7 @@ const RowCard: React.FC<RowCardProps> = ({
             {item.title}
           </h4>
           <span className="text-[10px] sm:text-xs font-bold text-zinc-500 uppercase tracking-widest font-mono">
-            S1:E3 · 45m left
+            {episodeLabel} · {remainingLabel}
           </span>
         </div>
       )}

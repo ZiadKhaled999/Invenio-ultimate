@@ -279,42 +279,49 @@ export function registerDataRoute(app: Express): void {
       });
     }
 
-    // details state
-    const details = body.details ?? {};
-    // ratings
-    await db.delete(ratings).where(eq(ratings.userId, userId));
-    for (const [profileId, map] of Object.entries(details.ratings ?? {})) {
-      for (const [mediaId, rating] of Object.entries(map as any)) {
-        await db.insert(ratings).values({ userId, profileId, mediaId, rating: String(rating) }).onConflictDoNothing();
+    // Details state is replaced only when the caller provides a full snapshot
+    // (one-time migration). Partial profile syncs must never wipe rows that
+    // were written by the granular /api/details/* and /api/playback/* routes.
+    const details = body.details;
+    if (details && typeof details === 'object') {
+      // ratings
+      await db.delete(ratings).where(eq(ratings.userId, userId));
+      for (const [profileId, map] of Object.entries(details.ratings ?? {})) {
+        for (const [mediaId, rating] of Object.entries(map as any)) {
+          await db.insert(ratings).values({ userId, profileId, mediaId, rating: String(rating) }).onConflictDoNothing();
+        }
       }
-    }
-    // watched titles
-    await db.delete(watchedTitles).where(eq(watchedTitles.userId, userId));
-    for (const [profileId, map] of Object.entries(details.watchedTitles ?? {})) {
-      for (const [mediaId, watched] of Object.entries(map as any)) {
-        await db.insert(watchedTitles).values({ userId, profileId, mediaId, watched: !!watched }).onConflictDoNothing();
+      // watched titles
+      await db.delete(watchedTitles).where(eq(watchedTitles.userId, userId));
+      for (const [profileId, map] of Object.entries(details.watchedTitles ?? {})) {
+        for (const [mediaId, watched] of Object.entries(map as any)) {
+          await db.insert(watchedTitles).values({ userId, profileId, mediaId, watched: !!watched }).onConflictDoNothing();
+        }
       }
-    }
-    // watched episodes
-    await db.delete(watchedEpisodes).where(eq(watchedEpisodes.userId, userId));
-    for (const [profileId, map] of Object.entries(details.watchedEpisodes ?? {})) {
-      for (const [episodeKey, watched] of Object.entries(map as any)) {
-        await db.insert(watchedEpisodes).values({ userId, profileId, episodeKey, watched: !!watched }).onConflictDoNothing();
+      // watched episodes
+      await db.delete(watchedEpisodes).where(eq(watchedEpisodes.userId, userId));
+      for (const [profileId, map] of Object.entries(details.watchedEpisodes ?? {})) {
+        for (const [episodeKey, watched] of Object.entries(map as any)) {
+          await db.insert(watchedEpisodes).values({ userId, profileId, episodeKey, watched: !!watched }).onConflictDoNothing();
+        }
       }
-    }
-    // not interested
-    await db.delete(notInterested).where(eq(notInterested.userId, userId));
-    for (const [profileId, map] of Object.entries(details.notInterested ?? {})) {
-      for (const mediaId of Object.keys(map as any)) {
-        await db.insert(notInterested).values({ userId, profileId, mediaId }).onConflictDoNothing();
+      // not interested
+      await db.delete(notInterested).where(eq(notInterested.userId, userId));
+      for (const [profileId, map] of Object.entries(details.notInterested ?? {})) {
+        for (const mediaId of Object.keys(map as any)) {
+          await db.insert(notInterested).values({ userId, profileId, mediaId }).onConflictDoNothing();
+        }
       }
-    }
-    // playback positions
-    await db.delete(playbackPositions).where(eq(playbackPositions.userId, userId));
-    for (const [profileId, map] of Object.entries(details.playbackPositions ?? {})) {
-      for (const [key, position] of Object.entries(map as any)) {
-        const [mediaId, episodeKey] = String(key).split(':');
-        await db.insert(playbackPositions).values({ userId, profileId, mediaId, episodeKey: episodeKey || '0', position: Number(position) }).onConflictDoNothing();
+      // playback positions
+      await db.delete(playbackPositions).where(eq(playbackPositions.userId, userId));
+      for (const [profileId, map] of Object.entries(details.playbackPositions ?? {})) {
+        for (const [key, position] of Object.entries(map as any)) {
+          const separator = String(key).indexOf(':');
+          if (separator < 0) continue;
+          const mediaId = String(key).slice(0, separator);
+          const episodeKey = String(key).slice(separator + 1);
+          await db.insert(playbackPositions).values({ userId, profileId, mediaId, episodeKey, position: Number(position) }).onConflictDoNothing();
+        }
       }
     }
 

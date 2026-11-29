@@ -60,12 +60,15 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
       for (const pid of Object.keys(details.notInterested ?? {})) {
         writeJSON(`invenio_not_interested:${pid}`, details.notInterested[pid] ?? {});
       }
-      // playback positions
-      for (const pid of Object.keys(details.playbackPositions ?? {})) {
-        const map = details.playbackPositions[pid] ?? {};
-        for (const [key, pos] of Object.entries(map)) {
-          const [mediaId, episodeKey] = key.split(':');
-          localStorage.setItem(`pos_${mediaId}_${episodeKey}`, String(pos));
+      // playback positions — the cloud key is `mediaId:episodeKey`, and the
+      // episodeKey already encodes provider|mediaId|episode. The player stores
+      // these as `pos_<episodeKey>`.
+      for (const map of Object.values(details.playbackPositions ?? {})) {
+        for (const [key, pos] of Object.entries(map as Record<string, unknown>)) {
+          const separator = String(key).indexOf(':');
+          if (separator < 0) continue;
+          const episodeKey = String(key).slice(separator + 1);
+          localStorage.setItem(`pos_${episodeKey}`, String(pos));
         }
       }
     }
