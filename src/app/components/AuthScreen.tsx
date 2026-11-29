@@ -2126,6 +2126,12 @@ function SignInView({
   const [code, setCode] = useState<string[]>(['', '', '', '', '', '']);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
+  // Password reset via Clerk's reset_password_email_code flow.
+  const [resetMode, setResetMode] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const codeString = code.join('');
 
   const submit = async (e: React.FormEvent) => {
@@ -2313,12 +2319,171 @@ function SignInView({
     }
   };
 
+  const handleStartReset = async () => {
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Enter your email address first so we can send a reset code.');
+      return;
+    }
+    if (!isClerkEnabled() || !signIn) {
+      setError(AUTH_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setInfoMessage(null);
+    try {
+      const si = signIn as any;
+      await si.create({ identifier: cleanEmail });
+      const factor = si.supportedFirstFactors?.find(
+        (f: any) => f.strategy === 'reset_password_email_code'
+      );
+      if (!factor?.emailAddressId) {
+        setError('Password reset is not available for this account. Use another sign-in method.');
+        return;
+      }
+      await si.prepareFirstFactor({
+        strategy: 'reset_password_email_code',
+        emailAddressId: factor.emailAddressId,
+      });
+      setResetSent(true);
+      setInfoMessage(`We sent a 6-digit reset code to ${cleanEmail}.`);
+    } catch (err: unknown) {
+      console.warn('Clerk password reset start failed:', err);
+      setError(friendlySignInError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmitReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (codeString.length !== 6) {
+      setError('Please enter the complete 6-digit reset code.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError('Your new password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('The passwords do not match.');
+      return;
+    }
+    if (!signIn) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const si = signIn as any;
+      const res = await si.attemptFirstFactor({
+        strategy: 'reset_password_email_code',
+        code: codeString,
+        password: newPassword,
+      });
+      const sessionId = res?.createdSessionId || si.createdSessionId || clerk.session?.id;
+      if (sessionId && setActive) {
+        await setActive({ session: sessionId });
+        onSuccess?.();
+      } else {
+        setError('Password was reset. Please sign in with your new password.');
+        setResetMode(false);
+        setResetSent(false);
+      }
+    } catch (err: unknown) {
+      console.warn('Clerk password reset failed:', err);
+      setError(friendlySignInError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="min-h-full bg-white flex flex-col">
       <MockHeader rightLabel="Sign Up" onRight={onSwitchToSignup} />
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:py-12 flex flex-col justify-center">
         <section className="flex flex-col space-y-6 max-w-xl mx-auto w-full">
-          {verifyingCode ? (
+          {resetMode ? (
+            /* Forgot password — reset via email code */
+            <div className="space-y-6">
+              <div className="space-y-2 text-center sm:text-left">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Account Recovery</span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Reset your password</h1>
+                <p className="text-sm text-slate-500">
+                  {resetSent
+                    ? `Enter the 6-digit code sent to ${email.trim()} and choose a new password.`
+                    : `We'll send a 6-digit reset code to ${email.trim() || 'your email address'}.`}
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmitReset} className="space-y-4 pt-2">
+                {infoMessage && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                    <p className="text-xs font-medium text-emerald-800">{infoMessage}</p>
+                  </div>
+                )}
+
+                {!resetSent ? (
+                  <button
+                    type="button"
+                    onClick={handleStartReset}
+                    disabled={loading}
+                    className="w-full py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Send reset code
+                  </button>
+                ) : (
+                  <>
+                    <OtpBoxes code={code} setCode={setCode} disabled={loading} />
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-700">New password</label>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={newPassword}
+                        onChange={(e) => { setNewPassword(e.target.value); if (error) setError(null); }}
+                        placeholder="At least 8 characters"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-700">Confirm new password</label>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => { setConfirmPassword(e.target.value); if (error) setError(null); }}
+                        placeholder="Repeat your new password"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={loading || codeString.length !== 6}
+                      className="w-full py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Reset password & sign in
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetMode(false);
+                    setResetSent(false);
+                    setNewPassword('');
+                    setConfirmPassword('');
+                    setCode(['', '', '', '', '', '']);
+                    setError(null);
+                    setInfoMessage(null);
+                  }}
+                  className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  ← Back to sign in
+                </button>
+              </form>
+            </div>
+          ) : verifyingCode ? (
             /* First-factor email verification for unverified account */
             <div className="space-y-6">
               <div className="space-y-2 text-center sm:text-left">
@@ -2417,10 +2582,28 @@ function SignInView({
                   </div>
                 </div>
 
+                <div className="flex justify-end -mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetMode(true);
+                      setResetSent(false);
+                      setCode(['', '', '', '', '', '']);
+                      setNewPassword('');
+                      setConfirmPassword('');
+                      setInfoMessage(null);
+                      setError(null);
+                    }}
+                    className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
+                  >
+                    Forgot your password?
+                  </button>
+                </div>
+
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-4 py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full mt-2 py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                   {loading ? 'Signing in…' : 'Sign In'}

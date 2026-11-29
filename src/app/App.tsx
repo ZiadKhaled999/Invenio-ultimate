@@ -23,6 +23,8 @@ import { useAnalytics } from './hooks/useAnalytics.js';import {
   setActiveProfile,
   setCloudTokenProvider,
   flushCloudSync,
+  getProfileData,
+  saveProfileData,
   type Profile,
 } from './lib/profiles.js';
 import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
@@ -235,6 +237,39 @@ export function App() {
     }
   };
 
+  // Remove a title from Continue Watching in both localStorage and the DB.
+  const handleRemoveContinueWatching = async (item: MediaItem) => {
+    const profileId = activeProfile?.id;
+    if (!profileId) return;
+    const episodeId = (item as any).episodeId as string | undefined;
+    try {
+      const fresh = getProfileData(profileId);
+      const remaining = (fresh.continueWatching || []).filter(
+        (cw) => cw.id !== item.id || (episodeId && (cw as any).episodeId !== episodeId)
+      );
+      saveProfileData(profileId, { ...fresh, continueWatching: remaining });
+    } catch (e) {
+      console.warn('Failed to remove continue watching locally:', e);
+    }
+    try {
+      const token = await clerk.session?.getToken();
+      if (!token) return;
+      const res = await fetch('/api/continue-watching', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          profileId,
+          mediaId: item.id,
+          episodeId: episodeId ?? '',
+          watched: true,
+        }),
+      });
+      if (!res.ok) console.warn(`Failed to remove continue watching from DB (${res.status})`);
+    } catch (e) {
+      console.warn('Failed to remove continue watching from DB:', e);
+    }
+  };
+
   // Details handler
   const handleOpenDetails = async (media: MediaItem) => {
     let targetMedia = media;
@@ -412,6 +447,7 @@ export function App() {
             onToggleWatchlist={toggleWatchlist}
             isInWatchlist={isInWatchlist}
             continueWatching={visibleContinueWatching}
+            onRemoveContinueWatching={handleRemoveContinueWatching}
             profileId={activeProfile?.id ?? null}
             contentLanguages={contentLanguages}
             countryIso={contentCountryISO}

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ChevronRight, Play, Check, ChevronDown, Film } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronRight, Play, Check, ChevronDown, Film, MoreVertical, Trash2 } from 'lucide-react';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
 import { MediaItem, Episode } from '../types.js';
 
@@ -29,6 +29,7 @@ interface MultiStyleRowProps {
   onOpenDetails: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   isInWatchlist: (id: string) => boolean;
+  onRemoveContinueWatching?: (item: MediaItem) => void;
   onTitleClick?: () => void;
 }
 
@@ -72,6 +73,7 @@ export const MultiStyleRow: React.FC<MultiStyleRowProps> = ({
   onOpenDetails,
   onToggleWatchlist,
   isInWatchlist,
+  onRemoveContinueWatching,
   onTitleClick,
 }) => {
   const { ref: rowRef, canLeft, canRight, scrollLeft, scrollRight } = useScrollRow<HTMLDivElement>(items?.length ?? 0);
@@ -117,6 +119,7 @@ export const MultiStyleRow: React.FC<MultiStyleRowProps> = ({
               onOpenDetails={onOpenDetails}
               onToggleWatchlist={onToggleWatchlist}
               isInWatchlist={isInWatchlist}
+              onRemoveContinueWatching={onRemoveContinueWatching}
             />
           ))}
         </div>
@@ -138,6 +141,7 @@ interface RowCardProps {
   onOpenDetails: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
   isInWatchlist: (id: string) => boolean;
+  onRemoveContinueWatching?: (item: MediaItem) => void;
 }
 
 const RowCard: React.FC<RowCardProps> = ({
@@ -148,9 +152,21 @@ const RowCard: React.FC<RowCardProps> = ({
   onOpenDetails,
   onToggleWatchlist,
   isInWatchlist,
+  onRemoveContinueWatching,
 }) => {
   const [logoUrl, setLogoUrl] = useState<string | null>(item.logo || null);
   const [loadingLogo, setLoadingLogo] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutside);
+    return () => document.removeEventListener('mousedown', closeOnOutside);
+  }, [menuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -335,6 +351,35 @@ const RowCard: React.FC<RowCardProps> = ({
         </div>
 
       </div>
+
+      {/* Three-dot menu on every Continue Watching card */}
+      {type === 'continue' && onRemoveContinueWatching && (
+        <div ref={menuRef} className="absolute top-2 right-2 z-40" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            aria-label="More options"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-black/70 hover:bg-black/90 text-white border border-white/20 shadow-lg cursor-pointer transition-colors"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-9 w-36 bg-[#121212]/95 backdrop-blur-md border border-white/10 rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.8)] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRemoveContinueWatching(item);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-[#E50914]" />
+                Remove
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Continue Watching under-card caption text */}
       {type === 'continue' && (

@@ -25,6 +25,7 @@ interface HomeProps {
   onToggleWatchlist: (item: MediaItem) => void;
   isInWatchlist: (id: string) => boolean;
   continueWatching: MediaItem[];
+  onRemoveContinueWatching: (item: MediaItem) => void;
   profileId: string | null;
   contentLanguages?: string[];
   countryIso?: string;
@@ -85,6 +86,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
   onToggleWatchlist,
   isInWatchlist,
   continueWatching,
+  onRemoveContinueWatching,
   profileId,
   contentLanguages = [],
   countryIso = '',
@@ -364,17 +366,21 @@ export const HomeRoute: React.FC<HomeProps> = ({
         </div>
       )}
 
-      {/* Continue Watching Row — only unfinished titles, before Upcoming Releases */}
+      {/* Continue Watching Row — only unfinished titles, before Upcoming Releases.
+          Same horizontal container as the other rows so it lines up with Upcoming Releases. */}
       {isAllView && activeContinueWatching.length > 0 && (
-        <MultiStyleRow
-          title={t('home.continue_watching')}
-          type="continue"
-          items={activeContinueWatching}
-          onPlay={onPlay}
-          onOpenDetails={onOpenDetails}
-          onToggleWatchlist={onToggleWatchlist}
-          isInWatchlist={isInWatchlist}
-        />
+        <div className="w-full px-4 sm:px-12 mt-4">
+          <MultiStyleRow
+            title={t('home.continue_watching')}
+            type="continue"
+            items={activeContinueWatching}
+            onPlay={onPlay}
+            onOpenDetails={onOpenDetails}
+            onToggleWatchlist={onToggleWatchlist}
+            isInWatchlist={isInWatchlist}
+            onRemoveContinueWatching={onRemoveContinueWatching}
+          />
+        </div>
       )}
 
       {/* Full-width Section Container */}
