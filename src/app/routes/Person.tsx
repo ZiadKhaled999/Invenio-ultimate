@@ -3,6 +3,7 @@ import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play,
 import type { PersonDetails, PersonCredit, MediaItem } from '../types.js';
 import { fetchPersonDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
+import { BiographySheet } from '../../components/BiographySheet.js';
 
 interface PersonRouteProps {
   personId: string | number | null;
@@ -20,7 +21,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
   const [data, setData] = useState<PersonDetails | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isBioExpanded, setIsBioExpanded] = useState<boolean>(false);
+  const [isBioOpen, setIsBioOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'all' | 'cast' | 'crew'>('all');
 
   useEffect(() => {
@@ -302,15 +303,15 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                 {data.biography && (
                   <div className="flex flex-col gap-3 w-full pt-2">
                     <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
-                    <p className={`font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 w-full ${isBioExpanded ? '' : 'line-clamp-4'}`}>
+                    <p className="font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 w-full line-clamp-4">
                       {data.biography}
                     </p>
                     {data.biography.length > 280 && (
                       <button
-                        onClick={() => setIsBioExpanded(!isBioExpanded)}
+                        onClick={() => setIsBioOpen(true)}
                         className="text-xs font-bold text-[#00d2ff] hover:text-white self-start transition-colors pt-1 cursor-pointer"
                       >
-                        {isBioExpanded ? 'Show less' : 'Read full biography'}
+                        Read full biography
                       </button>
                     )}
                   </div>
@@ -446,6 +447,18 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {data?.biography && (
+        <BiographySheet
+          isOpen={isBioOpen}
+          onClose={() => setIsBioOpen(false)}
+          name={data.name}
+          biography={data.biography}
+          birthday={data.birthday}
+          placeOfBirth={data.placeOfBirth}
+          profileUrl={data.profileUrl}
+        />
       )}
     </div>
   );
