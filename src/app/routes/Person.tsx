@@ -21,8 +21,6 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isBioExpanded, setIsBioExpanded] = useState<boolean>(false);
-  const [streamedBio, setStreamedBio] = useState<string>('');
-  const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'all' | 'cast' | 'crew'>('all');
 
   useEffect(() => {
@@ -59,30 +57,6 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
       isMounted = false;
     };
   }, [personId]);
-
-  useEffect(() => {
-    if (!isBioExpanded || !data?.biography) {
-      setStreamedBio('');
-      setIsStreaming(false);
-      return;
-    }
-    setIsStreaming(true);
-    setStreamedBio('');
-    const full = data.biography;
-    let i = 0;
-    let raf = 0;
-    const step = () => {
-      i = Math.min(full.length, i + 4);
-      setStreamedBio(full.slice(0, i));
-      if (i < full.length) {
-        raf = requestAnimationFrame(step);
-      } else {
-        setIsStreaming(false);
-      }
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [isBioExpanded, data?.biography]);
 
   if (!personId) return null;
 
@@ -284,12 +258,6 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
 
               {/* Info Column */}
               <div className="flex-1 flex flex-col items-center md:items-start text-center md:text-left gap-5">
-                {data.knownForDepartment && (
-                  <div className="px-3.5 py-1 bg-[#E50914] text-white text-[10px] sm:text-xs font-black rounded-full uppercase tracking-widest shadow-lg shadow-[#E50914]/25">
-                    {data.knownForDepartment}
-                  </div>
-                )}
-
                 <h1 className="text-3xl sm:text-5xl font-black text-white font-['Outfit'] tracking-tight leading-none">
                   {data.name}
                 </h1>
@@ -335,10 +303,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                   <div className="flex flex-col gap-3 w-full pt-2">
                     <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
                     <p className={`font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 w-full ${isBioExpanded ? '' : 'line-clamp-4'}`}>
-                      {isBioExpanded ? streamedBio : data.biography}
-                      {isBioExpanded && isStreaming && (
-                        <span className="inline-block w-[2px] h-[1em] bg-[#E50914] ml-1 align-middle animate-pulse" />
-                      )}
+                      {data.biography}
                     </p>
                     {data.biography.length > 280 && (
                       <button
