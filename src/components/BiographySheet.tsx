@@ -1,31 +1,176 @@
-import React, { useEffect, useState } from 'react';
-import { X, User, Calendar, MapPin, Clock } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 
 interface BiographySheetProps {
   isOpen: boolean;
   onClose: () => void;
-  name: string;
   biography: string;
-  birthday?: string;
-  placeOfBirth?: string;
-  profileUrl?: string;
 }
 
-const splitParagraphs = (text: string): string[] =>
-  text
-    .split(/\n\s*\n/)
-    .map((p) => p.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+/* ---------- tiny markdown renderer (no extra deps) ---------- */
 
-export const BiographySheet: React.FC<BiographySheetProps> = ({
-  isOpen,
-  onClose,
-  name,
-  biography,
-  birthday,
-  placeOfBirth,
-  profileUrl,
-}) => {
+const renderInline = (text: string): React.ReactNode[] => {
+  const nodes: React.ReactNode[] = [];
+  const pattern = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
+    const token = match[0];
+
+    if (token.startsWith('**')) {
+      nodes.push(<strong key={key++} className="font-bold text-white">{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('`')) {
+      nodes.push(
+        <code key={key++} className="px-1.5 py-0.5 rounded-md bg-white/10 text-rose-300 font-mono text-[0.9em]">
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else if (token.startsWith('[')) {
+      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (linkMatch) {
+        nodes.push(
+          <a
+            key={key++}
+            href={linkMatch[2]}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#00d2ff] underline decoration-[#00d2ff]/40 underline-offset-2 hover:text-white transition-colors"
+          >
+            {linkMatch[1]}
+          </a>,
+        );
+      } else {
+        nodes.push(token);
+      }
+    } else {
+      nodes.push(<em key={key++} className="italic text-zinc-100">{token.slice(1, -1)}</em>);
+    }
+
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
+  return nodes;
+};
+
+const MarkdownBody: React.FC<{ source: string }> = ({ source }) => {
+  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  const blocks: React.ReactNode[] = [];
+  const paragraph: string[] = [];
+  let key = 0;
+  let firstParagraph = true;
+
+  const flushParagraph = () => {
+    if (paragraph.length === 0) return;
+    const lead = firstParagraph;
+    firstParagraph = false;
+    blocks.push(
+      <p
+        key={key++}
+        className={`font-['Archivo_Black',sans-serif] font-normal leading-[1.9] tracking-normal text-zinc-100/90 ${
+          lead ? 'text-[16px] sm:text-[17px] text-white' : 'text-[15px] sm:text-[16px]'
+        }`}
+      >
+        {renderInline(paragraph.join(' '))}
+      </p>,
+    );
+    paragraph.length = 0;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (!line.trim()) {
+      flushParagraph();
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      flushParagraph();
+      const level = heading[1].length;
+      const className =
+        level === 1
+          ? 'text-2xl sm:text-3xl font-black text-white font-[\'Outfit\'] tracking-tight'
+          : level === 2
+            ? 'text-xl sm:text-2xl font-black text-white font-[\'Outfit\'] tracking-tight'
+            : level === 3
+              ? 'text-lg font-black text-white font-[\'Outfit\'] tracking-tight'
+              : 'text-base font-black text-white font-[\'Outfit\'] tracking-tight';
+      blocks.push(React.createElement(`h${level}`, { key: key++, className }, renderInline(heading[2])));
+      continue;
+    }
+
+    if (/^(\*\*\*|---|___)\s*$/.test(line.trim())) {
+      flushParagraph();
+      blocks.push(<hr key={key++} className="border-white/15 my-1" />);
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      flushParagraph();
+      const quote: string[] = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        quote.push(lines[i].replace(/^>\s?/, ''));
+        i++;
+      }
+      i--;
+      blocks.push(
+        <blockquote
+          key={key++}
+          className="border-l-2 border-[#E50914]/60 pl-4 italic text-zinc-200 font-['Archivo_Black',sans-serif] font-normal text-[15px] sm:text-[16px] leading-[1.9]"
+        >
+          {renderInline(quote.join(' '))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(line)) {
+      flushParagraph();
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^[-*]\s+/, ''));
+        i++;
+      }
+      i--;
+      blocks.push(
+        <ul key={key++} className="list-disc pl-5 flex flex-col gap-1.5 font-['Archivo_Black',sans-serif] font-normal text-[15px] text-zinc-100/90 leading-[1.8] marker:text-[#E50914]">
+          {items.map((item, idx) => <li key={idx}>{renderInline(item)}</li>)}
+        </ul>,
+      );
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(line)) {
+      flushParagraph();
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\d+\.\s+/, ''));
+        i++;
+      }
+      i--;
+      blocks.push(
+        <ol key={key++} className="list-decimal pl-5 flex flex-col gap-1.5 font-['Archivo_Black',sans-serif] font-normal text-[15px] text-zinc-100/90 leading-[1.8] marker:text-[#E50914] marker:font-bold">
+          {items.map((item, idx) => <li key={idx}>{renderInline(item)}</li>)}
+        </ol>,
+      );
+      continue;
+    }
+
+    paragraph.push(line.trim());
+  }
+
+  flushParagraph();
+  return <>{blocks}</>;
+};
+
+/* ---------- component ---------- */
+
+export const BiographySheet: React.FC<BiographySheetProps> = ({ isOpen, onClose, biography }) => {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [animateIn, setAnimateIn] = useState(false);
 
@@ -57,26 +202,35 @@ export const BiographySheet: React.FC<BiographySheetProps> = ({
     };
   }, [isOpen, onClose]);
 
-  if (!shouldRender) return null;
+  const markdown = useMemo(() => {
+    const paragraphs = biography
+      .split(/\n\s*\n/)
+      .map((p) => p.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+    const parts: string[] = ['# Biography', ''];
+    paragraphs.forEach((para, idx) => {
+      if (idx > 0) parts.push('---', '');
+      parts.push(para, '');
+    });
+    return parts.join('\n');
+  }, [biography]);
 
-  const paragraphs = splitParagraphs(biography);
-  const wordCount = biography.split(/\s+/).filter(Boolean).length;
-  const readMinutes = Math.max(1, Math.round(wordCount / 200));
+  if (!shouldRender) return null;
 
   return (
     <div
       className={`fixed inset-0 z-[200] flex items-end md:items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] p-0 md:p-6 ${
         animateIn
-          ? 'bg-black/75 backdrop-blur-md opacity-100 pointer-events-auto'
-          : 'bg-black/0 backdrop-blur-none opacity-0 pointer-events-none'
+          ? 'backdrop-blur-md opacity-100 pointer-events-auto'
+          : 'backdrop-blur-none opacity-0 pointer-events-none'
       }`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`Biography of ${name}`}
+      aria-label="Biography"
     >
       <div
-        className={`relative w-full md:max-w-3xl lg:max-w-4xl max-h-[92vh] md:max-h-[86vh] flex flex-col overflow-hidden rounded-t-[2rem] md:rounded-3xl border-t md:border border-white/15 bg-[#0b0d12]/60 backdrop-blur-2xl shadow-[0_30px_80px_rgba(0,0,0,0.85)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`relative w-full md:max-w-3xl lg:max-w-4xl max-h-[92vh] md:max-h-[86vh] flex flex-col overflow-hidden rounded-t-[2rem] md:rounded-3xl border-t md:border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_30px_80px_rgba(0,0,0,0.35)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           animateIn
             ? 'opacity-100 translate-y-0 md:translate-y-0 md:scale-100'
             : 'opacity-0 translate-y-full md:translate-y-4 md:scale-[0.96]'
@@ -85,89 +239,23 @@ export const BiographySheet: React.FC<BiographySheetProps> = ({
       >
         {/* Grab handle (mobile) */}
         <div
-          className="w-12 h-1.5 bg-white/30 rounded-full mx-auto mt-3 mb-1 shrink-0 md:hidden cursor-pointer"
+          className="w-12 h-1.5 bg-white/40 rounded-full mx-auto mt-3 mb-1 shrink-0 md:hidden cursor-pointer"
           onClick={onClose}
         />
 
-        {/* Header */}
-        <div className="flex items-center gap-4 px-6 sm:px-8 pt-4 pb-4 border-b border-white/10 shrink-0">
-          {profileUrl ? (
-            <img
-              src={profileUrl}
-              alt={name}
-              className="w-12 h-12 rounded-full object-cover border border-white/20 shrink-0"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="w-12 h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
-              <User className="w-5 h-5 text-zinc-400" />
-            </div>
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</p>
-            <h2 className="text-lg sm:text-2xl font-black text-white font-['Outfit'] tracking-tight truncate">
-              {name}
-            </h2>
-            <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-zinc-400">
-              {birthday && (
-                <span className="flex items-center gap-1">
-                  <Calendar className="w-3 h-3" />
-                  {birthday}
-                </span>
-              )}
-              {placeOfBirth && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />
-                  {placeOfBirth}
-                </span>
-              )}
-              <span className="flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {readMinutes} min read
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition-all active:scale-95 shrink-0"
-            aria-label="Close biography"
-          >
-            <X className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
-          </button>
-        </div>
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-all active:scale-95 backdrop-blur-xl"
+          aria-label="Close biography"
+        >
+          <X className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
+        </button>
 
-        {/* Structured body */}
-        <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-6 scrollbar-none">
-          <div className="flex flex-col gap-5">
-            {paragraphs.map((para, idx) => (
-              <p
-                key={idx}
-                className={`text-[15px] sm:text-[17px] leading-[1.9] tracking-normal text-zinc-100 ${
-                  idx === 0
-                    ? 'first-letter:text-3xl first-letter:font-black first-letter:text-[#E50914] first-letter:mr-1 first-letter:float-left first-letter:leading-none'
-                    : ''
-                }`}
-              >
-                {para}
-              </p>
-            ))}
-            {paragraphs.length === 0 && (
-              <p className="text-sm text-zinc-400 italic">No biography available.</p>
-            )}
+        {/* MD preview body */}
+        <div className="flex-1 overflow-y-auto px-6 sm:px-8 md:px-10 py-8 sm:py-10 scrollbar-none">
+          <div className="flex flex-col gap-4">
+            <MarkdownBody source={markdown} />
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 sm:px-8 py-4 border-t border-white/10 shrink-0 flex items-center justify-between">
-          <span className="text-xs text-zinc-500 font-bold">
-            {paragraphs.length} paragraph{paragraphs.length === 1 ? '' : 's'}
-          </span>
-          <button
-            onClick={onClose}
-            className="px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-bold text-white transition-all active:scale-95"
-          >
-            Close
-          </button>
         </div>
       </div>
     </div>
