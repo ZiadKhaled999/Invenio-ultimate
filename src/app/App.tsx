@@ -16,6 +16,7 @@ import { AuthScreen } from './components/AuthScreen.js';
 import { filterForAudience } from './lib/maturity.js';
 import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
 import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
+import { hydrateFromCloud } from './lib/hydrateFromCloud.js';
 import { useAnalytics } from './hooks/useAnalytics.js';import {
   getActiveProfile,
   getAudience,
@@ -67,7 +68,12 @@ export function App() {
   useEffect(() => {
     if (!authReady || !isSignedIn) return;
     const getToken = async () => (await clerk.session?.getToken()) ?? null;
-    void runMigrationIfNeeded(isSignedIn, clerk.user, getToken);
+    (async () => {
+      await runMigrationIfNeeded(isSignedIn, clerk.user, getToken);
+      await hydrateFromCloud(getToken);
+      // refresh React state from hydrated cache
+      setActiveProfileState(getActiveProfile());
+    })();
   }, [authReady, isSignedIn, clerk]);  const [showSettings, setShowSettings] = useState<boolean>(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
 

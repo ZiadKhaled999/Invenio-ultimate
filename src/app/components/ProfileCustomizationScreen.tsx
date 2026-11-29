@@ -14,6 +14,7 @@ import {
 } from '../lib/dicebear.js';
 import type { Profile } from '../lib/profiles.js';
 import { useTranslation } from '../i18n/index.js';
+import { hashPin } from '../lib/pin.js';
 
 /**
  * Responsive dark studio avatar customizer.
@@ -41,8 +42,8 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
     profile.avatarConfig ?? createConfig('adventurer', profile.id)
   );
   const [name, setName] = useState(profile.name);
-  const [pin, setPin] = useState(profile.pin ?? '');
-  const [pinEnabled, setPinEnabled] = useState(!!profile.pin);
+  const [pin, setPin] = useState('');
+  const [pinEnabled, setPinEnabled] = useState(!!(profile.pin || profile.pinHash));
   const [settingsTab, setSettingsTab] = useState<'identity' | 'security'>('identity');
   const [maturity, setMaturity] = useState<'PG' | 'MA' | 'ALL'>(profile.isKids ? 'PG' : 'MA');
   const [tab, setTab] = useState<Tab>('face');
@@ -134,13 +135,22 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
     setConfig((prev) => ({ ...prev, options: {} }));
   }, []);
 
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
+    let pinHash: string | undefined;
+    if (!pinEnabled) {
+      pinHash = undefined;
+    } else if (pin) {
+      pinHash = await hashPin(pin);
+    } else {
+      pinHash = profile.pinHash ?? (profile.pin ? await hashPin(profile.pin) : undefined);
+    }
     onSave({
       ...profile,
       name: name.trim() || profile.name,
       avatar: preview,
       avatarConfig: { ...config, options },
-      pin: pinEnabled && pin ? pin : undefined,
+      pin: undefined,
+      pinHash,
       isKids: maturity === 'PG',
     });
     setToast(true);

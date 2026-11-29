@@ -1,5 +1,6 @@
 import { getProfiles, getActiveProfile, getProfileData, readOnboarding } from './profiles.js';
 import { getSettings } from './settings.js';
+import { hashPin } from './pin.js';
 import { useUser } from '@clerk/react';
 
 const MIGRATION_FLAG = 'invenio_migrated_v1';
@@ -21,8 +22,13 @@ function readStore(key: string): Record<string, any> {
   }
 }
 
-export function collectLocalState(user: any) {
-  const profiles = getProfiles();
+export async function collectLocalState(user: any) {
+  const profilesRaw = getProfiles();
+  const profiles = await Promise.all(profilesRaw.map(async (p) => ({
+    ...p,
+    pin: undefined,
+    pinHash: p.pin ? await hashPin(p.pin) : p.pinHash,
+  })));
   const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
 
   // Merge legacy global watch history into the first profile if it has none.
@@ -87,7 +93,7 @@ export async function runMigrationIfNeeded(
   if (!isSignedIn || hasMigrated()) return false;
   try {
     const token = await getToken();
-    const payload = collectLocalState(user);
+    const payload = await collectLocalState(user);
     const res = await fetch('/api/account/sync', {
       method: 'POST',
       headers: {

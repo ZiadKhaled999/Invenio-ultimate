@@ -20,6 +20,8 @@ export interface Profile {
   isKids?: boolean;
   /** 4-digit PIN lock for switching into a profile. */
   pin?: string;
+  /** Hashed PIN (never store plaintext). */
+  pinHash?: string;
   /** DiceBear style + options, so the mascot can be rebuilt at any size. */
   avatarConfig?: AvatarConfig;
 }

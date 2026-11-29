@@ -12,6 +12,7 @@ import {
 import { ProfileCustomizationScreen } from './ProfileCustomizationScreen.js';
 import { ProfilePinScreen } from './ProfilePinScreen.js';
 import { useTranslation } from '../i18n/index.js';
+import { hasPin, verifyPin } from '../lib/pin.js';
 
 /**
  * Full-screen black profile gate.
@@ -95,7 +96,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
 
   const handleCardClick = (profile: Profile) => {
     if (isManageMode) {
-      if (profile.pin) {
+      if (hasPin(profile)) {
         setPinPurpose('edit');
         setPinProfile(profile);
         return;
@@ -103,7 +104,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
       setCustomizingProfile(profile);
       return;
     }
-    if (profile.pin) {
+    if (hasPin(profile)) {
       setPinPurpose('select');
       setPinProfile(profile);
       return;
@@ -115,7 +116,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   const handleDeleteClick = (profile: Profile, e: React.MouseEvent) => {
     e.stopPropagation();
     if (profiles.length <= MIN_PROFILES || profile.isKids) return;
-    if (profile.pin) {
+    if (hasPin(profile)) {
       setPinPurpose('delete');
       setPinProfile(profile);
       return;
@@ -134,22 +135,22 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
     }
   };
 
-  const handlePinVerify = (pin: string) => {
+  const handlePinVerify = async (pin: string) => {
     const profile = pinProfile;
     if (!profile) return;
     // Re-read from storage so a stale card can't bypass a changed PIN.
-    let freshPin: string | undefined;
-    try {
-      freshPin = getProfiles().find((p) => p.id === profile.id)?.pin ?? profile.pin;
-    } catch {
-      freshPin = profile.pin;
-    }
+    const freshProfile = getProfiles().find((p) => p.id === profile.id) ?? profile;
+    let freshPinHash = freshProfile.pinHash;
+    let freshPin = freshProfile.pin;
     const lockedUntil = pinLockouts[profile.id] ?? 0;
     if (Date.now() < lockedUntil) {
       setPinError(`Locked. Try again in ${Math.ceil((lockedUntil - Date.now()) / 1000)}s.`);
       return;
     }
-    if (freshPin !== undefined && freshPin === pin) {
+    const pinOk = freshPinHash
+      ? await verifyPin(pin, { pinHash: freshPinHash })
+      : freshPin === pin;
+    if (pinOk) {
       setPinAttempts((prev) => ({ ...prev, [profile.id]: 0 }));
       setPinError(null);
       setPinProfile(null);
@@ -352,7 +353,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 </span>
 
                 {/* Locked profile SVG below them */}
-                {profile.pin && (
+                {hasPin(profile) && (
                   <div
                     className="mt-1 sm:mt-1.5 flex items-center justify-center text-white/50 group-hover:text-white/90 transition-colors"
                     title={t('profiles.pin_protected')}
@@ -456,7 +457,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                   <p className="text-sm font-semibold text-white truncate">{pendingDeleteProfile.name}</p>
                   <p className="text-xs text-zinc-400">
                     {pendingDeleteProfile.isKids ? t('profiles.kids_profile') : t('profiles.standard_badge')}
-                    {pendingDeleteProfile.pin ? ` • ${t('profiles.pin_protected')}` : ''}
+                    {hasPin(pendingDeleteProfile) ? ` • ${t('profiles.pin_protected')}` : ''}
                   </p>
                 </div>
               </div>

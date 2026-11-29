@@ -1,0 +1,90 @@
+import { hashPin } from './pin.js';
+
+const PROFILES_KEY = 'invenio_profiles';
+const ACTIVE_KEY = 'invenio_active_profile';
+const DATA_PREFIX = 'invenio_profile_data:';
+const SETTINGS_KEY = 'invenio_platform_settings';
+const ONBOARDING_KEY = 'invenio_onboarding';
+
+function writeJSON(key: string, value: unknown): void {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
+}
+
+export async function hydrateFromCloud(getToken: () => Promise<string | null>): Promise<boolean> {
+  try {
+    const token = await getToken();
+    if (!token) return false;
+    const res = await fetch('/api/account/state', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return false;
+    const state = await res.json();
+
+    // Profiles
+    if (Array.isArray(state.profiles)) {
+      const profiles = state.profiles.map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        avatarConfig: p.avatarConfig,
+        isKids: p.isKids,
+        pinHash: p.pinHash,
+        // never restore plaintext pin
+        pin: undefined,
+      }));
+      writeJSON(PROFILES_KEY, profiles);
+      if (state.activeProfileId) {
+        localStorage.setItem(ACTIVE_KEY, state.activeProfileId);
+      }
+    }
+
+    // Per-profile data
+    if (state.profileData) {
+      for (const [pid, data] of Object.entries(state.profileData as any)) {
+        writeJSON(`${DATA_PREFIX}${pid}`, data);
+      }
+    }
+
+    // Details state (ratings, watched, etc.) — store under per-profile keys
+    const details = state.details;
+    if (details) {
+      for (const pid of Object.keys(details.ratings ?? {})) {
+        writeJSON(`invenio_ratings:${pid}`, details.ratings[pid] ?? {});
+      }
+      for (const pid of Object.keys(details.watchedTitles ?? {})) {
+        writeJSON(`invenio_watched_titles:${pid}`, details.watchedTitles[pid] ?? {});
+      }
+      for (const pid of Object.keys(details.watchedEpisodes ?? {})) {
+        writeJSON(`invenio_watched_episodes:${pid}`, details.watchedEpisodes[pid] ?? {});
+      }
+      for (const pid of Object.keys(details.notInterested ?? {})) {
+        writeJSON(`invenio_not_interested:${pid}`, details.notInterested[pid] ?? {});
+      }
+      // playback positions
+      for (const pid of Object.keys(details.playbackPositions ?? {})) {
+        const map = details.playbackPositions[pid] ?? {};
+        for (const [key, pos] of Object.entries(map)) {
+          const [mediaId, episodeKey] = key.split(':');
+          localStorage.setItem(`pos_${mediaId}_${episodeKey}`, String(pos));
+        }
+      }
+    }
+
+    // Platform settings
+    if (state.platformSettings) {
+      writeJSON(SETTINGS_KEY, state.platformSettings);
+      if (state.platformSettings.interfaceLanguage) {
+        localStorage.setItem('invenio_interface_language', state.platformSettings.interfaceLanguage);
+      }
+    }
+
+    // Onboarding
+    if (state.onboarding) {
+      writeJSON(ONBOARDING_KEY, state.onboarding);
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}

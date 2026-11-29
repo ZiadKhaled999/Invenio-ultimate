@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { X, Lock } from 'lucide-react';
 import { getProfiles, type Profile } from '../lib/profiles.js';
 import { useTranslation } from '../i18n/index.js';
+import { hashPin } from '../lib/pin.js';
 
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS = 30_000;
@@ -48,12 +49,11 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
   }, [lockoutUntil, lockoutSecs]);
 
   /** Re-read the profile from storage so a changed PIN can't be bypassed with stale props. */
-  const getFreshPin = (): string | undefined => {
+  const getFreshProfile = () => {
     try {
-      const fresh = getProfiles().find((p) => p.id === profile.id);
-      return fresh?.pin ?? profile.pin;
+      return getProfiles().find((p) => p.id === profile.id) ?? profile;
     } catch {
-      return profile.pin;
+      return profile;
     }
   };
 
@@ -79,10 +79,17 @@ export const ProfilePinScreen: React.FC<ProfilePinScreenProps> = ({
     }, 700);
   };
 
-  const verifyPin = (candidate: string) => {
+  const verifyPin = async (candidate: string) => {
     if (lockoutUntil !== null && Date.now() < lockoutUntil) return;
     setPin(candidate);
-    if (candidate === getFreshPin()) {
+    const fresh = getFreshProfile();
+    let ok = false;
+    if (fresh.pinHash) {
+      ok = (await hashPin(candidate)) === fresh.pinHash;
+    } else {
+      ok = fresh.pin === candidate;
+    }
+    if (ok) {
       setAttempts(0);
       onVerify(candidate);
     } else {

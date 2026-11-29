@@ -6,7 +6,7 @@ import {
   continueWatching, mediaLists, mediaListItems, sessions, screenEvents, activityEvents,
   ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings,
 } from '../../db/schema.js';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, lt } from 'drizzle-orm';
 import type { Profile, ProfileData, ProfileSettings, MediaList } from '../../app/lib/profiles.js';
 import type { PlatformSettings } from '../../app/lib/settings.js';
 
@@ -37,6 +37,7 @@ export function registerDataRoute(app: Express): void {
       avatarConfig: r.avatarConfig as any,
       isKids: r.isKids,
       pin: undefined,
+      pinHash: r.pinHash ?? undefined,
     }));
 
     const settingsRows = await db.select().from(profileSettings).where(eq(profileSettings.userId, userId));
@@ -178,6 +179,7 @@ export function registerDataRoute(app: Express): void {
           avatar: p.avatar,
           avatarConfig: p.avatarConfig ?? null,
           isKids: !!p.isKids,
+          pinHash: (p as any).pinHash ?? null,
           updatedAt: new Date(),
         },
       });
@@ -494,5 +496,16 @@ export function registerDataRoute(app: Express): void {
       },
     });
     res.json({ ok: true });
+  });
+
+  // ---- analytics retention cleanup (manual/admin trigger) ----
+  app.post('/api/analytics/cleanup', async (req: Request, res: Response) => {
+    const userId = await getAuthUserId(req);
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const db = getDb();
+    const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    await db.delete(screenEvents).where(lt(screenEvents.enteredAt, cutoff));
+    await db.delete(activityEvents).where(lt(activityEvents.createdAt, cutoff));
+    res.json({ ok: true, cutoff: cutoff.toISOString() });
   });
 }

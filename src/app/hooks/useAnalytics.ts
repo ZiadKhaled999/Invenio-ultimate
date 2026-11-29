@@ -2,6 +2,14 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@clerk/react';
 import { UAParser } from 'ua-parser-js';
 
+export const ANALYTICS_CONSENT_KEY = 'invenio_analytics_consent';
+export function hasAnalyticsConsent(): boolean {
+  try { return localStorage.getItem(ANALYTICS_CONSENT_KEY) === '1'; } catch { return false; }
+}
+export function setAnalyticsConsent(value: boolean): void {
+  try { localStorage.setItem(ANALYTICS_CONSENT_KEY, value ? '1' : '0'); } catch { /* ignore */ }
+}
+
 export function useAnalytics(profileId: string | null, screenName: string) {
   const { userId, getToken } = useAuth();
   const sessionIdRef = useRef<string | null>(sessionStorage.getItem('inv_session_id'));
@@ -10,6 +18,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
 
   // Start session once
   useEffect(() => {
+    if (!hasAnalyticsConsent()) return;
     if (sessionIdRef.current) return;
     const parser = new UAParser();
     const r = parser.getResult();
@@ -30,6 +39,9 @@ export function useAnalytics(profileId: string | null, screenName: string) {
       language: navigator.language,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       referrer: document.referrer,
+      utmSource: new URLSearchParams(window.location.search).get('utm_source') ?? undefined,
+      utmMedium: new URLSearchParams(window.location.search).get('utm_medium') ?? undefined,
+      utmCampaign: new URLSearchParams(window.location.search).get('utm_campaign') ?? undefined,
     };
     (async () => {
       try {
@@ -50,6 +62,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
 
   // Track screen changes
   useEffect(() => {
+    if (!hasAnalyticsConsent()) return;
     const now = Date.now();
     const prev = currentScreenRef.current;
     if (prev && prev !== screenName && sessionIdRef.current) {
@@ -77,6 +90,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
 
   // End session on unload
   useEffect(() => {
+    if (!hasAnalyticsConsent()) return;
     const end = () => {
       if (!sessionIdRef.current) return;
       const body = JSON.stringify({ sessionId: sessionIdRef.current, endedAt: Date.now(), durationMs: Date.now() - screenStartRef.current });
