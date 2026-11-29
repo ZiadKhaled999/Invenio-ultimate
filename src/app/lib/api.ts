@@ -2,8 +2,22 @@ import type { SearchResponse, MediaDetails, StreamsResponse, ProviderInfo, Taste
 
 const FETCH_TIMEOUT = 10_000;
 
-function timeoutSignal(): AbortSignal {
-  return AbortSignal.timeout(FETCH_TIMEOUT);
+/**
+ * AbortSignal.timeout is missing in older browsers/WebViews and throws
+ * synchronously, which used to break every data screen at once. Fall back to
+ * an AbortController timer when it isn't available.
+ */
+function timeoutSignal(ms: number = FETCH_TIMEOUT): AbortSignal {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    try {
+      return AbortSignal.timeout(ms);
+    } catch {
+      /* fall through */
+    }
+  }
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
 }
 
 export async function fetchProviders(): Promise<ProviderInfo[]> {
@@ -95,7 +109,7 @@ export async function fetchStreams(
   }
 
   const url = `/api/streams/${provider}/${id}${params.toString() ? `?${params.toString()}` : ''}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(STREAM_TIMEOUT) });
+  const res = await fetch(url, { signal: timeoutSignal(STREAM_TIMEOUT) });
   if (!res.ok) throw new Error('Failed to fetch streams');
   return res.json();
 }
