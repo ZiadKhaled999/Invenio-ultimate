@@ -484,6 +484,46 @@ export function registerDataRoute(app: Express): void {
     res.json({ ok: true });
   });
 
+  // Per-progress write for Continue Watching. The full-state /api/account/sync
+  // is debounced and can fail as a whole; this keeps each watched title in the
+  // database immediately, independent of that sync.
+  app.post('/api/continue-watching', async (req: Request, res: Response) => {
+    const userId = await getAuthUserId(req);
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const body = await readBody(req);
+    const db = getDb();
+    if (!body.profileId || !body.mediaId) return res.status(400).json({ error: 'profileId and mediaId required' });
+
+    // episode_id is part of the primary key, so it can never be NULL.
+    const episodeId = String(body.episodeId ?? '');
+    const keys = and(
+      eq(continueWatching.userId, userId),
+      eq(continueWatching.profileId, body.profileId),
+      eq(continueWatching.mediaId, body.mediaId),
+      eq(continueWatching.episodeId, episodeId),
+    );
+
+    if (body.watched === true) {
+      await db.delete(continueWatching).where(keys);
+      return res.json({ ok: true });
+    }
+
+    const currentTime = Math.max(0, Number(body.currentTime ?? 0));
+    const duration = Math.max(0, Number(body.duration ?? 0));
+    const seasonNumber = body.seasonNumber == null ? null : Number(body.seasonNumber);
+    const episodeNumber = body.episodeNumber == null ? null : Number(body.episodeNumber);
+    const lastWatchedAt = Number(body.lastWatchedAt ?? nowMs());
+    const media = body.media ?? {};
+    await db.insert(continueWatching).values({
+      userId, profileId: body.profileId, mediaId: body.mediaId, episodeId,
+      currentTime, duration, seasonNumber, episodeNumber, lastWatchedAt, media,
+    }).onConflictDoUpdate({
+      target: [continueWatching.userId, continueWatching.profileId, continueWatching.mediaId, continueWatching.episodeId],
+      set: { currentTime, duration, seasonNumber, episodeNumber, lastWatchedAt, media },
+    });
+    res.json({ ok: true });
+  });
+
   app.post('/api/settings/platform', async (req: Request, res: Response) => {
     const userId = await getAuthUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });

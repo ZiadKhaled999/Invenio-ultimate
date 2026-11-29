@@ -188,6 +188,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   );
   const epSeason = clampSeasonEp(activeEpisode?.seasonNumber ?? activeSeason, 1);
   const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
+  const lastCwPostRef = useRef(0);
+
+  /** Authenticated best-effort write with visible failures (no silent 401/500). */
+  const postProgress = (path: string, body: Record<string, unknown>) => {
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) {
+          console.warn(`[progress] no Clerk token — ${path} skipped`);
+          return;
+        }
+        const res = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(body),
+          keepalive: true,
+        });
+        if (!res.ok) console.warn(`[progress] ${path} failed (${res.status})`);
+      } catch (e) {
+        console.warn(`[progress] ${path} error`, e);
+      }
+    })();
+  };
 
   /** Mark the title/episode as watched once playback reaches completion. */
   const markWatchedIfNeeded = (progress: number) => {
@@ -195,18 +218,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     watchedMarkedRef.current = true;
     void (async () => {
       try {
-        const token = await getToken();
-        if (!token) return;
-        const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
-        void fetch('/api/details/watched-title', {
-          method: 'POST', headers,
-          body: JSON.stringify({ profileId, mediaId: media.id, watched: true }),
-        }).catch(() => {});
+        postProgress('/api/details/watched-title', { profileId, mediaId: media.id, watched: true });
         if (activeEpisode?.id) {
-          void fetch('/api/details/watched-episode', {
-            method: 'POST', headers,
-            body: JSON.stringify({ profileId, episodeKey: activeEpisode.id, watched: true }),
-          }).catch(() => {});
+          postProgress('/api/details/watched-episode', { profileId, episodeKey: activeEpisode.id, watched: true });
         }
       } catch { /* best effort */ }
     })();
@@ -219,6 +233,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       );
       saveProfileData(profileId, { ...profileData, continueWatching: remaining });
     } catch { /* ignore */ }
+    // Remove the row from the DB too, not just localStorage/full-state sync.
+    postProgress('/api/continue-watching', {
+      profileId, mediaId: media.id, episodeId: activeEpisode?.id ?? '', watched: true,
+    });
     try { localStorage.removeItem(resumeKey); } catch { /* ignore */ }
   };
 
@@ -279,6 +297,31 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         ...profileData,
         continueWatching: [cwItem, ...filtered].slice(0, 20),
       });
+
+      // Write straight to the DB as well — the debounced full-state sync is
+      // not reliable enough on its own (and iframe playback never fires
+      // <video> timeupdate, so this is the only position write for embeds).
+      const now = Date.now();
+      if (now - lastCwPostRef.current >= 5000) {
+        lastCwPostRef.current = now;
+        postProgress('/api/continue-watching', {
+          profileId,
+          mediaId: media.id,
+          episodeId: cwItem.episodeId ?? '',
+          currentTime: cwItem.currentTime,
+          duration: cwItem.duration,
+          seasonNumber: cwItem.seasonNumber,
+          episodeNumber: cwItem.episodeNumber,
+          lastWatchedAt: cwItem.lastWatchedAt,
+          media: cwItem,
+        });
+        postProgress('/api/playback/position', {
+          profileId,
+          mediaId: media.id,
+          episodeKey: episodeKeyFor(media.provider, media.id, episodeNumber),
+          position: cwItem.currentTime,
+        });
+      }
     } catch (e) {
       console.warn('Failed to save continue watching to profile:', e);
     }
@@ -646,22 +689,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         localStorage.setItem(resumeKey, cur.toString());
       } catch (e) {}
 
-      // Best-effort sync of resume position to Neon.
-      if (profileId) {
-        getToken().then((token) => {
-          if (!token) return;
-          fetch('/api/playback/position', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({
-              profileId,
-              mediaId: media.id,
-              episodeKey: episodeKeyFor(media.provider, media.id, episodeNumber),
-              position: cur,
-            }),
-          }).catch(() => {});
-        }).catch(() => {});
-      }
+      // DB writes (continue-watching + playback position) happen inside
+      // persistContinueWatching below, so direct and iframe playback share one path.
 
       saveWatchProgress(
         media,
