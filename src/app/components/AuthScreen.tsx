@@ -649,7 +649,6 @@ function LandingView({
                   placeholder="Email address"
                   className="w-full px-4 py-4 bg-black/70 border border-white/25 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E50914]/50 focus:border-[#E50914] transition-all shadow-inner backdrop-blur-md"
                 />
-                {emailError && <p className="text-xs text-red-400 text-left">{emailError}</p>}
               </div>
               <button type="submit" className="px-8 py-4 bg-[#E50914] hover:bg-[#C11119] text-white font-bold text-sm uppercase tracking-wider rounded-xl shadow-[0_4px_25px_rgba(229,9,20,0.5)] transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shrink-0 group">
                 <span>Get Started</span>
@@ -836,6 +835,13 @@ function LandingView({
 
       {/* Sticky Mobile PWA Install Card — Only visible on mobile devices */}
       <MobilePWAInstallCard />
+
+      {/* Shared glassmorphism alert — same design as the duplicate-account error */}
+      <GlassmorphismErrorModal
+        error={emailError}
+        title="Invalid email"
+        onClose={() => setEmailError(null)}
+      />
     </motion.div>
   );
 }
@@ -2362,13 +2368,6 @@ function SignInView({
                   </button>
                 </div>
 
-                {error && (
-                  <div className="text-center pt-1">
-                    <p role="alert" className="text-xs font-medium text-[#E50914] leading-relaxed animate-fadeIn">
-                      {error}
-                    </p>
-                  </div>
-                )}
               </form>
             </div>
           ) : (
@@ -2427,33 +2426,22 @@ function SignInView({
                   {loading ? 'Signing in…' : 'Sign In'}
                 </button>
 
-                {/* Minimalist red colored text below the sign in button and on top of the hr */}
-                {error && (
-                  <div className="text-center pt-2 space-y-2.5">
-                    <p
-                      role="alert"
-                      className="text-xs font-medium text-[#E50914] leading-relaxed animate-fadeIn"
+                {needsVerification && (
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={handleStartVerification}
+                      className="w-full sm:w-auto px-4 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-sm"
                     >
-                      {error}
-                    </p>
-                    {needsVerification && (
-                      <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={handleStartVerification}
-                          className="w-full sm:w-auto px-4 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-sm"
-                        >
-                          Verify email with code
-                        </button>
-                        <button
-                          type="button"
-                          onClick={onSwitchToSignup}
-                          className="w-full sm:w-auto px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg transition-all cursor-pointer"
-                        >
-                          Go to Sign Up
-                        </button>
-                      </div>
-                    )}
+                      Verify email with code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onSwitchToSignup}
+                      className="w-full sm:w-auto px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg transition-all cursor-pointer"
+                    >
+                      Go to Sign Up
+                    </button>
                   </div>
                 )}
               </form>
@@ -2466,6 +2454,13 @@ function SignInView({
           </div>
         </section>
       </main>
+
+      {/* Shared glassmorphism alert — same design as the duplicate-account error */}
+      <GlassmorphismErrorModal
+        error={error}
+        title="Sign In Alert"
+        onClose={() => setError(null)}
+      />
     </motion.div>
   );
 }
