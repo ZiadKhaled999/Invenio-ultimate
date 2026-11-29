@@ -466,17 +466,32 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const trailerContainerRef = useRef<HTMLDivElement | null>(null);
+  const autoFullscreenDoneRef = useRef<boolean>(false);
+  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
   const [extraVideos, setExtraVideos] = useState<VideoItem[]>([]);
   const [activeLightbox, setActiveLightbox] = useState<{ type: 'image' | 'video'; url: string; title?: string; index?: number; list?: (string | VideoItem)[] } | null>(null);
 
   useEffect(() => {
-    if (activeLightbox?.type === 'video' && trailerContainerRef.current) {
-      const el = trailerContainerRef.current;
-      if (document.fullscreenEnabled && !document.fullscreenElement) {
-        el.requestFullscreen?.().catch(() => {});
-      }
+    if (activeLightbox?.type !== 'video') {
+      autoFullscreenDoneRef.current = false;
+      setIsVideoFullscreen(false);
+      return;
+    }
+    if (autoFullscreenDoneRef.current) return;
+    autoFullscreenDoneRef.current = true;
+    const el = trailerContainerRef.current;
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      el?.requestFullscreen?.().catch(() => {});
     }
   }, [activeLightbox]);
+
+  // When the user leaves native fullscreen, drop back to a normal glass popup
+  // instead of leaving the fullscreen iframe stacked under the lightbox controls.
+  useEffect(() => {
+    const onFullscreenChange = () => setIsVideoFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 
   const handleNextLightbox = useCallback((e?: React.MouseEvent) => {
@@ -2294,32 +2309,32 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     return (
                       <article
                         key={rev.id}
-                        className="relative shrink-0 w-[300px] sm:w-[360px] rounded-2xl bg-[#121214] border border-white/10 p-5 flex flex-col gap-3 shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+                        className="relative shrink-0 w-[300px] sm:w-[360px] rounded-t-3xl md:rounded-3xl border border-white/20 bg-white/[0.07] backdrop-blur-2xl p-5 sm:p-6 flex flex-col gap-4 shadow-[0_30px_80px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
                             {rev.avatarUrl ? (
-                              <img src={rev.avatarUrl} alt={rev.author} className="w-9 h-9 rounded-full object-cover bg-zinc-700 shrink-0" referrerPolicy="no-referrer" loading="lazy" />
+                              <img src={rev.avatarUrl} alt={rev.author} className="w-10 h-10 rounded-full object-cover bg-white/10 border border-white/20 shrink-0" referrerPolicy="no-referrer" loading="lazy" />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-zinc-700/80 flex items-center justify-center text-sm font-black text-zinc-200 shrink-0">
+                              <div className="w-10 h-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-sm font-black text-white font-['Outfit'] shrink-0">
                                 {initial}
                               </div>
                             )}
                             <div className="flex flex-col leading-tight min-w-0">
-                              <span className="text-[13px] font-bold text-white truncate max-w-[150px]">{rev.author}</span>
-                              {rev.date && <span className="text-[11px] text-zinc-500 font-medium mt-0.5">{rev.date}</span>}
+                              <span className="text-[13px] font-black text-white font-['Outfit'] tracking-tight truncate max-w-[150px]">{rev.author}</span>
+                              {rev.date && <span className="text-[11px] text-zinc-400 font-medium mt-0.5">{rev.date}</span>}
                             </div>
                           </div>
                           {typeof rev.rating === 'number' && (
-                            <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-zinc-800/90 border border-white/10 text-[11px] font-black text-white shrink-0">
+                            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-black text-white shrink-0">
                               <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                               <span>{Number.isInteger(rev.rating) ? rev.rating : rev.rating.toFixed(1)}</span>
                             </div>
                           )}
                         </div>
                         <div className="relative">
-                          <span className="pointer-events-none absolute -top-1 right-1 text-zinc-700/60 text-4xl leading-none font-black select-none">”</span>
-                          <p className="text-[13px] text-zinc-300/90 leading-relaxed font-normal line-clamp-[7]">
+                          <span className="pointer-events-none absolute -top-2 right-1 text-white/10 text-5xl leading-none font-black select-none">”</span>
+                          <p className="font-['Archivo_Black',sans-serif] font-normal text-[13px] sm:text-[14px] leading-[1.9] text-zinc-100/90 line-clamp-[7]">
                             {rev.content}
                           </p>
                         </div>
@@ -2330,7 +2345,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
               </div>
             ) : (
-              <div className="rounded-2xl bg-[#121214] border border-white/10 p-8 text-center text-xs text-zinc-500 font-medium">
+              <div className="rounded-t-3xl md:rounded-3xl bg-white/[0.07] backdrop-blur-2xl border border-white/20 p-8 text-center text-xs text-zinc-400 font-medium shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
                 No reviews yet for this title.
               </div>
             )}
@@ -2646,7 +2661,14 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div ref={trailerContainerRef} className="fixed inset-0 w-screen h-screen bg-black">
+            <div
+              ref={trailerContainerRef}
+              className={
+                isVideoFullscreen
+                  ? 'fixed inset-0 w-screen h-screen bg-black'
+                  : 'relative w-full aspect-video max-h-[70vh] rounded-t-3xl md:rounded-3xl overflow-hidden border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_30px_80px_rgba(0,0,0,0.35)]'
+              }
+            >
               <iframe
                 src={(() => {
                   const url = activeLightbox.url;

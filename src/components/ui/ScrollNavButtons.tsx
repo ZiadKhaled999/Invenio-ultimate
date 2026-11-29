@@ -92,9 +92,10 @@ export const ScrollNavButtons: React.FC<ScrollNavButtonsProps> = ({
 
   const buttonClass = (side: string) =>
     `absolute top-1/2 -translate-y-1/2 z-30 ${pos[side as 'left' | 'right']} ${sz.button} rounded-full
-     bg-zinc-900/80 backdrop-blur-xl border border-white/15 text-white
+     bg-white/[0.06] backdrop-blur-2xl border border-white/20 text-white
+     ring-1 ring-inset ring-white/5
      flex items-center justify-center cursor-pointer
-     shadow-[0_8px_30px_rgba(0,0,0,0.7)]
+     shadow-[0_8px_30px_rgba(0,0,0,0.25)]
      transition-all duration-300 ease-out
      hover:scale-110 hover:bg-white/15 hover:border-[#E50914]/60
      hover:shadow-[0_0_24px_rgba(229,9,20,0.35)]
