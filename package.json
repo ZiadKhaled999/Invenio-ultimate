@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "vite build && wrangler deploy --dry-run --outfile dist/_worker.js",
+    "build": "vite build && npx esbuild src/worker/entry.ts --bundle --format=esm --outfile=dist/_worker.js --platform=neutral --target=es2022 --conditions=workerd,worker",
     "deploy:pages": "npm run build && wrangler pages deploy dist",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
