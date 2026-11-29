@@ -251,19 +251,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
       ) : (
         <div className="relative z-10 w-full px-6 sm:px-12 py-8 sm:py-12 flex flex-col gap-12">
           {/* Hero Section */}
-          <div className="relative rounded-3xl overflow-hidden border border-white/5 bg-white/[0.02] p-6 sm:p-10 shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
-            {/* Profile image scaled up & blurred background */}
-            {data.profileUrl && (
-              <img
-                src={data.profileUrl}
-                alt=""
-                aria-hidden="true"
-                className="absolute inset-0 w-full h-full object-cover scale-125 blur-3xl brightness-[0.22] saturate-[1.3] pointer-events-none"
-                referrerPolicy="no-referrer"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/60 to-black/85 pointer-events-none" />
-
+          <div className="relative rounded-3xl overflow-hidden bg-transparent p-6 sm:p-10">
             <div className="relative z-10 flex flex-col md:flex-row items-center md:items-end gap-8 sm:gap-12">
               {/* Portrait Image (no solid border) */}
               <div className="w-40 sm:w-52 md:w-60 aspect-[2/3] shrink-0 rounded-2xl overflow-hidden bg-zinc-900 shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative group">
