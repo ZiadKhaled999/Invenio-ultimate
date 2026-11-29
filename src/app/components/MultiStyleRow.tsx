@@ -1,5 +1,6 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Play, Check, ChevronDown, Film } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronRight, Play, Check, ChevronDown, Film } from 'lucide-react';
+import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
 import { MediaItem } from '../types.js';
 
 const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
@@ -73,33 +74,7 @@ export const MultiStyleRow: React.FC<MultiStyleRowProps> = ({
   isInWatchlist,
   onTitleClick,
 }) => {
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  const [showLeftArrow, setShowLeftArrow] = useState(false);
-
-  const handleScroll = (direction: 'left' | 'right') => {
-    if (!rowRef.current) return;
-    const { scrollLeft, clientWidth } = rowRef.current;
-    const scrollAmount = clientWidth * 0.75;
-    const targetScroll = direction === 'left' ? scrollLeft - scrollAmount : scrollLeft + scrollAmount;
-    
-    rowRef.current.scrollTo({
-      left: targetScroll,
-      behavior: 'smooth',
-    });
-
-    // Simple arrow presence logic
-    setTimeout(() => {
-      if (rowRef.current) {
-        setShowLeftArrow(rowRef.current.scrollLeft > 10);
-      }
-    }, 300);
-  };
-
-  const checkScrollPosition = () => {
-    if (rowRef.current) {
-      setShowLeftArrow(rowRef.current.scrollLeft > 10);
-    }
-  };
+  const { ref: rowRef, canLeft, canRight, scrollLeft, scrollRight } = useScrollRow<HTMLDivElement>(items?.length ?? 0);
 
   if (!items || items.length === 0) return null;
 
@@ -118,21 +93,18 @@ export const MultiStyleRow: React.FC<MultiStyleRowProps> = ({
       {/* Row Wrapper with Arrow Hover Triggers */}
       <div className="relative w-full">
         
-        {/* Left Arrow Button */}
-        {showLeftArrow && (
-          <button
-            onClick={() => handleScroll('left')}
-            className="absolute left-0 top-0 bottom-0 z-30 w-10 bg-black/65 hover:bg-black/90 text-white flex items-center justify-center opacity-0 group-hover/row:opacity-100 transition-opacity duration-300 rounded-l"
-            aria-label="Scroll left"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-        )}
+        <ScrollNavButtons
+          onLeft={scrollLeft}
+          onRight={scrollRight}
+          canLeft={canLeft}
+          canRight={canRight}
+          label={title}
+          position="inset"
+        />
 
         {/* Scrollable Items list */}
         <div
           ref={rowRef}
-          onScroll={checkScrollPosition}
           className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth w-full"
         >
           {items.map((item, idx) => (
@@ -149,14 +121,6 @@ export const MultiStyleRow: React.FC<MultiStyleRowProps> = ({
           ))}
         </div>
 
-        {/* Right Arrow Button */}
-        <button
-          onClick={() => handleScroll('right')}
-          className="absolute right-0 top-0 bottom-0 z-30 w-10 bg-black/65 hover:bg-black/90 text-white flex items-center justify-center opacity-0 group-hover/row:opacity-100 transition-opacity duration-300 rounded-r"
-          aria-label="Scroll right"
-        >
-          <ChevronRight className="w-6 h-6" />
-        </button>
 
       </div>
 

@@ -11,6 +11,7 @@ import { filterForAudience } from '../lib/maturity.js';
 import { findCollectionForMedia } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
+import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
 import { useTranslation } from '../i18n/index.js';
 import { useAuth } from '@clerk/react';
 
@@ -662,44 +663,6 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     ];
   }, [activeDetails?.id, activeDetails?.rating, isSeries]);
 
-  // Reviews row — horizontal scroll matching reference (circular edge arrows)
-  const reviewsRowRef = useRef<HTMLDivElement | null>(null);
-  const [showReviewsLeft, setShowReviewsLeft] = useState(false);
-  const scrollReviewsRow = (direction: 'left' | 'right') => {
-    if (!reviewsRowRef.current) return;
-    const { scrollLeft, clientWidth } = reviewsRowRef.current;
-    const amount = clientWidth * 0.8;
-    reviewsRowRef.current.scrollTo({
-      left: direction === 'left' ? scrollLeft - amount : scrollLeft + amount,
-      behavior: 'smooth',
-    });
-    setTimeout(() => {
-      if (reviewsRowRef.current) setShowReviewsLeft(reviewsRowRef.current.scrollLeft > 10);
-    }, 300);
-  };
-  const checkReviewsRowScroll = () => {
-    if (reviewsRowRef.current) setShowReviewsLeft(reviewsRowRef.current.scrollLeft > 10);
-  };
-
-  // More to Watch row — same scrolling behavior as home rows
-  const moreRowRef = useRef<HTMLDivElement | null>(null);
-  const [showMoreLeft, setShowMoreLeft] = useState(false);
-  const scrollMoreRow = (direction: 'left' | 'right') => {
-    if (!moreRowRef.current) return;
-    const { scrollLeft, clientWidth } = moreRowRef.current;
-    if (clientWidth === undefined) return;
-    const amount = clientWidth * 0.75;
-    moreRowRef.current.scrollTo({
-      left: direction === 'left' ? scrollLeft - amount : scrollLeft + amount,
-      behavior: 'smooth',
-    });
-    setTimeout(() => {
-      if (moreRowRef.current) setShowMoreLeft(moreRowRef.current.scrollLeft > 10);
-    }, 300);
-  };
-  const checkMoreRowScroll = () => {
-    if (moreRowRef.current) setShowMoreLeft(moreRowRef.current.scrollLeft > 10);
-  };
   const checkItemSaved = (id: string): boolean => {
     try {
       if (isInWatchlistFn) return isInWatchlistFn(id);
@@ -717,6 +680,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   // Recommendations come straight from TMDB, so re-apply the kids gate here.
   const recommendations = filterForAudience(activeDetails?.recommendations ?? [], audience);
   const reviews = activeDetails?.reviews ?? [];
+
+  const reviewsNav = useScrollRow<HTMLDivElement>(reviews.length);
+  const moreNav = useScrollRow<HTMLDivElement>(recommendations.length);
   const [liveCollection, setLiveCollection] = useState<MovieCollection | null>(null);
 
   useEffect(() => {
@@ -831,24 +797,8 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     return Math.min(100, Math.max(68, Math.round(ratingVal * 11 + titleSeed)));
   }, [activeDetails]);
 
-  const castRowRef = useRef<HTMLDivElement | null>(null);
-  const crewRowRef = useRef<HTMLDivElement | null>(null);
-  const scrollCastRow = (direction: 'left' | 'right') => {
-    if (!castRowRef.current) return;
-    const amount = castRowRef.current.clientWidth * 0.75;
-    castRowRef.current.scrollTo({
-      left: direction === 'left' ? castRowRef.current.scrollLeft - amount : castRowRef.current.scrollLeft + amount,
-      behavior: 'smooth',
-    });
-  };
-  const scrollCrewRow = (direction: 'left' | 'right') => {
-    if (!crewRowRef.current) return;
-    const amount = crewRowRef.current.clientWidth * 0.75;
-    crewRowRef.current.scrollTo({
-      left: direction === 'left' ? crewRowRef.current.scrollLeft - amount : crewRowRef.current.scrollLeft + amount,
-      behavior: 'smooth',
-    });
-  };
+  const castNav = useScrollRow<HTMLDivElement>(castList.length);
+  const crewNav = useScrollRow<HTMLDivElement>(crewList.length);
 
   const unifiedPosters: string[] = activeDetails?.posters?.length
     ? activeDetails.posters
@@ -863,7 +813,6 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   useEffect(() => {
     if (activeDetails?.id) {
       setActiveSeason(1);
-      setShowReviewsLeft(false);
       setShowRatePopover(false);
       setActiveEpisodeMenuId(null);
       setShowMoreMenu(false);
@@ -2172,14 +2121,14 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               <div className="flex flex-col gap-4 relative group/cast">
                 <h3 className="text-base sm:text-lg font-black text-white font-['Outfit'] tracking-wide">Cast</h3>
                 <div className="relative w-full">
-                  <button
-                    onClick={() => scrollCastRow('left')}
-                    aria-label="Scroll cast left"
-                    className="absolute -left-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-6 h-6" />
-                  </button>
-                  <div ref={castRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-4 px-3 scroll-smooth bg-gradient-to-r from-slate-700/40 to-red-900/40 backdrop-blur-md rounded-2xl border border-white/10">
+                  <ScrollNavButtons
+                    onLeft={castNav.scrollLeft}
+                    onRight={castNav.scrollRight}
+                    canLeft={castNav.canLeft}
+                    canRight={castNav.canRight}
+                    label="Cast"
+                  />
+                  <div ref={castNav.ref} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-4 px-3 scroll-smooth bg-gradient-to-r from-slate-700/40 to-red-900/40 backdrop-blur-md rounded-2xl border border-white/10">
                     {castList.slice(0, 30).map((cast, idx) => (
                       <div
                         key={`cast-${cast.id || cast.name}-${idx}`}
@@ -2203,13 +2152,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                       </div>
                     ))}
                   </div>
-                  <button
-                    onClick={() => scrollCastRow('right')}
-                    aria-label="Scroll cast right"
-                    className="absolute -right-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
-                  >
-                    <ChevronRight className="w-6 h-6" />
-                  </button>
+
                 </div>
               </div>
             )}
@@ -2217,14 +2160,14 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               <div className="flex flex-col gap-4 relative group/crew">
                 <h3 className="text-base sm:text-lg font-black text-white font-['Outfit'] tracking-wide">Crew</h3>
                 <div className="relative w-full">
-                  <button
-                    onClick={() => scrollCrewRow('left')}
-                    aria-label="Scroll crew left"
-                    className="absolute -left-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-6 h-6" />
-                  </button>
-                  <div ref={crewRowRef} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth">
+                  <ScrollNavButtons
+                    onLeft={crewNav.scrollLeft}
+                    onRight={crewNav.scrollRight}
+                    canLeft={crewNav.canLeft}
+                    canRight={crewNav.canRight}
+                    label="Crew"
+                  />
+                  <div ref={crewNav.ref} className="flex items-start gap-5 sm:gap-6 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth">
                     {crewList.slice(0, 30).map((crew, idx) => (
                       <div
                         key={`crew-${crew.id || crew.name}-${idx}`}
@@ -2248,13 +2191,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                       </div>
                     ))}
                   </div>
-                  <button
-                    onClick={() => scrollCrewRow('right')}
-                    aria-label="Scroll crew right"
-                    className="absolute -right-5 top-1/2 -translate-y-1/2 z-30 w-14 h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
-                  >
-                    <ChevronRight className="w-6 h-6" />
-                  </button>
+
                 </div>
               </div>
             )}
@@ -2339,19 +2276,18 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             </div>
             {reviews.length > 0 ? (
               <div className="relative w-full">
-                {showReviewsLeft && (
-                  <button
-                    onClick={() => scrollReviewsRow('left')}
-                    aria-label="Scroll reviews left"
-                    className="absolute -left-1 sm:-left-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-800/90 hover:bg-zinc-700 border border-white/10 text-white hidden group-hover/reviews:flex items-center justify-center shadow-xl transition-all active:scale-95"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                )}
+                <ScrollNavButtons
+                  onLeft={reviewsNav.scrollLeft}
+                  onRight={reviewsNav.scrollRight}
+                  canLeft={reviewsNav.canLeft}
+                  canRight={reviewsNav.canRight}
+                  label="Reviews"
+                  position="inset"
+                  size="sm"
+                />
                 <div
-                  ref={reviewsRowRef}
-                  onScroll={checkReviewsRowScroll}
-                  className="flex items-stretch gap-4 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth w-full"
+                  ref={reviewsNav.ref}
+                  className="flex items-stretch gap-4 overflow-x-auto scrollbar-none py-2 px-8 sm:px-10 scroll-smooth w-full"
                 >
                   {reviews.map((rev) => {
                     const initial = (rev.author?.trim()?.charAt(0) || 'A').toUpperCase();
@@ -2391,13 +2327,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     );
                   })}
                 </div>
-                <button
-                  onClick={() => scrollReviewsRow('right')}
-                  aria-label="Scroll reviews right"
-                  className="absolute -right-1 sm:-right-3 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-800/90 hover:bg-zinc-700 border border-white/10 text-white hidden group-hover/reviews:flex items-center justify-center shadow-xl transition-all active:scale-95"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
+
               </div>
             ) : (
               <div className="rounded-2xl bg-[#121214] border border-white/10 p-8 text-center text-xs text-zinc-500 font-medium">
@@ -2422,21 +2352,19 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               </div>
 
               <div className="relative w-full">
-                {/* Left circular arrow — Reviews-row inspiration */}
-                {showMoreLeft && (
-                  <button
-                    onClick={() => scrollMoreRow('left')}
-                    aria-label="Scroll left"
-                    className="absolute left-0 top-[38%] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/row:flex items-center justify-center shadow-xl transition-all active:scale-95"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-                )}
+                <ScrollNavButtons
+                  onLeft={moreNav.scrollLeft}
+                  onRight={moreNav.scrollRight}
+                  canLeft={moreNav.canLeft}
+                  canRight={moreNav.canRight}
+                  label="More to Watch"
+                  position="inset"
+                  size="sm"
+                />
 
                 <div
-                  ref={moreRowRef}
-                  onScroll={checkMoreRowScroll}
-                  className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth w-full"
+                  ref={moreNav.ref}
+                  className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2 px-8 sm:px-10 scroll-smooth w-full"
                 >
                   {recommendations.slice(0, 16).map((item, idx) => {
                     const isSaved = checkItemSaved(item.id);
@@ -2548,14 +2476,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                   })}
                 </div>
 
-                {/* Right circular arrow — Reviews-row inspiration */}
-                <button
-                  onClick={() => scrollMoreRow('right')}
-                  aria-label="Scroll right"
-                  className="absolute right-0 top-[38%] -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white hidden group-hover/row:flex items-center justify-center shadow-xl transition-all active:scale-95"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
+
               </div>
             </div>
           )}

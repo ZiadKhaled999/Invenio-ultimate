@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import React from 'react';
+import { ChevronRight } from 'lucide-react';
+import { ScrollNavButtons, useScrollRow } from './ui/ScrollNavButtons.js';
 import { NetflixCard } from './NetflixCard.js';
 import { MediaItem } from '../shared/types.js';
 
@@ -20,17 +21,7 @@ export const MovieRow: React.FC<MovieRowProps> = ({
   onToggleWatchlist,
   isInWatchlist,
 }) => {
-  const rowRef = useRef<HTMLDivElement | null>(null);
-
-  const handleScroll = (direction: 'left' | 'right') => {
-    if (!rowRef.current) return;
-    const { scrollLeft, clientWidth } = rowRef.current;
-    const scrollAmount = clientWidth * 0.75;
-    rowRef.current.scrollTo({
-      left: direction === 'left' ? scrollLeft - scrollAmount : scrollLeft + scrollAmount,
-      behavior: 'smooth',
-    });
-  };
+  const { ref: rowRef, canLeft, canRight, scrollLeft, scrollRight } = useScrollRow<HTMLDivElement>(items?.length ?? 0);
 
   if (!items || items.length === 0) return null;
 
@@ -46,14 +37,14 @@ export const MovieRow: React.FC<MovieRowProps> = ({
       {/* Container with Arrow Navigation */}
       <div className="relative">
         
-        {/* Left Arrow Button */}
-        <button
-          onClick={() => handleScroll('left')}
-          className="absolute left-0 top-0 bottom-0 z-30 w-10 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center opacity-0 group-hover/row:opacity-100 transition-opacity duration-300"
-          aria-label="Scroll left"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
+        <ScrollNavButtons
+          onLeft={scrollLeft}
+          onRight={scrollRight}
+          canLeft={canLeft}
+          canRight={canRight}
+          label={title}
+          position="inset"
+        />
 
         {/* Scrollable Movies List */}
         <div
@@ -72,14 +63,6 @@ export const MovieRow: React.FC<MovieRowProps> = ({
           ))}
         </div>
 
-        {/* Right Arrow Button */}
-        <button
-          onClick={() => handleScroll('right')}
-          className="absolute right-0 top-0 bottom-0 z-30 w-10 bg-black/60 hover:bg-black/90 text-white flex items-center justify-center opacity-0 group-hover/row:opacity-100 transition-opacity duration-300"
-          aria-label="Scroll right"
-        >
-          <ChevronRight className="w-6 h-6" />
-        </button>
 
       </div>
 

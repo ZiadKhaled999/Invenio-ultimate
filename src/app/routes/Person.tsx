@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play } from 'lucide-react';
 import type { PersonDetails, PersonCredit, MediaItem } from '../types.js';
 import { fetchPersonDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { BiographySheet } from '../../components/BiographySheet.js';
+import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
 
 interface PersonRouteProps {
   personId: string | number | null;
@@ -59,6 +60,8 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
     };
   }, [personId]);
 
+  const knownForNav = useScrollRow<HTMLDivElement>(data?.knownFor.length ?? 0);
+
   if (!personId) return null;
 
   const creditsToShow: PersonCredit[] = (() => {
@@ -98,7 +101,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
   };
 
   const AutoSlideRow: React.FC<{ title: string; items: PersonCredit[] }> = ({ title, items }) => {
-    const trackRef = useRef<HTMLDivElement | null>(null);
+    const { ref: trackRef, canLeft, canRight, scrollLeft, scrollRight } = useScrollRow<HTMLDivElement>(items.length);
     const pausedRef = useRef<boolean>(false);
     const userScrolledRef = useRef<boolean>(false);
 
@@ -120,12 +123,13 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
       return () => cancelAnimationFrame(raf);
     }, [items.length]);
 
-    const scrollRow = (direction: 'left' | 'right') => {
-      const el = trackRef.current;
-      if (!el) return;
+    const handleNavLeft = () => {
       userScrolledRef.current = true;
-      const amount = Math.max(el.clientWidth * 0.8, 240);
-      el.scrollBy({ left: direction === 'left' ? -amount : amount, behavior: 'smooth' });
+      scrollLeft();
+    };
+    const handleNavRight = () => {
+      userScrolledRef.current = true;
+      scrollRight();
     };
 
     const doubled = [...items, ...items];
@@ -137,13 +141,14 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
           <span className="text-[10px] sm:text-xs font-bold text-zinc-500">({items.length})</span>
         </h3>
         <div className="relative w-full">
-          <button
-            onClick={() => scrollRow('left')}
-            aria-label={`Scroll ${title} left`}
-            className="absolute left-0 md:-left-5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 md:w-14 md:h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4 md:w-6 md:h-6" />
-          </button>
+          <ScrollNavButtons
+            onLeft={handleNavLeft}
+            onRight={handleNavRight}
+            canLeft={canLeft}
+            canRight={canRight}
+            label={title}
+            position="edge"
+          />
           <div
             ref={trackRef}
             onMouseEnter={() => (pausedRef.current = true)}
@@ -195,13 +200,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
               </div>
             ))}
           </div>
-          <button
-            onClick={() => scrollRow('right')}
-            aria-label={`Scroll ${title} right`}
-            className="absolute right-0 md:-right-5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 md:w-14 md:h-14 rounded-full bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 backdrop-blur-md text-white flex items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.7)] transition-all hover:scale-110 active:scale-95 cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4 md:w-6 md:h-6" />
-          </button>
+
         </div>
       </div>
     );
@@ -352,8 +351,20 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
               <h2 className="text-lg sm:text-2xl font-black text-white font-['Outfit'] tracking-tight">
                 Known For
               </h2>
-              <div className="flex items-stretch gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-2 px-1">
-                {data.knownFor.map((item) => (
+              <div className="relative w-full">
+                <ScrollNavButtons
+                  onLeft={knownForNav.scrollLeft}
+                  onRight={knownForNav.scrollRight}
+                  canLeft={knownForNav.canLeft}
+                  canRight={knownForNav.canRight}
+                  label="Known For"
+                  position="inset"
+                />
+                <div
+                  ref={knownForNav.ref}
+                  className="flex items-stretch gap-3 sm:gap-4 overflow-x-auto scrollbar-none py-3 px-8 sm:px-10 scroll-smooth bg-gradient-to-r from-slate-700/20 to-red-900/20 backdrop-blur-md rounded-2xl border border-white/5"
+                >
+                  {data.knownFor.map((item) => (
                   <div
                     key={item.id}
                     onClick={() => openDetails(item)}
@@ -403,6 +414,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                     </div>
                   </div>
                 ))}
+                </div>
               </div>
             </div>
           )}
