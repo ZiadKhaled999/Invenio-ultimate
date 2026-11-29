@@ -1651,7 +1651,7 @@ function SignupFlowView({
               <div className="space-y-2 text-center sm:text-left">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 2 of 7 • Profiles</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Who will be watching?</h1>
-                <p className="text-sm text-slate-500">People living in your household can enjoy personalized recommendations. You can add up to 5 secondary profiles (5 normal + 1 kids in total).</p>
+                <p className="text-sm text-slate-500">People living in your household can enjoy personalized recommendations. You can add up to 5 secondary profiles.</p>
               </div>
 
               <div className="space-y-4 pt-2">
@@ -1705,18 +1705,18 @@ function SignupFlowView({
               </div>
             </motion.section>
           ) : step === 2 ? (
-            /* STEP 3: KIDS & PARENTAL CONTROLS — exact mock, single kids only (5 normal + 1 kids) */
+            /* STEP 3: KIDS & PARENTAL CONTROLS — strictly optional, user-driven */
             <motion.section key="s2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col space-y-6 max-w-2xl mx-auto w-full" onClick={(e) => e.stopPropagation()}>
               <div className="space-y-2 text-center sm:text-left">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Step 3 of 7 • Kids Settings</span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Will there be any kids watching?</h1>
-                <p className="text-sm text-slate-500">Choose the one kids profile to enable kid-friendly content filters and safety controls. Only one kids profile is allowed (5 normal + 1 kids).</p>
+                <p className="text-sm text-slate-500">Enable Kids Profile for any household member who needs kid-friendly content filters and safety controls, or skip if no kids will be watching.</p>
               </div>
 
               <div className="space-y-3 pt-2">
                 {namedProfiles.length === 0 ? (
                   <div className="p-3.5 border border-slate-200 rounded-xl bg-white">
-                    <p className="text-sm text-slate-500">No extra profiles yet — go back to add household members, or continue and we&apos;ll keep one kids profile for you.</p>
+                    <p className="text-sm text-slate-500">No extra profiles added — go back if you want to add household members, or continue without a kids profile.</p>
                   </div>
                 ) : namedProfiles.map(({ name, index }) => (
                   <div key={index} className="p-3.5 border border-slate-200 rounded-xl flex items-center justify-between bg-white hover:border-slate-300 transition-colors">
@@ -1730,12 +1730,7 @@ function SignupFlowView({
                         className="sr-only peer"
                         checked={kidsFlags[index]}
                         onChange={() =>
-                          setKidsFlags((prev) => {
-                            // Single-select: only one kids profile (5 normal + 1 kids).
-                            const isActive = prev[index];
-                            if (isActive) return prev.map(() => false);
-                            return prev.map((_, j) => j === index);
-                          })
+                          setKidsFlags((prev) => prev.map((flag, j) => (j === index ? !flag : flag)))
                         }
                       />
                       <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E50914]" />
@@ -1743,13 +1738,16 @@ function SignupFlowView({
                     </label>
                   </div>
                 ))}
-                {namedProfiles.length > 0 && (
-                  <p className="text-xs text-slate-500">
-                    {kidsFlags.some(Boolean)
-                      ? '1 kids profile selected — selecting another moves it.'
-                      : 'No kids profile selected yet — we&apos;ll keep one for you.'}
-                  </p>
-                )}
+                {namedProfiles.length > 0 && (() => {
+                  const selectedKidsCount = namedProfiles.filter(({ index }) => kidsFlags[index]).length;
+                  return (
+                    <p className="text-xs text-slate-500">
+                      {selectedKidsCount > 0
+                        ? `${selectedKidsCount} kids ${selectedKidsCount === 1 ? 'profile' : 'profiles'} selected with kid-friendly filters.`
+                        : 'No kids profiles selected — you can continue without one.'}
+                    </p>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center gap-3 pt-4 border-t border-slate-100">

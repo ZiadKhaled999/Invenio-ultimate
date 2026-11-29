@@ -19,8 +19,8 @@ import { hasPin, verifyPin } from '../lib/pin.js';
  *
  * Opened from the navbar avatar and used as the first gate after sign-in.
  * Every card is a separate account surface: its own watchlist and
- * settings. The household always keeps exactly one kids profile
- * (5 normal + 1 kids).
+ * settings. Profiles match only what the user configured during onboarding
+ * or added manually.
  */
 
 const EditPenIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6 sm:w-7 sm:h-7 text-white' }) => (
@@ -115,7 +115,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
 
   const handleDeleteClick = (profile: Profile, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (profiles.length <= MIN_PROFILES || profile.isKids) return;
+    if (profiles.length <= MIN_PROFILES) return;
     if (hasPin(profile)) {
       setPinPurpose('delete');
       setPinProfile(profile);
@@ -320,7 +320,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                       </span>
 
                       {/* Delete SVG next to Edit SVG */}
-                      {profiles.length > MIN_PROFILES && !profile.isKids && (
+                      {profiles.length > MIN_PROFILES && (
                         <span
                           onClick={(e) => handleDeleteClick(profile, e)}
                           role="button"

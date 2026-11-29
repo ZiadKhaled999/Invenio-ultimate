@@ -17,6 +17,13 @@ import { useTranslation } from '../i18n/index.js';
 import { NotesSheet } from '../components/NotesSheet.js';
 import { getCloudToken } from '../lib/profiles.js';
 import { useAuth } from '@clerk/react';
+import {
+  getFullscreenElement,
+  isFullscreenSupported,
+  lockLandscapeOrientation,
+  requestElementFullscreen,
+  unlockOrientation,
+} from '../lib/fullscreenOrientation.js';
 
 const Check: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg
@@ -487,22 +494,40 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     if (activeLightbox?.type !== 'video') {
       autoFullscreenDoneRef.current = false;
       setIsVideoFullscreen(false);
+      unlockOrientation();
       return;
     }
     if (autoFullscreenDoneRef.current) return;
     autoFullscreenDoneRef.current = true;
     const el = trailerContainerRef.current;
-    if (document.fullscreenEnabled && !document.fullscreenElement) {
-      el?.requestFullscreen?.().catch(() => {});
+    if (el && isFullscreenSupported() && !getFullscreenElement()) {
+      void requestElementFullscreen(el).then((entered) => {
+        if (entered) {
+          void lockLandscapeOrientation();
+        }
+      });
     }
   }, [activeLightbox]);
 
   // When the user leaves native fullscreen, drop back to a normal glass popup
   // instead of leaving the fullscreen iframe stacked under the lightbox controls.
   useEffect(() => {
-    const onFullscreenChange = () => setIsVideoFullscreen(!!document.fullscreenElement);
+    const onFullscreenChange = () => {
+      const active = Boolean(getFullscreenElement());
+      setIsVideoFullscreen(active);
+      if (active) {
+        void lockLandscapeOrientation();
+      } else {
+        unlockOrientation();
+      }
+    };
     document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+      unlockOrientation();
+    };
   }, []);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 

@@ -116,7 +116,7 @@
 
   "onboarding.step2_tag": "الملفات الشخصية",
   "onboarding.step2_title": "من سيشاهد؟",
-  "onboarding.step2_subtitle": "يمكن لأفراد عائلتك الاستمتاع بتوصيات مخصصة. يمكنك إضافة حتى 5 ملفات شخصية ثانوية (5 عادية + 1 للأطفال).",
+  "onboarding.step2_subtitle": "يمكن لأفراد عائلتك الاستمتاع بتوصيات مخصصة. يمكنك إضافة حتى 5 ملفات شخصية ثانوية.",
   "onboarding.step2_primary_account": "الحساب الرئيسي",
   "onboarding.step2_default": "افتراضي",
   "onboarding.step2_add_profiles": "إضافة ملفات شخصية؟ ({current}/{max})",
@@ -126,11 +126,11 @@
 
   "onboarding.step3_tag": "إعدادات الأطفال",
   "onboarding.step3_title": "هل هناك أطفال سيشاهدون؟",
-  "onboarding.step3_subtitle": "اختر ملفاً شخصياً واحداً للأطفال لتفعيل فلاتر المحتوى الآمنة. يُسمح بملف أطفال واحد فقط.",
-  "onboarding.step3_no_profiles": "لا توجد ملفات شخصية إضافية بعد — يمكنك العودة لإضافة أفراد أو المتابعة وسنحتفظ بملف للأطفال.",
+  "onboarding.step3_subtitle": "فعّل ملف الأطفال لأي فرد يحتاج إلى فلاتر محتوى آمنة، أو تخطَّ هذه الخطوة إذا لم يكن هناك أطفال.",
+  "onboarding.step3_no_profiles": "لم تتم إضافة ملفات إضافية — يمكنك العودة لإضافة أفراد العائلة أو المتابعة بدون ملف أطفال.",
   "onboarding.step3_kids_profile": "ملف شخصي للأطفال",
-  "onboarding.step3_kids_selected": "تم تحديد ملف أطفال واحد — اختيار آخر سينقل التحديد.",
-  "onboarding.step3_kids_none": "لم يتم تحديد ملف أطفال بعد — سنحتفظ بملف لك.",
+  "onboarding.step3_kids_selected": "تم تحديد {count} ملف أطفال مع فلاتر محتوى آمنة.",
+  "onboarding.step3_kids_none": "لم يتم تحديد ملفات أطفال — يمكنك المتابعة بدونها.",
 
   "onboarding.step4_tag": "تفاصيل الحساب",
   "onboarding.step4_title": "{name}، دعنا نضيف بعض التفاصيل إلى ملفك الشخصي",
@@ -206,7 +206,7 @@
 
   "profiles.whos_watching": "من يشاهد؟",
   "profiles.manage_profiles": "إدارة الملفات الشخصية",
-  "profiles.manage_subtitle": "كل ملف يحتفظ بقائمته وتفضيلاته وإعداداته الخاصة. ملف أطفال واحد تماماً — 5 عادية + 1 للأطفال.",
+  "profiles.manage_subtitle": "كل ملف يحتفظ بقائمته وتفضيلاته وإعداداته الخاصة.",
   "profiles.add_profile": "إضافة ملف شخصي",
   "profiles.done": "تم",
   "profiles.kids_badge": "أطفال",

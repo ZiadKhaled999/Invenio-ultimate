@@ -1,6 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { isAllowedEmbedUrl } from '../../shared/embed-hosts.js';
+import {
+  getFullscreenElement,
+  isFullscreenSupported,
+  lockLandscapeOrientation,
+  requestElementFullscreen,
+  unlockOrientation,
+} from '../lib/fullscreenOrientation.js';
 
 interface ScopedPlayerProps {
   embedUrl: string;
@@ -11,6 +18,10 @@ interface ScopedPlayerProps {
   onTime?: (seconds: number) => void;
   onDuration?: (seconds: number) => void;
   onEnded?: () => void;
+  /** When true, the parent VideoPlayer owns fullscreen & landscape state. */
+  managedFullscreen?: boolean;
+  /** True while the parent player container is in native or landscape fullscreen. */
+  isFullscreen?: boolean;
 }
 
 // Allowlist lives in src/shared/embed-hosts.ts (single source of truth shared
@@ -18,7 +29,7 @@ interface ScopedPlayerProps {
 // host a provider emits that is missing there is blocked at playback.
 
 export const BlockedEmbed: React.FC<{ url: string; onClose?: () => void }> = ({ url, onClose }) => (
-  <div className="w-full h-full min-h-[320px] flex flex-col items-center justify-center gap-3 bg-black text-center p-8" data-testid="player-blocked">
+  <div className="w-full h-full min-h-[240px] sm:min-h-[320px] flex flex-col items-center justify-center gap-3 bg-black text-center p-8" data-testid="player-blocked">
     <p className="text-sm font-bold text-slate-200">This embed host is not allowed.</p>
     <p className="text-xs text-slate-500 break-all max-w-md">{url}</p>
     {onClose && (
@@ -40,6 +51,8 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
   onTime,
   onDuration,
   onEnded,
+  managedFullscreen = false,
+  isFullscreen = false,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -58,23 +71,48 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
 
   const allowed = isAllowedEmbedUrl(embedUrl);
 
-  const requestAutoFullscreen = React.useCallback(() => {
+  const requestAutoFullscreen = React.useCallback(async () => {
+    if (managedFullscreen) return;
     if (autoFullscreenAttemptedRef.current) return;
     const el = containerRef.current;
-    if (!el || !document.fullscreenEnabled || document.fullscreenElement) return;
+    if (!el || !isFullscreenSupported() || getFullscreenElement()) return;
     autoFullscreenAttemptedRef.current = true;
-    el.requestFullscreen?.().catch(() => {
+    const entered = await requestElementFullscreen(el);
+    if (entered) {
+      await lockLandscapeOrientation();
+    } else {
       // A transient user-gesture restriction can reject the first attempt;
       // allow the iframe onLoad handler to retry once.
       autoFullscreenAttemptedRef.current = false;
-    });
-  }, []);
+    }
+  }, [managedFullscreen]);
 
   // Enter native fullscreen as soon as an allowed embed mounts (i.e. when the
   // player screen opens). Exiting fullscreen simply returns to the inline player.
   useEffect(() => {
-    if (allowed) requestAutoFullscreen();
-  }, [allowed, requestAutoFullscreen]);
+    if (allowed && !managedFullscreen) {
+      void requestAutoFullscreen();
+    }
+  }, [allowed, managedFullscreen, requestAutoFullscreen]);
+
+  // Unlock orientation when exiting standalone fullscreen or unmounting
+  useEffect(() => {
+    if (managedFullscreen) return;
+    const onFullscreenChange = () => {
+      if (getFullscreenElement()) {
+        void lockLandscapeOrientation();
+      } else {
+        unlockOrientation();
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+      unlockOrientation();
+    };
+  }, [managedFullscreen]);
 
   // Keyboard listener for Escape key to close player (stale-closure safe via ref)
   useEffect(() => {
@@ -147,10 +185,14 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
+  const containerSizeClass = isFullscreen
+    ? 'relative w-full h-full min-h-0 bg-black flex items-center justify-center'
+    : 'relative w-full h-[56.25vw] min-h-[240px] sm:h-[75vh] sm:min-h-[500px] bg-black flex items-center justify-center';
+
   if (!allowed) {
     return (
       <div
-        className="relative w-full h-[75vh] min-h-[500px] bg-black flex items-center justify-center"
+        className={containerSizeClass}
         data-testid="player-playing"
       >
         <BlockedEmbed url={embedUrl} onClose={onClose} />
@@ -161,7 +203,7 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[75vh] min-h-[500px] bg-black flex items-center justify-center"
+      className={containerSizeClass}
       data-testid="player-playing"
     >
       <iframe
@@ -173,7 +215,9 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
         allow="autoplay; fullscreen"
         allowFullScreen
         onLoad={() => {
-          requestAutoFullscreen();
+          if (!managedFullscreen) {
+            void requestAutoFullscreen();
+          }
           onLoad?.();
         }}
         data-testid="player-iframe"

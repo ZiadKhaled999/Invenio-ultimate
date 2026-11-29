@@ -27,6 +27,16 @@ import { buildBingeapiFallback } from '../lib/embedFallback.js';
 import { getProfileData, saveProfileData, slimMedia, getCloudToken, type ProfileData } from '../lib/profiles.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScopedPlayer } from './ScopedPlayer.js';
+import {
+  exitFullscreenAndUnlock,
+  getFullscreenElement,
+  isFullscreenSupported,
+  isPhoneDevice,
+  isPortraitViewport,
+  lockLandscapeOrientation,
+  requestElementFullscreen,
+  unlockOrientation,
+} from '../lib/fullscreenOrientation.js';
 
 // Extended MediaItem for continue watching with progress info
 interface ContinueWatchingItem extends MediaItem {
@@ -56,6 +66,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   profileId,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playerBoxRef = useRef<HTMLDivElement | null>(null);
+  const autoFsAttemptedRef = useRef(false);
   const { getToken } = useAuth();
   const hlsRef = useRef<Hls | null>(null);
   const episodeScrollRef = useRef<HTMLDivElement | null>(null);
@@ -72,6 +84,114 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const iframeTickRef = useRef(0);
   const iframeLastEventRef = useRef(0);
   const [needsGesture, setNeedsGesture] = useState(false);
+
+  const [isPhone] = useState<boolean>(() => isPhoneDevice());
+  const [isPortrait, setIsPortrait] = useState<boolean>(() => isPortraitViewport());
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState<boolean>(() => Boolean(getFullscreenElement()));
+  const [isCssFullscreen, setIsCssFullscreen] = useState<boolean>(false);
+  const [orientationLocked, setOrientationLocked] = useState<boolean>(false);
+
+  const enterFullscreenLandscape = useCallback(async () => {
+    const el = playerBoxRef.current;
+    if (!el) return;
+
+    let enteredNative = Boolean(getFullscreenElement());
+    if (!enteredNative && isFullscreenSupported()) {
+      enteredNative = await requestElementFullscreen(el);
+    }
+
+    if (enteredNative) {
+      setIsNativeFullscreen(true);
+      if (isPhone) {
+        const locked = await lockLandscapeOrientation();
+        setOrientationLocked(locked);
+        if (!locked && isPortraitViewport()) {
+          setIsCssFullscreen(true);
+        }
+      }
+      return;
+    }
+
+    if (isPhone) {
+      setIsCssFullscreen(true);
+    }
+  }, [isPhone]);
+
+  const exitPlayerFullscreen = useCallback(async () => {
+    setIsCssFullscreen(false);
+    setOrientationLocked(false);
+    setIsNativeFullscreen(false);
+    await exitFullscreenAndUnlock();
+  }, []);
+
+  // Enter fullscreen (and landscape on phones) immediately when playback opens
+  useEffect(() => {
+    if (autoFsAttemptedRef.current) return;
+    autoFsAttemptedRef.current = true;
+    void enterFullscreenLandscape();
+  }, [enterFullscreenLandscape]);
+
+  // Keep native fullscreen + phone landscape orientation in sync
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const fsEl = getFullscreenElement();
+      const active = Boolean(fsEl);
+      setIsNativeFullscreen(active);
+      if (active) {
+        if (isPhone) {
+          void lockLandscapeOrientation().then((locked) => {
+            setOrientationLocked(locked);
+            if (!locked && isPortraitViewport() && fsEl === playerBoxRef.current) {
+              setIsCssFullscreen(true);
+            }
+          });
+        }
+      } else {
+        setOrientationLocked(false);
+        setIsCssFullscreen(false);
+        unlockOrientation();
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      void exitFullscreenAndUnlock();
+    };
+  }, [isPhone]);
+
+  // Track viewport orientation so CSS landscape rotation turns off if the user physically rotates
+  useEffect(() => {
+    const updateOrientation = () => {
+      setIsPortrait(isPortraitViewport());
+    };
+    window.addEventListener('resize', updateOrientation);
+    window.addEventListener('orientationchange', updateOrientation);
+    const orientation = typeof screen !== 'undefined' ? screen.orientation : undefined;
+    orientation?.addEventListener?.('change', updateOrientation);
+    return () => {
+      window.removeEventListener('resize', updateOrientation);
+      window.removeEventListener('orientationchange', updateOrientation);
+      orientation?.removeEventListener?.('change', updateOrientation);
+    };
+  }, []);
+
+  // Prevent background page scrolling while in CSS landscape fullscreen fallback
+  useEffect(() => {
+    if (isCssFullscreen && !isNativeFullscreen) {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+    return undefined;
+  }, [isCssFullscreen, isNativeFullscreen]);
+
+  const isSelfNativeFs = isNativeFullscreen && getFullscreenElement() === playerBoxRef.current;
+  const shouldRotateLandscape = isPhone && isPortrait && !orientationLocked && (isCssFullscreen || isSelfNativeFs);
+  const isFullscreenActive = isNativeFullscreen || isCssFullscreen;
 
   const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
     const n = v ?? fallback;
@@ -775,6 +895,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const handleGesturePlay = () => {
     const video = videoRef.current;
     if (!video) return;
+    if (!isNativeFullscreen) {
+      void enterFullscreenLandscape();
+    }
     video.muted = false;
     video.play().then(() => {
       setNeedsGesture(false);
@@ -801,7 +924,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       
       {/* Floating back arrow */}
       <button
-        onClick={onBack}
+        onClick={() => {
+          void exitFullscreenAndUnlock();
+          onBack();
+        }}
         className="fixed top-4 left-4 z-40 flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md transition-all"
         aria-label="Back"
       >
@@ -809,8 +935,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       </button>
 
       {/* Video Player Box */}
-      <div className="relative z-10 w-full bg-black/40 flex items-center justify-center min-h-[500px]">
-          
+      <div
+        ref={playerBoxRef}
+        className={
+          isNativeFullscreen
+            ? 'relative z-10 w-full h-full bg-black flex items-center justify-center'
+            : isCssFullscreen
+              ? 'fixed inset-0 z-[9999] bg-black flex items-center justify-center'
+              : 'relative z-10 w-full bg-black/40 flex items-center justify-center aspect-video max-h-[75vh] sm:min-h-[500px]'
+        }
+      >
+        <div
+          className={
+            shouldRotateLandscape
+              ? 'player-landscape-fallback flex items-center justify-center'
+              : 'relative w-full h-full flex items-center justify-center'
+          }
+        >
           {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
               <div className="flex flex-col items-center gap-4">
@@ -852,7 +993,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {isIframe ? (
             <ScopedPlayer 
               embedUrl={activeUrl}
+              managedFullscreen
+              isFullscreen={isFullscreenActive}
               initialPosition={getSavedContinueTime()}
+              onClose={() => {
+                if (isFullscreenActive) {
+                  void exitPlayerFullscreen();
+                } else {
+                  void exitFullscreenAndUnlock();
+                  onBack();
+                }
+              }}
               onTime={handleIframeTime}
               onDuration={handleIframeDuration}
               onEnded={handleIframeEnded}
@@ -905,7 +1056,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             )}
             </>
           )}
+
+          {/* Exit fullscreen control when in fullscreen/landscape mode for direct video, loading, or error states */}
+          {isFullscreenActive && (!isIframe || isLoadingStream || isLoadingStreams || Boolean(errorMsg)) && (
+            <button
+              onClick={() => void exitPlayerFullscreen()}
+              className="absolute top-4 right-4 z-40 p-3 h-11 w-11 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 text-white hover:text-[#E50914] border border-white/10 active:scale-95 transition-all cursor-pointer shadow-lg"
+              title="Exit Fullscreen"
+              aria-label="Exit Fullscreen"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
+      </div>
 
       <main className="relative z-10 flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
         {/* Series Stream Navigation Tabs (as shown in images one.png and two.png) */}

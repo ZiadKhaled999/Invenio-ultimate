@@ -16,7 +16,7 @@ export interface Profile {
    * `renderAvatar`; profiles that have never been customised keep a bundled PNG.
    */
   avatar: string;
-  /** Kids profiles only ever see PG-or-lower titles. Exactly one always exists. */
+  /** Kids profiles only ever see PG-or-lower titles. Optional — only created when selected. */
   isKids?: boolean;
   /** 4-digit PIN lock for switching into a profile. */
   pin?: string;
@@ -61,9 +61,9 @@ const ONBOARDING_KEY = 'invenio_onboarding';
 export const MAX_PROFILES = 6;
 export const MIN_PROFILES = 1;
 
-/** Household rule: exactly one kids profile (5 normal + 1 kids). */
-export const MAX_KIDS_PROFILES = 1;
-export const MAX_ADULT_PROFILES = MAX_PROFILES - MAX_KIDS_PROFILES;
+/** Household rule: up to MAX_PROFILES profiles; kids profiles are optional. */
+export const MAX_KIDS_PROFILES = MAX_PROFILES;
+export const MAX_ADULT_PROFILES = MAX_PROFILES;
 
 export const PROFILE_AVATARS = ['/oti.png', '/oti2.png', '/oti3.png', '/oti4.png'];
 
@@ -75,14 +75,7 @@ const DEFAULT_SETTINGS: ProfileSettings = {
   subtitles: false,
 };
 
-export const DEFAULT_PROFILES: Profile[] = [
-  { id: 'p1', name: 'Alex', avatar: '/oti.png' },
-  { id: 'p2', name: 'Sarah', avatar: '/oti2.png' },
-  { id: 'p3', name: 'Kids', avatar: '/oti3.png', isKids: true },
-  { id: 'p4', name: 'Taylor', avatar: '/oti4.png' },
-  { id: 'p5', name: 'Jordan', avatar: '/oti.png' },
-  { id: 'p6', name: 'Guest', avatar: '/oti2.png' },
-];
+export const DEFAULT_PROFILES: Profile[] = [];
 
 /* ------------------------------------------------------------------ *
  * Storage helpers
@@ -323,68 +316,33 @@ function isProfile(value: unknown): value is Profile {
 }
 
 /**
- * Guarantees exactly one kids profile exists (5 normal + 1 kids).
- * Repairs any stored list: demotes extra kids profiles to adult, and if no
- * kids member exists converts the last profile (never the primary) to kids —
- * or appends a Kids placeholder when there is room.
+ * Normalizes a household profile list to at most MAX_PROFILES entries while
+ * preserving the user's exact `isKids` selections. Never invents or suggests
+ * a Kids profile if the user did not create one.
  */
-export function ensureKidsProfile(profiles: Profile[]): Profile[] {
-  const capped = profiles.slice(0, MAX_PROFILES);
-  if (capped.length === 0) {
-    return [
-      {
-        id: 'p1',
-        name: 'Kids',
-        avatar: PROFILE_AVATARS[0],
-        isKids: true,
-      },
-    ];
-  }
-
-  let kidsSeen = 0;
-  const normalized = capped.map((p, i) => {
-    const wantsKids = p.isKids === true;
-    if (wantsKids && kidsSeen < MAX_KIDS_PROFILES && i !== 0) {
-      kidsSeen++;
+export function normalizeProfiles(profiles: Profile[]): Profile[] {
+  return profiles.slice(0, MAX_PROFILES).map((p, i) => {
+    if (p.isKids === true && i !== 0) {
       return { ...p, isKids: true as const };
     }
-    // Primary profile is always an adult; extra kids beyond the first are demoted.
     const { isKids: _dropped, ...rest } = p;
     return rest as Profile;
   });
-
-  if (kidsSeen === 0) {
-    if (normalized.length < MAX_PROFILES) {
-      normalized.push({
-        id: nextProfileId(normalized),
-        name: 'Kids',
-        avatar: PROFILE_AVATARS[normalized.length % PROFILE_AVATARS.length],
-        isKids: true,
-      });
-    } else {
-      // Household is full with no kids member — convert the last slot to kids.
-      const last = normalized[normalized.length - 1];
-      normalized[normalized.length - 1] = { ...last, isKids: true };
-    }
-  }
-
-  return normalized;
 }
 
-/** Returns the single kids profile, if any. */
+/** Returns the first kids profile, if any. */
 export function getKidsProfile(profiles: Profile[]): Profile | undefined {
   return profiles.find((p) => p.isKids === true);
 }
 
-/** True when the household already has its one allowed kids profile. */
+/** True when the household has at least one kids profile. */
 export function hasKidsProfile(profiles: Profile[] = getProfiles()): boolean {
   return profiles.some((p) => p.isKids === true);
 }
 
-/** True when `profile` may be marked as kids (no other kids profile exists). */
+/** True when `profile` may be marked as kids (any non-primary profile). */
 export function canMarkAsKids(profiles: Profile[], profileId: string): boolean {
-  const kids = getKidsProfile(profiles);
-  return !kids || kids.id === profileId;
+  return profiles[0]?.id !== profileId;
 }
 
 export function nextProfileId(profiles: Profile[]): string {
@@ -405,18 +363,16 @@ export function getProfiles(): Profile[] {
     return [];
   }
 
-  // Migrate legacy households (multiple kids / no kids) to 5 + 1.
-  const kidsCount = list.filter((p) => p.isKids === true).length;
-  if (kidsCount !== MAX_KIDS_PROFILES || list.length > MAX_PROFILES) {
-    const normalized = ensureKidsProfile(list);
-    writeJSON(PROFILES_KEY, normalized);
-    return normalized;
+  if (list.length > MAX_PROFILES) {
+    const capped = normalizeProfiles(list);
+    writeJSON(PROFILES_KEY, capped);
+    return capped;
   }
   return list;
 }
 
 export function saveProfiles(profiles: Profile[]): Profile[] {
-  const capped = ensureKidsProfile(profiles.slice(0, MAX_PROFILES));
+  const capped = normalizeProfiles(profiles);
   writeJSON(PROFILES_KEY, capped);
   emit();
   scheduleCloudSync();
@@ -665,12 +621,9 @@ export interface OnboardingDraft {
 
 /**
  * Turns the onboarding form into household members: the primary
- * (always adult) plus every named extra. No filler/placeholder profiles
- * are added — the profiles screen shows exactly the names the user typed
- * (plus the single kids placeholder appended by `ensureKidsProfile` when
- * the user did not flag one, as Step 3 promises "we'll keep one for you").
- * Only the first flagged extra becomes kids — any further flags are
- * ignored so the household stays within 5 normal + 1 kids.
+ * (always adult) plus every named extra. No filler or default kids profiles
+ * are added — the Who's Watching screen shows strictly the profiles the user
+ * created and only marks profiles as kids when explicitly selected.
  */
 export function buildHousehold(draft: OnboardingDraft): Profile[] {
   const profiles: Profile[] = [];
@@ -682,22 +635,19 @@ export function buildHousehold(draft: OnboardingDraft): Profile[] {
     avatar: PROFILE_AVATARS[profiles.length % PROFILE_AVATARS.length],
   });
 
-  let kidsAssigned = false;
   for (let i = 0; i < draft.extraNames.length; i++) {
     const name = draft.extraNames[i]?.trim();
     if (!name) continue;
-    const wantsKids = draft.kidsFlags[i] === true && !kidsAssigned;
-    if (wantsKids) kidsAssigned = true;
+    const wantsKids = draft.kidsFlags[i] === true;
     profiles.push({
       id: `p${profiles.length + 1}`,
       name,
       avatar: PROFILE_AVATARS[profiles.length % PROFILE_AVATARS.length],
-      // Only the first flagged extra becomes kids; primary is never kids.
-      isKids: wantsKids || undefined,
+      ...(wantsKids ? { isKids: true as const } : {}),
     });
   }
 
-  return ensureKidsProfile(profiles);
+  return normalizeProfiles(profiles);
 }
 
 export function readOnboarding(): Record<string, unknown> | null {

@@ -116,7 +116,7 @@
 
   "onboarding.step2_tag": "Profiles",
   "onboarding.step2_title": "Who will be watching?",
-  "onboarding.step2_subtitle": "People living in your household can enjoy personalized recommendations. You can add up to 5 secondary profiles (5 normal + 1 kids in total).",
+  "onboarding.step2_subtitle": "People living in your household can enjoy personalized recommendations. You can add up to 5 secondary profiles.",
   "onboarding.step2_primary_account": "Primary Account",
   "onboarding.step2_default": "Default",
   "onboarding.step2_add_profiles": "Add profiles? ({current}/{max})",
@@ -126,11 +126,11 @@
 
   "onboarding.step3_tag": "Kids Settings",
   "onboarding.step3_title": "Will there be any kids watching?",
-  "onboarding.step3_subtitle": "Choose the one kids profile to enable kid-friendly content filters and safety controls. Only one kids profile is allowed (5 normal + 1 kids).",
-  "onboarding.step3_no_profiles": "No extra profiles yet — go back to add household members, or continue and we'll keep one kids profile for you.",
+  "onboarding.step3_subtitle": "Enable Kids Profile for any household member who needs kid-friendly content filters and safety controls, or skip if no kids will be watching.",
+  "onboarding.step3_no_profiles": "No extra profiles added — go back if you want to add household members, or continue without a kids profile.",
   "onboarding.step3_kids_profile": "Kids Profile",
-  "onboarding.step3_kids_selected": "1 kids profile selected — selecting another moves it.",
-  "onboarding.step3_kids_none": "No kids profile selected yet — we'll keep one for you.",
+  "onboarding.step3_kids_selected": "{count} kids profile(s) selected with kid-friendly filters.",
+  "onboarding.step3_kids_none": "No kids profiles selected — you can continue without one.",
 
   "onboarding.step4_tag": "Account Details",
   "onboarding.step4_title": "{name}, let's add details to your profile",
@@ -206,7 +206,7 @@
 
   "profiles.whos_watching": "Who's watching?",
   "profiles.manage_profiles": "Manage Profiles",
-  "profiles.manage_subtitle": "Each profile keeps its own watchlist and settings. Exactly one kids profile — 5 normal + 1 kids.",
+  "profiles.manage_subtitle": "Each profile keeps its own watchlist and settings.",
   "profiles.add_profile": "Add Profile",
   "profiles.done": "Done",
   "profiles.kids_badge": "Kids",
