@@ -242,14 +242,14 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             onClick={onClose}
           />
 
-          {/* Header — brand line, highlighted title, fitted poster */}
+          {/* Header — single line: brand + highlighted movie name, no poster */}
           <div className="flex items-center gap-3 px-5 sm:px-8 pt-4 pb-3 border-b border-white/10 shrink-0">
-            <div className="flex-1 min-w-0 flex flex-col gap-1">
-              <h2 className="text-sm sm:text-base font-black text-white font-['Outfit'] tracking-tight">
+            <h2 className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-['Outfit']">
+              <span className="text-sm sm:text-base font-black text-white tracking-tight">
                 Break down your thoughts for
-              </h2>
-              <div className="relative inline-flex self-start max-w-full">
-                <span className="text-lg sm:text-2xl font-black text-white font-['Outfit'] tracking-tight leading-tight truncate">
+              </span>
+              <span className="relative inline-flex max-w-full">
+                <span className="text-lg sm:text-2xl font-black text-white tracking-tight leading-tight truncate">
                   {media.title}
                 </span>
                 <svg
@@ -266,18 +266,8 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
                     strokeLinecap="round"
                   />
                 </svg>
-              </div>
-            </div>
-            {(media.poster || media.banner) && (
-              <div className="h-12 w-12 shrink-0 rounded-xl border border-white/20 bg-white/5 p-1">
-                <img
-                  src={media.poster || media.banner}
-                  alt={media.title}
-                  className="h-full w-full object-contain rounded-lg"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-            )}
+              </span>
+            </h2>
             <button
               onClick={onClose}
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-zinc-100 hover:text-white transition-all active:scale-95 shrink-0"
@@ -289,12 +279,12 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
 
           {/* Notes rail mimics mobile on every viewport: fixed height, horizontal scroll */}
           <div className="flex flex-1 min-h-0 flex-col">
-            <div className="shrink-0 h-[84px] w-full overflow-x-auto scrollbar-none border-b border-white/10 p-2.5 flex flex-row gap-1.5">
+            <div className="shrink-0 h-[64px] w-full overflow-x-auto scrollbar-none border-b border-white/10 p-2 flex flex-row gap-1.5">
               {notes.map((note) => (
                 <button
                   key={note.id}
                   onClick={() => selectNote(note)}
-                  className={`shrink-0 w-36 flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`shrink-0 w-36 flex items-center gap-2 px-3 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
                     note.id === activeId
                       ? 'bg-white/20 border-white/30 text-white'
                       : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
