@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
-import { Star, Bug, X, Check, Send, MessageCircle } from 'lucide-react';
+import { Star, Bug, X, Check, Send } from 'lucide-react';
 
 interface FeedbackSheetProps {
   isOpen: boolean;
@@ -101,7 +101,7 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, p
       aria-label="Send feedback"
     >
       <div
-        className={`relative w-full sm:max-w-md max-h-[92vh] sm:max-h-[86vh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-3xl border-t sm:border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_20px_70px_rgba(255,255,255,0.05)] transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`relative w-full sm:max-w-xl max-h-[88vh] sm:max-h-[68vh] flex flex-col overflow-hidden rounded-t-[2rem] sm:rounded-3xl border-t sm:border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_20px_70px_rgba(255,255,255,0.05)] transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           animateIn
             ? 'opacity-100 translate-y-0 sm:translate-y-0 sm:scale-100'
             : 'opacity-0 translate-y-full sm:translate-y-4 sm:scale-[0.96]'
@@ -115,9 +115,6 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, p
         />
 
         <div className="flex items-center gap-3 px-5 sm:px-6 pt-4 pb-3 border-b border-white/10 shrink-0">
-          <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-            <MessageCircle className="w-5 h-5 text-[#E50914]" />
-          </div>
           <h2 className="flex-1 text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-tight">
             Feedback
           </h2>
@@ -151,7 +148,7 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, p
           ))}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 flex flex-col gap-5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 flex flex-col gap-4">
           {tab === 'rating' && (
             <div className="flex flex-col gap-2">
               <span className="text-[10px] font-black uppercase tracking-[0.25em] text-zinc-300 font-['Outfit']">
@@ -188,7 +185,7 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, p
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={tab === 'rating' ? 'Tell us what you love about Invenio — positive vibes only 💌' : 'Explain your problem'}
-              className="flex-1 min-h-[140px] w-full resize-none rounded-2xl bg-black/20 border border-white/15 focus:border-[#E50914]/60 focus:outline-none p-4 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 backdrop-blur-md"
+              className="flex-1 min-h-[100px] w-full resize-none rounded-2xl bg-black/20 border border-white/15 focus:border-[#E50914]/60 focus:outline-none p-4 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 backdrop-blur-md"
             />
           </div>
 
