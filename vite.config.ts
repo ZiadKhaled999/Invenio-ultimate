@@ -3,9 +3,11 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), '');
+
   // Attempt to read VITE_CLERK_PUBLISHABLE_KEY from wrangler.toml as a build fallback
   let wranglerKey: string | undefined;
   try {
@@ -21,7 +23,7 @@ export default defineConfig(() => {
     console.warn('[vite-config] Failed to parse wrangler.toml:', e);
   }
 
-  const clerkKey = process.env.VITE_CLERK_PUBLISHABLE_KEY || wranglerKey || '';
+  const clerkKey = process.env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_CLERK_PUBLISHABLE_KEY || wranglerKey || '';
 
   return {
     plugins: [

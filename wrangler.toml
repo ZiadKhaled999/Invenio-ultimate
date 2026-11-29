@@ -8,8 +8,7 @@ pages_build_output_dir = "dist"
 compatibility_date = "2026-10-07"
 compatibility_flags = ["nodejs_compat"]
 
-# Plaintext vars (non-secret). Secrets (TMDB_API_KEY) must be set via
-# Cloudflare Pages dashboard or `wrangler pages secret put TMDB_API_KEY`.
-[vars]
-APP_URL = "https://invenio.workers.dev"
-VITE_CLERK_PUBLISHABLE_KEY = "pk_test_cHJlcGFyZWQtc3RpbmtidWctNTUuY2xlcmsuYWNjb3VudHMuZGV2JA"
+# Plaintext vars & secrets (VITE_CLERK_PUBLISHABLE_KEY, TMDB_API_KEY, etc.) are
+# configured in the Cloudflare Pages dashboard (Settings -> Environment variables)
+# rather than [vars] here, to avoid "Binding name '...' already in use" conflicts
+# when deploying `_worker.js`. For local dev, use `.env` or `.dev.vars`.
