@@ -414,37 +414,35 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
       <AnimatePresence>
         {pendingDeleteProfile && (
           <div
-            className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
             onClick={() => setPendingDeleteProfile(null)}
           >
             <motion.div
-              initial={{ opacity: 0, y: 32, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 32, scale: 0.95 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-md rounded-t-[32px] sm:rounded-3xl bg-[#161618]/80 sm:bg-[#161618]/75 backdrop-blur-2xl border-t sm:border border-white/15 p-6 pb-9 sm:p-7 shadow-[0_25px_60px_rgba(0,0,0,0.95),inset_0_1px_0_0_rgba(255,255,255,0.12)] relative select-none max-h-[90vh] overflow-y-auto"
+              className="relative w-full max-w-md bg-black/25 backdrop-blur-sm border border-white/5 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col gap-4 text-left overflow-hidden select-none max-h-[90vh] overflow-y-auto"
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-profile-title"
             >
-              {/* Mobile drag handle */}
-              <div className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mb-5 sm:hidden backdrop-blur-md" />
-
-              {/* Warning Header */}
+              {/* Warning Header — matches the duplicate-account alert */}
               <div className="flex items-start gap-4">
-                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-500 shrink-0 backdrop-blur-sm shadow-inner">
-                  <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-[#E50914] shadow-[0_0_20px_rgba(229,9,20,0.25)] shrink-0">
+                  <AlertTriangle className="w-7 h-7" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h2 id="delete-profile-title" className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 block">Alert</span>
+                  <h2 id="delete-profile-title" className="text-lg font-bold font-['Plus_Jakarta_Sans',sans-serif] text-zinc-100 tracking-tight">
                     {t('profiles.delete_title')}
                   </h2>
-                  <p className="mt-1.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                    {t('profiles.delete_confirm', { name: pendingDeleteProfile.name })}
-                  </p>
                 </div>
               </div>
+              <p className="text-sm text-zinc-200 leading-relaxed">
+                {t('profiles.delete_confirm', { name: pendingDeleteProfile.name })}
+              </p>
 
               {/* Profile preview pill */}
               <div className="mt-5 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex items-center gap-3.5 shadow-inner">
@@ -467,14 +465,14 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
                 <button
                   type="button"
                   onClick={() => setPendingDeleteProfile(null)}
-                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 backdrop-blur-md transition-all cursor-pointer active:scale-95 text-center"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-zinc-200 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 backdrop-blur-md transition-all cursor-pointer active:scale-95 text-center"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmDelete}
-                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-red-600/90 hover:bg-red-600 border border-red-500/30 backdrop-blur-md transition-all shadow-[0_4px_20px_rgba(220,38,38,0.4)] cursor-pointer active:scale-95 flex items-center justify-center gap-2 text-center"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider text-white bg-[#E50914] hover:bg-[#C11119] border border-[#E50914] transition-all shadow-[0_4px_20px_rgba(229,9,20,0.35)] cursor-pointer active:scale-95 flex items-center justify-center gap-2 text-center"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>{t('profiles.delete_cta')}</span>

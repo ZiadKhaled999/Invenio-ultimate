@@ -242,11 +242,32 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             onClick={onClose}
           />
 
-          {/* Header — brand line + fitted title poster, no logo/red label/title word */}
+          {/* Header — brand line, highlighted title, fitted poster */}
           <div className="flex items-center gap-3 px-5 sm:px-8 pt-4 pb-3 border-b border-white/10 shrink-0">
-            <h2 className="flex-1 min-w-0 text-base sm:text-xl font-black text-white font-['Outfit'] tracking-tight">
-              Break down your thoughts for
-            </h2>
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <h2 className="text-sm sm:text-base font-black text-white font-['Outfit'] tracking-tight">
+                Break down your thoughts for
+              </h2>
+              <div className="relative inline-flex self-start max-w-full">
+                <span className="text-lg sm:text-2xl font-black text-white font-['Outfit'] tracking-tight leading-tight truncate">
+                  {media.title}
+                </span>
+                <svg
+                  viewBox="0 0 120 10"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-1 left-0 w-full h-2 text-[#E50914] pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M0 6 Q 8 0 16 6 T 32 6 T 48 6 T 64 6 T 80 6 T 96 6 T 112 6 T 128 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+            </div>
             {(media.poster || media.banner) && (
               <div className="h-12 w-12 shrink-0 rounded-xl border border-white/20 bg-white/5 p-1">
                 <img
@@ -266,15 +287,14 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             </button>
           </div>
 
-          {/* Two sides on desktop; on mobile the notes rail sits directly under the header */}
-          <div className="flex flex-1 min-h-0 flex-col md:flex-row md:h-[300px]">
-            {/* Notes history — fixed height, always scrollable */}
-            <div className="order-1 md:order-none shrink-0 h-[84px] w-full md:h-full md:w-52 overflow-x-auto md:overflow-y-auto scrollbar-none border-b md:border-b-0 md:border-r border-white/10 p-2.5 md:p-3 flex flex-row md:flex-col gap-1.5">
+          {/* Notes rail mimics mobile on every viewport: fixed height, horizontal scroll */}
+          <div className="flex flex-1 min-h-0 flex-col">
+            <div className="shrink-0 h-[84px] w-full overflow-x-auto scrollbar-none border-b border-white/10 p-2.5 flex flex-row gap-1.5">
               {notes.map((note) => (
                 <button
                   key={note.id}
                   onClick={() => selectNote(note)}
-                  className={`shrink-0 w-36 md:w-full flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`shrink-0 w-36 flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
                     note.id === activeId
                       ? 'bg-white/20 border-white/30 text-white'
                       : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
@@ -287,7 +307,7 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             </div>
 
             {/* Main area: toolbar + one shared writing/preview surface */}
-            <div className="order-2 md:order-none flex-1 min-h-[260px] md:min-h-0 md:h-full flex flex-col">
+            <div className="flex-1 min-h-[260px] flex flex-col">
               {/* Toolbar row */}
               <div className="flex items-center gap-1 px-4 sm:px-6 py-2 border-b border-white/10 shrink-0 overflow-x-auto scrollbar-none">
                 {tools.map(({ label, icon: Icon, run }) => (

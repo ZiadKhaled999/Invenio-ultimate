@@ -651,6 +651,50 @@ export class TMDBProvider implements MediaProvider {
       try {
         let endpoint = `https://api.themoviedb.org/3/trending/all/day?api_key=${key}&page=${page}`;
         let isTvSource = false;
+        let overrideResults: any[] | null = null;
+
+        if (cleanType === 'trending') {
+          // Real daily trending (movies + TV) plus a recent, region-aware
+          // discover feed. Never use `with_origin_country`, which surfaces old
+          // popular catalogue titles instead of what is trending now.
+          const since = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          let globalUrl = `https://api.themoviedb.org/3/trending/all/day?api_key=${key}&page=${page}`;
+          if (isKids) globalUrl = appendParams(globalUrl, tmdbKidsParams());
+
+          let regionalUrl = countryIso
+            ? `https://api.themoviedb.org/3/discover/movie?api_key=${key}&region=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&release_date.gte=${since}&page=${page}`
+            : '';
+          if (regionalUrl && languageFilter) regionalUrl = appendParams(regionalUrl, { with_original_language: languageFilter });
+          if (regionalUrl && isKids) regionalUrl = appendParams(regionalUrl, tmdbKidsParams());
+
+          const urls = regionalUrl ? [regionalUrl, globalUrl] : [globalUrl];
+          const responses = await Promise.all(
+            urls.map(async (u) => {
+              try {
+                const r = await fetch(u);
+                return r.ok ? await r.json() as { results?: any[] } : { results: [] };
+              } catch {
+                return { results: [] };
+              }
+            })
+          );
+
+          const seen = new Set<number | string>();
+          const combined: any[] = [];
+          for (const i of responses[0]?.results || []) {
+            if (!i?.id || seen.has(i.id)) continue;
+            seen.add(i.id);
+            combined.push({ ...i, media_type: 'movie' });
+          }
+          const globalResults = responses[regionalUrl ? 1 : 0]?.results || [];
+          for (const i of globalResults) {
+            if (!i?.id || seen.has(i.id)) continue;
+            seen.add(i.id);
+            combined.push(i);
+          }
+          if (combined.length > 0) overrideResults = combined;
+        }
+
         if (cleanType === 'all' && countryIso) {
           endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_origin_country=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&page=${page}`;
         } else if (cleanType === 'movie') {
@@ -741,10 +785,12 @@ export class TMDBProvider implements MediaProvider {
           endpoint = appendParams(endpoint, isTvSource ? tmdbKidsTvParams() : tmdbKidsParams());
         }
 
-        const res = await fetch(endpoint);
-        if (res.ok) {
-          const data = await res.json() as { results?: any[] };
-          if (data && Array.isArray(data.results)) {
+        let data: { results?: any[] } | null = overrideResults ? { results: overrideResults } : null;
+        if (!data) {
+          const res = await fetch(endpoint);
+          if (res.ok) data = await res.json() as { results?: any[] };
+        }
+        if (data && Array.isArray(data.results)) {
             const mapped = data.results.map((item: any) => {
               if (cleanType === 'movie') item.media_type = 'movie';
               if (cleanType === 'series' || cleanType === 'kdrama' || cleanType === 'k-drama') item.media_type = 'tv';
@@ -760,7 +806,6 @@ export class TMDBProvider implements MediaProvider {
               })
             );
             return [...enriched, ...filtered.slice(15)];
-          }
         }
       } catch (err) {
         console.warn('TMDB Trending fetch failed, falling back:', err);
@@ -955,6 +1000,14 @@ export class TMDBProvider implements MediaProvider {
         trailerUrl: 'https://www.youtube.com/watch?v=pBk4NYhWNMM'
       }
     ];
+
+    if (cleanType === 'trending') {
+      const cutoff = new Date().getFullYear() - 3;
+      const recent = allFallbacks
+        .filter(item => (item.year || 0) >= cutoff)
+        .sort((a, b) => (b.year || 0) - (a.year || 0));
+      if (recent.length > 0) return recent;
+    }
 
     if (cleanType === 'kdrama' || cleanType === 'k-drama') {
       return allFallbacks.filter(item => item.genre?.includes('K-Drama') || item.title.includes('Squid') || item.title.includes('Crash') || item.title.includes('Queen'));

@@ -198,7 +198,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
   // Dedicated deterministic trending feed for the billboard (never bucket-shuffled)
   useEffect(() => {
     let cancelled = false;
-    fetchSearch('', 'all', 1, 'all', audience, contentLanguages, countryIso)
+    fetchSearch('', 'all', 1, 'trending', audience, contentLanguages, countryIso)
       .then((res) => {
         if (!cancelled && res && res.items) {
           setTrendingSlides(filterForAudience(res.items, audience));
