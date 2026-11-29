@@ -1546,6 +1546,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
             </div>
           </div>
 
+          {/* One continuous glass surface for everything below the hero */}
+          <div className="relative flex flex-1 flex-col bg-white/5 backdrop-blur-md">
+
               {/* Add to List Glassmorphic Modal (Portaled to document.body) */}
               {showAddToListPopup && createPortal(
                 <div
@@ -2079,7 +2082,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Normal Movie Bar Chart — matching Series and Collections */}
           {!isSeries && activeDetails && movieRatingCategories.length > 0 && (
-            <div className="px-6 md:px-12 py-8 w-full select-none border-b border-white/5 animate-fadeIn bg-white/5 backdrop-blur-md">
+            <div className="px-6 md:px-12 py-8 w-full select-none border-b border-white/5 animate-fadeIn">
               <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5 sm:p-6 flex flex-col gap-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-sm sm:text-base font-black text-white font-['Outfit'] tracking-tight">
@@ -2130,7 +2133,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
           {/* Cast & Crew — single section with two horizontal rows, matching reference */}
           {(castList.length > 0 || crewList.length > 0) && (
-          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-8 border-b border-white/5 select-none bg-white/5 backdrop-blur-md">
+          <div className="px-6 md:px-12 py-10 w-full flex flex-col gap-8 border-b border-white/5 select-none">
             <h2 className="text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-wide">Cast &amp; Crew</h2>
             {castList.length > 0 && (
               <div className="flex flex-col gap-4 relative group/cast">
@@ -2495,6 +2498,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
       ) : null}
     </div>
