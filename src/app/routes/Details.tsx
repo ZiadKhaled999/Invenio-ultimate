@@ -12,6 +12,7 @@ import { findCollectionForMedia } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
+import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
 import { useTranslation } from '../i18n/index.js';
 import { useAuth } from '@clerk/react';
 
@@ -1815,10 +1816,8 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                             ) : (
                               <div className="w-full h-full flex items-center justify-center bg-zinc-800 text-zinc-500 text-xs font-bold">No image</div>
                             )}
-                            <div onClick={() => onPlay(activeDetails, ep)} className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer">
-                              <div className="w-10 h-10 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-lg">
-                                <Play className="w-4 h-4 fill-current ml-0.5 text-white" />
-                              </div>
+                            <div onClick={() => onPlay(activeDetails, ep)} className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer">
+                              <GlassPlayButton size="md" />
                             </div>
                             {isWatched && (
                               <div className="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white text-black flex items-center justify-center shadow-lg font-black" title="Watched">
@@ -1962,11 +1961,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                             {/* Play overlay */}
                             <div
                               onClick={() => onPlay(part)}
-                              className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer"
+                              className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer"
                             >
-                              <div className="w-10 h-10 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-lg">
-                                <Play className="w-4 h-4 fill-current ml-0.5 text-white" />
-                              </div>
+                              <GlassPlayButton size="md" />
                             </div>
 
                             {/* Watched Indicator */}
@@ -2237,9 +2234,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                       {video.type}
                     </div>
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-11 h-11 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-xl group-hover:scale-110 transition-transform">
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </div>
+                      <GlassPlayButton size="lg" />
                     </div>
                     <div className="absolute bottom-2.5 left-3 right-3">
                       <p className="text-[11px] font-black text-white leading-snug line-clamp-2 drop-shadow">{video.name}</p>
@@ -2433,13 +2428,11 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
                           {/* Center play — Trailers & Extras inspiration */}
                           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 z-10">
-                            <div
+                            <GlassPlayButton
+                              size="lg"
                               onClick={(e) => { e.stopPropagation(); onPlay(item); }}
-                              className="w-11 h-11 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-xl hover:scale-110 active:scale-95 transition-transform cursor-pointer"
                               title="Watch Now"
-                            >
-                              <Play className="w-4 h-4 fill-current ml-0.5" />
-                            </div>
+                            />
                           </div>
 
                           {/* Home-row hover action panel */}

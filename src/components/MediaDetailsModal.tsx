@@ -3,6 +3,7 @@ import Hls from 'hls.js';
 import { X, Play, Check, Tv, ChevronDown, Volume2, VolumeX } from 'lucide-react';
 import { MediaDetails, MediaItem, Episode, StreamInfo } from '../shared/types.js';
 import { LoaderOne } from './ui/loader.js';
+import { GlassPlayButton } from './ui/GlassPlayButton.js';
 
 const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
   <svg 
@@ -596,9 +597,7 @@ export const MediaDetailsModal: React.FC<MediaDetailsModalProps> = ({
                         {video.type}
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-10 h-10 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-xl group-hover:scale-110 transition-transform">
-                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                        </div>
+                        <GlassPlayButton size="md" />
                       </div>
                       <div className="absolute bottom-2 left-2.5 right-2.5">
                         <p className="text-[11px] font-bold text-white leading-snug line-clamp-2">{video.name}</p>

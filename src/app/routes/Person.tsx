@@ -5,6 +5,7 @@ import { fetchPersonDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { BiographySheet } from '../../components/BiographySheet.js';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
+import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
 
 interface PersonRouteProps {
   personId: string | number | null;
@@ -388,11 +389,9 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                           e.stopPropagation();
                           onPlay(item);
                         }}
-                        className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                       >
-                        <div className="w-10 h-10 rounded-full bg-[#E50914] flex items-center justify-center text-white shadow-xl group-hover:scale-110 transition-transform">
-                          <Play className="w-4 h-4 fill-current ml-0.5" />
-                        </div>
+                        <GlassPlayButton size="md" />
                       </div>
 
                       {item.rating && (

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Film, Tv, Filter, ArrowLeft, Play } from 'lucide-react';
+import { Search, X, Film, Tv, Filter, ArrowLeft } from 'lucide-react';
 import type { MediaItem, MaturityAudience } from '../types.js';
 import { filterForAudience } from '../lib/maturity.js';
 import { MediaCard } from '../components/MediaCard.js';
@@ -8,6 +8,7 @@ import { GlassmorphicSelect } from '../components/GlassmorphicSelect.js';
 import { detectCollectionInQuery } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
+import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
 import { useTranslation } from '../i18n/index.js';
 
 interface SelectOption {
@@ -370,10 +371,8 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                           />
                           
                           {/* Play overlay button on hover */}
-                          <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-200">
-                            <div className="w-9 h-9 rounded-full bg-[#E50914] text-white flex items-center justify-center shadow-lg active:scale-90 transition-transform">
-                              <Play className="w-4 h-4 fill-current ml-0.5 text-white" />
-                            </div>
+                          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-200">
+                            <GlassPlayButton size="sm" />
                           </div>
 
                           {/* Bottom Title Text & Gradient Overlay */}

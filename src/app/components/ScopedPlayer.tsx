@@ -29,10 +29,30 @@ export const BlockedEmbed: React.FC<{ url: string; onClose?: () => void }> = ({ 
 
 export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, onLoad }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const autoFullscreenAttemptedRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const allowed = isAllowedEmbedUrl(embedUrl);
+
+  const requestAutoFullscreen = React.useCallback(() => {
+    if (autoFullscreenAttemptedRef.current) return;
+    const el = containerRef.current;
+    if (!el || !document.fullscreenEnabled || document.fullscreenElement) return;
+    autoFullscreenAttemptedRef.current = true;
+    el.requestFullscreen?.().catch(() => {
+      // A transient user-gesture restriction can reject the first attempt;
+      // allow the iframe onLoad handler to retry once.
+      autoFullscreenAttemptedRef.current = false;
+    });
+  }, []);
+
+  // Enter native fullscreen as soon as an allowed embed mounts (i.e. when the
+  // player screen opens). Exiting fullscreen simply returns to the inline player.
+  useEffect(() => {
+    if (allowed) requestAutoFullscreen();
+  }, [allowed, requestAutoFullscreen]);
 
   // Keyboard listener for Escape key to close player (stale-closure safe via ref)
   useEffect(() => {
@@ -73,6 +93,7 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, o
 
   return (
     <div
+      ref={containerRef}
       className="relative w-full h-[75vh] min-h-[500px] bg-black flex items-center justify-center"
       data-testid="player-playing"
     >
@@ -84,7 +105,10 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({ embedUrl, onClose, o
         referrerPolicy="strict-origin-when-cross-origin"
         allow="autoplay; fullscreen"
         allowFullScreen
-        onLoad={onLoad}
+        onLoad={() => {
+          requestAutoFullscreen();
+          onLoad?.();
+        }}
         data-testid="player-iframe"
       />
 
