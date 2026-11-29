@@ -11,14 +11,14 @@ interface GlassPlayButtonProps {
 }
 
 const sizes = {
-  sm: { outer: 'w-9 h-9', inner: 'w-5 h-5 rounded-md', icon: 'w-3 h-3' },
-  md: { outer: 'w-11 h-11', inner: 'w-7 h-7 rounded-lg', icon: 'w-3.5 h-3.5' },
-  lg: { outer: 'w-12 h-12', inner: 'w-8 h-8 rounded-lg', icon: 'w-4 h-4' },
+  sm: { outer: 'w-9 h-9', icon: 'w-4 h-4' },
+  md: { outer: 'w-11 h-11', icon: 'w-5 h-5' },
+  lg: { outer: 'w-12 h-12', icon: 'w-6 h-6' },
 };
 
 /**
  * Shared glass play affordance used on movie/TV card hovers.
- * Glass shell, no dark scrim — only the inner rounded rectangle is red.
+ * Glass shell, no dark scrim — just a clean white play triangle inside.
  */
 export const GlassPlayButton: React.FC<GlassPlayButtonProps> = ({
   size = 'md',
@@ -36,9 +36,7 @@ export const GlassPlayButton: React.FC<GlassPlayButtonProps> = ({
         ${groupHover ? 'group-hover:scale-110' : ''} hover:scale-110 active:scale-95
         transition-transform duration-300 ${className}`}
     >
-      <div className={`${s.inner} bg-[#E50914] flex items-center justify-center text-white shadow-lg`}>
-        <Play className={`${s.icon} fill-current ml-0.5`} />
-      </div>
+      <Play className={`${s.icon} fill-white text-white ml-0.5 drop-shadow-md`} />
     </div>
   );
 
