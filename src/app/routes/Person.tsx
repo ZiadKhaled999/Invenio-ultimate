@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Star, Film, Tv, ExternalLink, Calendar, MapPin, Award, Play, ChevronRight, X } from 'lucide-react';
 import type { PersonDetails, PersonCredit, MediaItem } from '../types.js';
 import { fetchPersonDetails } from '../lib/api.js';
@@ -77,14 +77,117 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
 
   const age = data?.birthday ? formatAge(data.birthday, data.deathday) : null;
 
-  // Close the person overlay so the details screen is actually visible on top.
   const openDetails = (item: MediaItem) => {
     onClose();
     onOpenDetails(item);
   };
 
+  const openCredit = (credit: PersonCredit) => {
+    const mediaItem: MediaItem = {
+      id: credit.id,
+      provider: 'tmdb',
+      title: credit.title,
+      poster: credit.poster,
+      banner: credit.banner,
+      year: credit.year,
+      type: credit.type,
+      rating: credit.rating,
+    };
+    openDetails(mediaItem);
+  };
+
+  const AutoSlideRow: React.FC<{ title: string; items: PersonCredit[] }> = ({ title, items }) => {
+    const trackRef = useRef<HTMLDivElement | null>(null);
+    const pausedRef = useRef<boolean>(false);
+
+    useEffect(() => {
+      const el = trackRef.current;
+      if (!el) return;
+      let raf: number;
+      const step = () => {
+        if (!pausedRef.current && el) {
+          el.scrollLeft += 0.6;
+          const half = el.scrollWidth / 2;
+          if (half > 0 && el.scrollLeft >= half) {
+            el.scrollLeft -= half;
+          }
+        }
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      return () => cancelAnimationFrame(raf);
+    }, [items.length]);
+
+    const doubled = [...items, ...items];
+
+    return (
+      <div className="flex flex-col gap-3">
+        <h3 className="text-lg sm:text-xl font-black text-white font-['Outfit'] tracking-tight flex items-center gap-2">
+          <span>{title}</span>
+          <span className="text-xs font-bold text-zinc-500">({items.length})</span>
+        </h3>
+        <div
+          ref={trackRef}
+          onMouseEnter={() => (pausedRef.current = true)}
+          onMouseLeave={() => (pausedRef.current = false)}
+          className="flex gap-4 overflow-x-hidden py-2"
+        >
+          {doubled.map((credit, idx) => (
+            <div
+              key={`credit-${credit.id}-${idx}`}
+              onClick={() => openCredit(credit)}
+              className="group shrink-0 w-32 sm:w-40 cursor-pointer select-none"
+            >
+              <div className="relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-zinc-800 border border-white/5 shadow-md group-hover:border-[#E50914]/40 transition-all duration-300 group-hover:scale-[1.03]">
+                {credit.poster ? (
+                  <img
+                    src={credit.poster}
+                    alt={credit.title}
+                    className="w-full h-full object-cover filter brightness-[0.9] group-hover:brightness-100 transition-all"
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs font-bold">
+                    {credit.type === 'series' ? <Tv className="w-5 h-5" /> : <Film className="w-5 h-5" />}
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-2">
+                  <Play className="w-6 h-6 text-white fill-current" />
+                </div>
+              </div>
+              <div className="mt-2 flex flex-col gap-0.5">
+                <h4 className="text-xs sm:text-sm font-black text-white group-hover:text-[#E50914] transition-colors line-clamp-1">
+                  {credit.title}
+                </h4>
+                <p className="text-[10px] text-zinc-400 line-clamp-1">
+                  {credit.character ? `as ${credit.character}` : credit.job || credit.department || 'Credits'}
+                </p>
+                <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
+                  <span>{credit.year || '—'}</span>
+                  {credit.rating && (
+                    <span className="flex items-center gap-0.5 text-zinc-400">
+                      <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                      {credit.rating.toFixed(1)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const movieCredits = creditsToShow.filter((c) => c.type === 'movie');
+  const seriesCredits = creditsToShow.filter((c) => c.type === 'series');
+  const otherCredits = creditsToShow.filter((c) => c.type !== 'movie' && c.type !== 'series');
+
   return (
     <div className="fixed inset-0 z-[110] bg-[#07090e] overflow-y-auto font-['Plus_Jakarta_Sans',sans-serif] text-white animate-fadeIn select-none">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap');`}</style>
+
       {/* Ambient background glow */}
       <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-[#E50914]/10 rounded-full blur-[140px] pointer-events-none" />
 
@@ -147,91 +250,105 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
         </div>
       ) : (
         <div className="relative z-10 w-full px-6 sm:px-12 py-8 sm:py-12 flex flex-col gap-12">
-          {/* Header Profile Hero */}
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-8 sm:gap-12">
-            {/* Portrait Image */}
-            <div className="w-44 sm:w-56 md:w-64 aspect-[2/3] shrink-0 rounded-2xl overflow-hidden bg-zinc-900 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative group">
-              {data.profileUrl ? (
-                <img
-                  src={data.profileUrl}
-                  alt={data.name}
-                  className="w-full h-full object-cover filter brightness-[0.95] contrast-[1.05]"
-                  loading="eager"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-800 text-zinc-600 gap-2 font-bold text-sm">
-                  <Film className="w-8 h-8" />
-                  <span>No photo</span>
-                </div>
-              )}
-            </div>
+          {/* Hero Section */}
+          <div className="relative rounded-3xl overflow-hidden border border-white/5 bg-white/[0.02] p-6 sm:p-10 shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+            {/* Profile image scaled up & blurred background */}
+            {data.profileUrl && (
+              <img
+                src={data.profileUrl}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover scale-125 blur-3xl brightness-[0.22] saturate-[1.3] pointer-events-none"
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/60 to-black/85 pointer-events-none" />
 
-            {/* Info Column */}
-            <div className="flex-1 flex flex-col items-center md:items-start text-center md:text-left gap-5">
-              {data.knownForDepartment && (
-                <div className="px-3.5 py-1 bg-[#E50914] text-white text-[10px] sm:text-xs font-black rounded-full uppercase tracking-widest shadow-lg shadow-[#E50914]/25">
-                  {data.knownForDepartment}
-                </div>
-              )}
-
-              <h1 className="text-3xl sm:text-5xl font-black text-white font-['Outfit'] tracking-tight leading-none">
-                {data.name}
-              </h1>
-
-              {/* Meta Stats Chips */}
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 text-xs">
-                {data.birthday && (
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
-                    <Calendar className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>{data.birthday}{age ? ` (${age} yrs)` : ''}</span>
+            <div className="relative z-10 flex flex-col md:flex-row items-center md:items-end gap-8 sm:gap-12">
+              {/* Portrait Image (no solid border) */}
+              <div className="w-40 sm:w-52 md:w-60 aspect-[2/3] shrink-0 rounded-2xl overflow-hidden bg-zinc-900 shadow-[0_20px_50px_rgba(0,0,0,0.8)] relative group">
+                {data.profileUrl ? (
+                  <img
+                    src={data.profileUrl}
+                    alt={data.name}
+                    className="w-full h-full object-cover filter brightness-[0.95] contrast-[1.05]"
+                    loading="eager"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-800 text-zinc-600 gap-2 font-bold text-sm">
+                    <Film className="w-8 h-8" />
+                    <span>No photo</span>
                   </div>
-                )}
-
-                {data.placeOfBirth && (
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
-                    <MapPin className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>{data.placeOfBirth}</span>
-                  </div>
-                )}
-
-                {data.allCredits.length > 0 && (
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
-                    <Award className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{data.allCredits.length} Credits</span>
-                  </div>
-                )}
-
-                {data.imdbId && (
-                  <a
-                    href={`https://www.imdb.com/name/${data.imdbId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold hover:bg-amber-500/20 transition-colors"
-                  >
-                    <span>IMDb</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
                 )}
               </div>
 
-              {/* Biography */}
-              {data.biography && (
-                <div className="flex flex-col gap-3 max-w-4xl pt-2">
-                  <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
-                  <p className={`font-['Playfair_Display',Georgia,serif] font-semibold not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 ${isBioExpanded ? '' : 'line-clamp-4'}`}>
-                    {data.biography}
-                  </p>
-                  {data.biography.length > 280 && (
-                    <button
-                      onClick={() => setIsBioExpanded(!isBioExpanded)}
-                      className="text-xs font-bold text-[#00d2ff] hover:text-white self-start transition-colors pt-1 cursor-pointer"
+              {/* Info Column */}
+              <div className="flex-1 flex flex-col items-center md:items-start text-center md:text-left gap-5">
+                {data.knownForDepartment && (
+                  <div className="px-3.5 py-1 bg-[#E50914] text-white text-[10px] sm:text-xs font-black rounded-full uppercase tracking-widest shadow-lg shadow-[#E50914]/25">
+                    {data.knownForDepartment}
+                  </div>
+                )}
+
+                <h1 className="text-3xl sm:text-5xl font-black text-white font-['Outfit'] tracking-tight leading-none">
+                  {data.name}
+                </h1>
+
+                {/* Meta Stats Chips */}
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 text-xs">
+                  {data.birthday && (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
+                      <Calendar className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>{data.birthday}{age ? ` (${age} yrs)` : ''}</span>
+                    </div>
+                  )}
+
+                  {data.placeOfBirth && (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
+                      <MapPin className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>{data.placeOfBirth}</span>
+                    </div>
+                  )}
+
+                  {data.allCredits.length > 0 && (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-semibold">
+                      <Award className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{data.allCredits.length} Credits</span>
+                    </div>
+                  )}
+
+                  {data.imdbId && (
+                    <a
+                      href={`https://www.imdb.com/name/${data.imdbId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold hover:bg-amber-500/20 transition-colors"
                     >
-                      {isBioExpanded ? 'Show less' : 'Read full biography'}
-                    </button>
+                      <span>IMDb</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                   )}
                 </div>
-              )}
+
+                {/* Biography */}
+                {data.biography && (
+                  <div className="flex flex-col gap-3 max-w-4xl pt-2">
+                    <h3 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#E50914]">Biography</h3>
+                    <p className={`font-['Archivo_Black',sans-serif] font-normal not-italic text-[16px] sm:text-[18px] leading-[1.85] tracking-normal text-zinc-100 border-l-2 border-[#E50914]/40 pl-4 ${isBioExpanded ? '' : 'line-clamp-4'}`}>
+                      {data.biography}
+                    </p>
+                    {data.biography.length > 280 && (
+                      <button
+                        onClick={() => setIsBioExpanded(!isBioExpanded)}
+                        className="text-xs font-bold text-[#00d2ff] hover:text-white self-start transition-colors pt-1 cursor-pointer"
+                      >
+                        {isBioExpanded ? 'Show less' : 'Read full biography'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -261,7 +378,6 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
                         <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs font-bold">No poster</div>
                       )}
 
-                      {/* Play overlay button */}
                       <div
                         onClick={(e) => {
                           e.stopPropagation();
@@ -297,7 +413,7 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
             </div>
           )}
 
-          {/* Filmography / Credits Tabbed Table */}
+          {/* Filmography Section */}
           <div className="flex flex-col gap-6 border-t border-white/5 pt-8">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <h2 className="text-xl sm:text-2xl font-black text-white font-['Outfit'] tracking-tight">
@@ -343,65 +459,24 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
               </div>
             </div>
 
-            {/* Credits List — full-width rows */}
-            <div className="flex flex-col gap-3 w-full">
-              {creditsToShow.map((credit, idx) => {
-                const mediaItem: MediaItem = {
-                  id: credit.id,
-                  provider: 'tmdb',
-                  title: credit.title,
-                  poster: credit.poster,
-                  banner: credit.banner,
-                  year: credit.year,
-                  type: credit.type,
-                  rating: credit.rating,
-                };
-
-                return (
-                  <div
-                    key={`credit-${credit.id}-${idx}`}
-                    onClick={() => openDetails(mediaItem)}
-                    className="flex items-center gap-4 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-[#E50914]/40 transition-all duration-300 group cursor-pointer w-full"
-                  >
-                    <div className="w-16 h-24 shrink-0 rounded-xl overflow-hidden bg-zinc-800 relative shadow-md">
-                      {credit.poster ? (
-                        <img
-                          src={credit.poster}
-                          alt={credit.title}
-                          className="w-full h-full object-cover filter brightness-[0.9]"
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-zinc-600 text-[9px] font-bold">
-                          {credit.type === 'series' ? <Tv className="w-4 h-4" /> : <Film className="w-4 h-4" />}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-                      <h4 className="text-sm sm:text-base font-black text-white group-hover:text-[#E50914] transition-colors truncate">
-                        {credit.title}
-                      </h4>
-                      <p className="text-xs text-zinc-400 truncate">
-                        {credit.character ? `as ${credit.character}` : credit.job || credit.department || 'Credits'}
-                      </p>
-                      <div className="flex items-center gap-2 text-[10px] text-zinc-500 font-bold mt-0.5">
-                        <span>{credit.year || '—'}</span>
-                        {credit.rating && (
-                          <span className="flex items-center gap-0.5 text-zinc-400 font-mono">
-                            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                            {credit.rating.toFixed(1)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors shrink-0 mr-1" />
-                  </div>
-                );
-              })}
-            </div>
+            {creditsToShow.length === 0 ? (
+              <div className="text-sm text-zinc-500 py-8 text-center">No credits available.</div>
+            ) : (
+              <div className="flex flex-col gap-8">
+                {movieCredits.length > 0 && (
+                  <AutoSlideRow title="Movies" items={movieCredits} />
+                )}
+                {seriesCredits.length > 0 && (
+                  <AutoSlideRow title="TV Series" items={seriesCredits} />
+                )}
+                {otherCredits.length > 0 && (
+                  <AutoSlideRow title="Other" items={otherCredits} />
+                )}
+                {movieCredits.length === 0 && seriesCredits.length === 0 && otherCredits.length === 0 && (
+                  <AutoSlideRow title="Credits" items={creditsToShow} />
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
