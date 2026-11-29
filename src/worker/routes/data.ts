@@ -4,7 +4,7 @@ import { getAuthUserId } from '../lib/auth.js';
 import {
   users, profiles, profileSettings, watchlistItems,
   continueWatching, mediaLists, mediaListItems, sessions, screenEvents, activityEvents,
-  ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings, notes,
+  ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings, notes, feedbacks,
 } from '../../db/schema.js';
 import { eq, and, lt } from 'drizzle-orm';
 import type { Profile, ProfileData, ProfileSettings, MediaList } from '../../app/lib/profiles.js';
@@ -545,6 +545,27 @@ export function registerDataRoute(app: Express): void {
     const db = getDb();
     await db.delete(notes).where(and(eq(notes.id, body.id), eq(notes.userId, userId)));
     res.json({ ok: true });
+  });
+
+  // ---- user feedback (rating + bug report) ----
+  app.post('/api/feedback', async (req: Request, res: Response) => {
+    const userId = await getAuthUserId(req);
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const body = await readBody(req);
+    const type = body.type === 'bug' ? 'bug' : body.type === 'rating' ? 'rating' : null;
+    const message = String(body.message ?? '').trim();
+    if (!type || !message) return res.status(400).json({ error: 'type and message are required' });
+    const rating = type === 'rating' ? Math.min(5, Math.max(1, Number(body.rating) || 0)) : null;
+    if (type === 'rating' && !rating) return res.status(400).json({ error: 'rating is required' });
+    const db = getDb();
+    const [created] = await db.insert(feedbacks).values({
+      userId,
+      profileId: body.profileId ?? null,
+      type,
+      rating,
+      message,
+    }).returning();
+    res.json({ ok: true, id: created.id });
   });
 
   // ---- analytics retention cleanup (manual/admin trigger) ----

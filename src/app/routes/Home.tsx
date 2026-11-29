@@ -9,7 +9,8 @@ import { filterForAudience } from '../lib/maturity.js';
 import { getCollectionAsMediaItems } from '../lib/collections.js';
 import { useProfileCollections } from '../hooks/useProfileCollections.js';
 import { useTranslation } from '../i18n/index.js';
-import { ChevronLeft, ChevronDown, Sparkles, SlidersHorizontal, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Sparkles, SlidersHorizontal, RotateCcw, MessageSquare } from 'lucide-react';
+import { FeedbackSheet } from '../components/FeedbackSheet.js';
 import type { MediaItem, MaturityAudience } from '../types.js';
 
 interface HomeProps {
@@ -107,6 +108,7 @@ export const HomeRoute: React.FC<HomeProps> = ({
   const [selectedLength, setSelectedLength] = useState<string>('all');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
   const [trendingSlides, setTrendingSlides] = useState<MediaItem[]>([]);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   const homeRowsDefs = useMemo(() => RAW_HOME_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : ((r as any).title || '') })), [t]);
   const kidsHomeRowsDefs = useMemo(() => RAW_KIDS_ROWS.map(r => ({ ...r, title: (r as any).key ? t((r as any).key) : ((r as any).title || '') })), [t]);
@@ -342,13 +344,24 @@ export const HomeRoute: React.FC<HomeProps> = ({
 
       {/* Hero Billboard slideshow - only on the main feed homepage */}
       {isAllView && billboardItems.length > 0 && (
-        <NetflixBillboard
-          items={billboardItems}
-          onPlay={onPlay}
-          onOpenDetails={onOpenDetails}
-          onToggleWatchlist={onToggleWatchlist}
-          isInWatchlist={isInWatchlist}
-        />
+        <div className="relative w-full">
+          <NetflixBillboard
+            items={billboardItems}
+            onPlay={onPlay}
+            onOpenDetails={onOpenDetails}
+            onToggleWatchlist={onToggleWatchlist}
+            isInWatchlist={isInWatchlist}
+          />
+          {/* Feedback — glass button at the top right of the hero */}
+          <button
+            type="button"
+            onClick={() => setShowFeedback(true)}
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold backdrop-blur-md shadow-lg transition-all active:scale-95 cursor-pointer"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>Feedback</span>
+          </button>
+        </div>
       )}
 
       {/* Continue Watching Row — only unfinished titles, before Upcoming Releases */}
@@ -558,6 +571,12 @@ export const HomeRoute: React.FC<HomeProps> = ({
         )}
 
       </div>
+
+      <FeedbackSheet
+        isOpen={showFeedback}
+        onClose={() => setShowFeedback(false)}
+        profileId={profileId}
+      />
 
     </div>
   );

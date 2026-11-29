@@ -226,3 +226,17 @@ export const activityEvents = pgTable('activity_events', {
   userIdx: index('activity_events_user_idx').on(t.userId),
   typeIdx: index('activity_events_type_idx').on(t.type),
 }));
+
+/* ---------- user feedback (rating + bug reports) ---------- */
+export const feedbacks = pgTable('feedbacks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull(),
+  profileId: text('profile_id'),
+  type: text('type').notNull(), // 'rating' | 'bug'
+  rating: integer('rating'), // 1..5 for ratings, null for bug reports
+  message: text('message').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  userIdx: index('feedbacks_user_idx').on(t.userId),
+  typeIdx: index('feedbacks_type_idx').on(t.type),
+}));

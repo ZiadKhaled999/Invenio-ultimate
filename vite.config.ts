@@ -43,17 +43,13 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
+              src: '/favicon.png',
+              sizes: '256x256',
               type: 'image/png',
               purpose: 'any',
             },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
+            // Kept for masked contexts (app icons, shortcuts): the favicon has
+            // a transparent background and its wordmark would be clipped.
             {
               src: '/pwa-maskable-512x512.png',
               sizes: '512x512',

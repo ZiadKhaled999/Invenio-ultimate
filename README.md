@@ -729,6 +729,41 @@ stateDiagram-v2
 
 Client fetches use `AbortSignal.timeout(10_000)` (30 s for streams); `authFetch.ts` attaches Clerk tokens to authenticated calls.
 
+#### 11.3.1 View details worth knowing
+
+| View | Notable behavior |
+|---|---|
+| Home | 11 curated adult rows + 20 kids rows (`RAW_HOME_ROWS` / `RAW_KIDS_ROWS`), module-level `genreRowsCache`, 7-segment Netflix-style billboard (`NetflixBillboard.tsx`, 5 s rotation, swipe >50 px), "Surprise Me", infinite scroll within 300 px of bottom, continue-watching hides items at ≥90% progress |
+| Search | Sticky glassmorphic input, type/genre/decade/family filters, live `CollectionFolderCard` via `detectCollectionInQuery()`, first 6 results in a "Top Results" row |
+| Details (2717 lines) | Hero + trailer lightbox (YouTube regex + native fullscreen + paging), season tabs, episode grid, **"Ratings by Episode"** and **"Ratings by Film"** bar charts, derived movie rating categories (Story/Directing/Acting/Visuals/Sound/Pacing/Overall), cast & crew → person, trailers, posters, photos, reviews, recommendations, share via `navigator.share` + clipboard fallback, `NotesSheet` |
+| Player | `PlayerRoute` is a 16-line wrapper over `app/components/VideoPlayer.tsx`. `hls.js` direct playback with failover: two HLS network errors → enable proxy, two media errors → `recoverMediaError()` then next mirror. Iframe streams go to `ScopedPlayer` with an 8 s load timeout → auto-advance. Resume via `pos_<provider|mediaId|episode>` localStorage; progress throttled to 5 s and POSTed to `/api/playback/position`; ≥0.9 marks watched and clears continue-watching |
+| Watchlist | Three view modes (`large-grid`, `wide-covers`, `compact`), independent "Your Lists" folders with create/rename/delete, sort by added/title/year |
+| Person | Biography sheet with markdown, auto-sliding filmography marquee (`scrollLeft += 0.6` per frame, duplicated list, pause on hover/touch) |
+
+#### 11.3.2 Onboarding & profile rules
+
+`AuthScreen.tsx` implements a 7-step flow: `landing → signup(0) → OTP(0.5) → profiles(1) → kids(2) → DOB/gender(3) → content region(4) → interface language(5) → taste(6)`. Signup requires 6-digit email code and advances only on `status === 'complete'` **and** a session id; sign-in uses strict email+password with a first-factor OTP path. Password strength: 8–72 chars with mixed case, number, symbol, no personal info. Interface languages: 7 (`ar/ja/de/es/pt/fr/en`, Arabic RTL); 31 language names available. `SUPPORTED_INTERFACE_LANGUAGES`, `evaluatePasswordStrength`, and friendly Clerk error mappers live in this file.
+
+Profiles (`profiles.ts`): `MAX_PROFILES = 6`, `MIN_PROFILES = 1`, `MAX_KIDS_PROFILES = 1`, `MAX_ADULT_PROFILES = 5`; exactly one kids profile is enforced, primary is always adult. PIN is SHA-256 (`'invenio-pin:' + pin`); `ProfilePinScreen` and `ProfileGate` lock for 30 s after 5 failed attempts. Writes debounce 1500 ms into `POST /api/account/sync`. `ProfileCustomizationScreen` renders DiceBear avatars locally (7 styles, schema-validated options → SVG data URI) — no HTTP avatar service.
+
+#### 11.3.3 Local/session storage inventory
+
+All access is wrapped in `try/catch`. `localStorage` is the immediate source of truth; cloud sync is best-effort.
+
+| Key | Purpose |
+|---|---|
+| `invenio_profiles`, `invenio_active_profile`, `invenio_profile_data:<id>`, `invenio_onboarding` | Profiles + onboarding state |
+| `invenio_platform_settings`, `invenio_interface_language` | Settings (RTL applied to `<html>`) |
+| `invenio_watchlist`, `invenio_history`, `cinebox_history` | Legacy global keys, migrated into profiles |
+| `invenio_watched_titles[:<pid>]`, `invenio_watched_episodes[:<pid>]`, `invenio_not_interested[:<pid>]`, `invenio_ratings[:<pid>]` | Details-screen signals |
+| `invenio_notes:<pid>:<mediaId>` | Markdown notes cache |
+| `invenio_profile_taste:<id>`, `invenio_analytics_consent`, `invenio_migrated_v1` | Taste picks, consent, one-shot migration flag |
+| `invenio:country` | Detected country (24 h TTL, `api.country.is`, 2.5 s timeout) |
+| `pos_<provider|mediaId|episode>` | Playback resume position in seconds |
+| **sessionStorage:** `invenio_boot_recovery`, `invenio_feed_bucket_seed`, `inv_session_id` | Boot watchdog, feed shuffle bucket (rotates every 180 s), analytics session |
+
+`i18n/en.json` and `i18n/ar.json` each contain **504 keys**; `{var}` substitution and Arabic normalization are handled by `i18n/index.ts`. `useAnalytics` respects consent (on unless explicitly `'0'`), batches events via `keepalive`, and closes sessions with `navigator.sendBeacon()` on `pagehide`.
+
 ### 11.4 Embed allowlist
 
 `src/shared/embed-hosts.ts` is the **single source of truth**, dependency-free so both Worker and browser can import it:
@@ -799,6 +834,8 @@ flowchart TB
 
 A local workspace dependency (`"invenio-sdk": "file:./invenio-SDK"`), version `1.0.0-beta.2`, describing itself as *"TypeScript SDK for searching and streaming content across 131 CloudStream provider sources"*. It has its own `AGENTS.md` and a binding `CODE_OF_CONTRACT.md`.
 
+> **Current status: dormant.** No file in the app or Worker imports `invenio-sdk`; commit `ae9f7d0` deleted `src/worker/providers/invenio-sdk.ts`, `src/worker/lib/invenio-aggregator.ts`, the `/api/sdk/*` routes, and the `predev`/`predeploy` SDK build hooks. The dependency and `sdk:build`/`sdk:update` scripts remain. `invenio-SDK/dist/` is **gitignored**, so a clean checkout must run `npm run sdk:build` before typechecking. `test_import.mjs` is the one-off smoke script that still exercises the package.
+
 ### 13.1 Structure
 
 | Path | Role |
@@ -809,8 +846,9 @@ A local workspace dependency (`"invenio-sdk": "file:./invenio-SDK"`), version `1
 | `src/core/StreamResolver.ts` | `loadLinks` with timeout, `parseQuality`, `sortByQuality` |
 | `src/core/PluginRegistry.ts`, `RepositoryManager.ts` | Extension and data-management primitives |
 | `src/types/index.ts` | `ProviderScraper` contract: `{ id, name, language, types, search, load, loadLinks(data, season?, episode?) }` |
-| `src/providers/<Language>/` | 6 folders: Arabic, Brazilian, English, German, Hindi, Multi — 131 providers |
-| `src/extractors/` | 10 host extractors: doodstream, filemoon, gdflix, hubcloud, okru, streamtape, streamwish, vidhide, vidmoly, voe |
+| `src/providers/<Language>/` | Arabic 39 · Multi 39 · German 26 · Brazilian 11 · English 9 · Hindi 7 = **131** (10 `enabled: false`, 121 enabled; 17 `requiresCloudflare: true`) |
+| `src/extractors/` | 10 host extractors: doodstream, filemoon, gdflix, hubcloud, okru, streamtape, streamwish, vidhide, vidmoly, voe — **not re-exported from the root barrel** |
+| `src/scrapers/index.ts` | `SCRAPERS` array → `SCRAPER_REGISTRY` keyed by id; `validateRegistry()` checks duplicates, non-empty id/name/language/types, and the three required methods |
 | `src/cloudflare/` | `cfFetch`, cookie mirror, capability probe, Cloudflare-specific errors |
 | `src/debug/` | Opt-in observer/logger/probe/doctor (`new Invenio({ debug: true })`) |
 | `src/cli/` | Zero-dependency CLI (`bin: invenio`) |
@@ -838,7 +876,9 @@ npm --prefix invenio-SDK test        # 347 mocked unit + contract tests, no netw
 npm --prefix invenio-SDK run test:e2e # LIVE sites, ~30 s/test — never the default
 ```
 
-`PROVIDER_STATUS.md` tracks `queued / done / blocked` and tier with `lastVerified` dates; `done` downgrades to `unverified` after 30 days. The contract test validates scraper shape only, not live behavior. `docs/PLAYBACK_VERIFICATION.md` has probe-verified search → details → streams chains with copy-pasteable `mpv` commands.
+`PROVIDER_STATUS.md` tracks `queued / done / blocked` and tier with `lastVerified` dates; `done` downgrades to `unverified` after 30 days. The contract test validates scraper shape only, not live behavior. `docs/PLAYBACK_VERIFICATION.md` has probe-verified search → details → streams chains with copy-pasteable `mpv` commands (Aflaam, Dubbindo, MediaCCC); HLS chains are not yet verified.
+
+> **SDK docs drift:** `CODE_OF_CONTRACT.md` is binding but stale (says 53 providers, 7 extractors, `camoufox-js`; reality is 131, 10, `ghostfetch`). `SDK_STREAMING_AUDIT.md` describes the deleted `/api/sdk/*` pipeline. `README.md` badges say 1.0.0/347 tests while the package is `1.0.0-beta.2`. `npm run lint` in the SDK is stale (no ESLint dependency).
 
 ---
 
@@ -946,6 +986,7 @@ Optional custom domain: uncomment `[[routes]]` in `wrangler.toml`, or use the Cl
 | `npm run lint` | App + Worker typecheck (`tsc --noEmit`) | No |
 | `npx tsx verify.tsx` | One-off DiceBear avatar render/sanitize check (not a suite) | No |
 | `src/app/components/ScopedPlayer.test.tsx` | Component test file present, but the app has no configured test runner | — |
+| `npm run sdk:build` | Required once on a clean checkout — SDK `dist/` is gitignored | No |
 | `npm --prefix invenio-SDK test` | 347 mocked unit + contract tests | No (`nock`) |
 | `npm --prefix invenio-SDK run test:e2e` | Live provider end-to-end tests, ~30 s each | **Yes** — never the default |
 | `npx vitest run <path>` | Single SDK test | No |
@@ -970,6 +1011,16 @@ Manual smoke checklist after a deploy: `GET /api/health`, `GET /api/providers`, 
 | `MORE` tiers in SDK `PROVIDER_STATUS.md` | Status table is a dated measurement, not a guarantee | Re-run doctor before relying |
 | `moviebox.rs` / `dhakaflix.rs` in `SKIPPED.md` | Rust-repo paths; intentionally never ported | Do not re-enable |
 | `vite.config.ts` HMR block | Agent-editing aid keyed on `DISABLE_HMR` | Do not modify |
+| SDK installed but unused | No runtime imports; `/api/sdk/*`, aggregator, and pre-build hooks deleted in `ae9f7d0`; `SDK_STREAMING_AUDIT.md` describes a pipeline that no longer exists | Don't rely on SDK routes; run `npm run sdk:build` manually if you need the package |
+| SDK `CODE_OF_CONTRACT.md` | Says 53 providers / 7 extractors / `camoufox-js`; actual 131 / 10 / `ghostfetch` | For SDK work, follow `invenio-SDK/AGENTS.md` + source |
+| `ScopedPlayer.test.tsx` | Stale: expects a click-to-activate sandbox state the component no longer has; imports `vitest`/testing-library absent from root deps | Do not treat it as an active suite |
+| `CLOUDFLARE_DEPLOY.md` | Option 1 recommends Pages Functions; Option 2 invents `src/worker-cloudflare-entry.ts`, `invenio-api`, 2024 compat date, `VITE_API_URL` | Use `CLOUDFLARE_WORKER_DEPLOY.md` + `wrangler.toml` |
+| `CLOUDFLARE_WORKER_DEPLOY.md` | Says `deploy:dry` expects 19 asset files (build now emits more); written as if SDK provider routes still exist | Trust the build output, not the count |
+| Legacy `src/providers/` | 5-minute `Map` cache; still registers static demo `dhakaflix` (contradicting `SKIPPED.md`) and `gemini_ai` (`gemini-2.5-flash`, 6 suggested items, 3 hardcoded fallbacks) | Never assume fixes here affect the live API |
+| Proxy large-file limitation (`SDK_STREAMING_AUDIT.md` 3.2, OPEN P0) | 10 s total timeout + 200 MB cap → 413 for large MP4 range requests (e.g. 1.7 GB Aflaam file) | Known issue; streaming direct large files may fail |
+| `wrangler.toml` `issue_detection` | Wrangler warns the field is unsupported | Harmless warning |
+| `scripts/generate-icons.js` | Uses `sharp`, which is not a declared dependency | Icons are pre-generated in `public/`; script is a utility |
+| `metadata.json` | Declares `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API` for a legacy/Node-only provider | No live Worker route uses Gemini |
 
 ---
 
@@ -989,7 +1040,10 @@ Manual smoke checklist after a deploy: `GET /api/health`, `GET /api/providers`, 
 | Generic/empty search results | TMDB key missing or upstream failure → fallback curator list | Set `TMDB_API_KEY`; check `/api/health.hasTmdbKey` |
 | Kids profile still shows mature title | Missing certification/genre fields on the item | Ensure `MediaItem` carries `adult`, `certification`, `genreIds` |
 | `npm install` fails in CI | A `bun.lock` was restored | Delete it; use `package-lock.json` |
+| `tsc`/Vite can't resolve `invenio-sdk` on a clean clone | SDK `dist/` is gitignored and build hooks were removed | Run `npm run sdk:build` once |
+| Large MP4 stream returns 413 | Proxy 200 MB cap + 10 s timeout before buffering | Known limitation (audit 3.2) — try another mirror |
 | Vite `__dirname` warning in build | Native config loader notice | Harmless |
+| Wrangler warns about `issue_detection` | Unsupported config field | Harmless |
 
 ---
 
@@ -1009,8 +1063,9 @@ Manual smoke checklist after a deploy: `GET /api/health`, `GET /api/providers`, 
 | `server.ts` | Local Express shell |
 | `vite.config.ts` / `tsconfig.json` | Build and typecheck config |
 | `wrangler.toml` | Deployment config (authoritative for routing) |
-| `drizzle.config.ts` / `neon.ts` / `drizzle/` | Database tooling and migrations |
-| `verify.tsx` / `test_import.mjs` | One-off verification scripts |
+| `drizzle.config.ts` / `neon.ts` / `drizzle/` | Database tooling; 4 migrations: `0000` core tables, `0001` details tables, `0002` `taste_favorites`, `0003` notes (drops `liked_items`) |
+| `verify.tsx` / `test_import.mjs` / `scripts/generate-icons.js` | One-off DiceBear render check, SDK smoke test, icon generator |
+| `_preview.html` / `_vite_preview.config.ts` | Standalone `TastePicker` preview (port 5199, `/api` → 3111) |
 | `index.html` | SPA shell, SEO/meta tags, boot watchdog |
 | `public/` | PWA icons, logos, verified brand assets |
 
