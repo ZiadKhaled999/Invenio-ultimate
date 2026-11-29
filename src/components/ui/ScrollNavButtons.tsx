@@ -97,8 +97,8 @@ export const ScrollNavButtons: React.FC<ScrollNavButtonsProps> = ({
      flex items-center justify-center cursor-pointer
      shadow-[0_8px_30px_rgba(0,0,0,0.25)]
      transition-all duration-300 ease-out
-     hover:scale-110 hover:bg-white/15 hover:border-[#E50914]/60
-     hover:shadow-[0_0_24px_rgba(229,9,20,0.35)]
+     hover:scale-110 hover:bg-white/15 hover:border-white/30
+     hover:shadow-[0_0_24px_rgba(229,9,20,0.25)]
      active:scale-95
      disabled:opacity-25 disabled:pointer-events-none disabled:hover:scale-100
      ${className}`;

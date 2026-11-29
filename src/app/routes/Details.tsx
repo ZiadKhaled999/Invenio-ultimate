@@ -2309,7 +2309,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     return (
                       <article
                         key={rev.id}
-                        className="relative shrink-0 w-[300px] sm:w-[360px] rounded-t-3xl md:rounded-3xl border border-white/20 bg-white/[0.07] backdrop-blur-2xl p-5 sm:p-6 flex flex-col gap-4 shadow-[0_30px_80px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/5"
+                        className="relative shrink-0 w-[340px] sm:w-[420px] rounded-t-3xl md:rounded-3xl border border-white/20 bg-white/[0.07] backdrop-blur-2xl p-5 flex flex-col gap-3 shadow-[0_30px_80px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-white/5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -2332,9 +2332,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                             </div>
                           )}
                         </div>
-                        <div className="relative">
-                          <span className="pointer-events-none absolute -top-2 right-1 text-white/10 text-5xl leading-none font-black select-none">”</span>
-                          <p className="font-['Archivo_Black',sans-serif] font-normal text-[13px] sm:text-[14px] leading-[1.9] text-zinc-100/90 line-clamp-[7]">
+                        <div className="flex flex-col gap-1">
+                          <span className="block h-6 text-5xl leading-none font-black text-white/15 select-none">”</span>
+                          <p className="font-['Archivo_Black',sans-serif] font-normal text-[13px] sm:text-[14px] leading-[1.8] text-zinc-100/90 line-clamp-4">
                             {rev.content}
                           </p>
                         </div>
