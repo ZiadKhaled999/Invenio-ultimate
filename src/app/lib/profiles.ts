@@ -103,6 +103,33 @@ function writeJSON(key: string, value: unknown): void {
   }
 }
 
+let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleCloudSync(): void {
+  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => {
+    try {
+      const clerk = (window as any).Clerk;
+      clerk?.session?.getToken?.().then((token: string | null) => {
+        if (!token) return;
+        const profiles = getProfiles();
+        const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
+        const payload = {
+          profiles,
+          activeProfileId: getActiveProfile()?.id ?? null,
+          profileData,
+          platformSettings: null,
+          onboarding: readOnboarding(),
+        };
+        fetch('/api/account/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+      }).catch(() => {});
+    } catch { /* ignore */ }
+  }, 1500);
+}
+
 /** Subscribers are notified so every mounted profile surface stays in sync. */
 const listeners = new Set<() => void>();
 
@@ -222,6 +249,7 @@ export function saveProfiles(profiles: Profile[]): Profile[] {
   const capped = ensureKidsProfile(profiles.slice(0, MAX_PROFILES));
   writeJSON(PROFILES_KEY, capped);
   emit();
+  scheduleCloudSync();
   return capped;
 }
 
@@ -233,6 +261,7 @@ export function getActiveProfile(): Profile | null {
 export function setActiveProfile(profile: Profile): void {
   writeJSON(ACTIVE_KEY, profile);
   emit();
+  scheduleCloudSync();
 }
 
 /** Counts kids profiles in the household (always 0 or 1 after normalization). */
@@ -333,6 +362,7 @@ export function getProfileData(profileId: string | null): ProfileData {
 export function saveProfileData(profileId: string, data: ProfileData): void {
   writeJSON(`${DATA_PREFIX}${profileId}`, data);
   emit();
+  scheduleCloudSync();
 }
 
 export function updateProfileSettings(profileId: string, patch: Partial<ProfileSettings>): ProfileSettings {
@@ -506,6 +536,7 @@ export function readOnboarding(): Record<string, unknown> | null {
 
 export function writeOnboarding(payload: Record<string, unknown>): void {
   writeJSON(ONBOARDING_KEY, payload);
+  scheduleCloudSync();
 }
 
 /* ------------------------------------------------------------------ *

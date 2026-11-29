@@ -12,3 +12,4 @@ wrangler/
 *.log
 .env*
 !.env.example
+.neon

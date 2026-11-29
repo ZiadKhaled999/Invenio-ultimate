@@ -12,6 +12,7 @@ import { findCollectionForMedia } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { useTranslation } from '../i18n/index.js';
+import { useAuth } from '@clerk/react';
 
 const Check: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg
@@ -445,14 +446,36 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   renameListById
 }) => {
   const { t } = useTranslation();
+  const { getToken } = useAuth();
+  const syncDetail = (path: string, body: any) => {
+    if (!profileId) return;
+    getToken().then((token) => {
+      if (!token) return;
+      fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ profileId, ...body }),
+      }).catch(() => {});
+    }).catch(() => {});
+  };
   const [shouldRender, setShouldRender] = useState(!!details || loading);
   const [activeSeason, setActiveSeason] = useState(1);
   const [isMuted, setIsMuted] = useState(true);
   const [isVideoReady, setIsVideoReady] = useState(false);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const trailerContainerRef = useRef<HTMLDivElement | null>(null);
   const [extraVideos, setExtraVideos] = useState<VideoItem[]>([]);
   const [activeLightbox, setActiveLightbox] = useState<{ type: 'image' | 'video'; url: string; title?: string; index?: number; list?: (string | VideoItem)[] } | null>(null);
+
+  useEffect(() => {
+    if (activeLightbox?.type === 'video' && trailerContainerRef.current) {
+      const el = trailerContainerRef.current;
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        el.requestFullscreen?.().catch(() => {});
+      }
+    }
+  }, [activeLightbox]);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 
   const handleNextLightbox = useCallback((e?: React.MouseEvent) => {
@@ -946,6 +969,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     const updated = { ...watchedEpisodes, [epId]: !watchedEpisodes[epId] };
     setWatchedEpisodes(updated);
     localStorage.setItem(watchedEpisodesKey, JSON.stringify(updated));
+    syncDetail('/api/details/watched-episode', { episodeKey: epId, watched: !!updated[epId] });
     setActiveEpisodeMenuId(null);
   };
 
@@ -957,6 +981,12 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedTitlesKey, JSON.stringify(updated));
     } catch { /* ignore */ }
+    syncDetail('/api/details/watched-title', { mediaId: movieId, watched: !!updated[movieId] });
+    if (filteredCollection && filteredCollection.parts) {
+      filteredCollection.parts.forEach((part) => {
+        syncDetail('/api/details/watched-title', { mediaId: part.id, watched: !!updated[part.id] });
+      });
+    }
     setActiveCollectionMenuId(null);
   };
 
@@ -968,6 +998,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(notInterestedKey, JSON.stringify(updated));
     } catch { /* ignore */ }
+    syncDetail('/api/details/not-interested', { mediaId: id, notInterested: !!updated[id] });
   };
 
   const handleToggleSeasonWatched = (seasonNum: number, forceWatched = true) => {
@@ -978,6 +1009,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     });
     setWatchedEpisodes(updated);
     localStorage.setItem(watchedEpisodesKey, JSON.stringify(updated));
+    currentEpisodesList.forEach((ep) => {
+      syncDetail('/api/details/watched-episode', { episodeKey: ep.id, watched: !!updated[ep.id] });
+    });
     setActiveEpisodeMenuId(null);
   };
 
@@ -1028,6 +1062,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
       else ratings[activeDetails.id] = value;
       localStorage.setItem(ratingsKey, JSON.stringify(ratings));
     } catch { /* storage unavailable */ }
+    syncDetail('/api/details/rate', { mediaId: activeDetails.id, rating: value });
   };
 
   const isTitleWatched = activeDetails ? !!watchedTitles[activeDetails.id] : false;
@@ -1058,6 +1093,12 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedTitlesKey, JSON.stringify(updatedTitles));
     } catch { /* ignore */ }
+    syncDetail('/api/details/watched-title', { mediaId: activeDetails.id, watched: newWatchedState });
+    if (filteredCollection && filteredCollection.parts) {
+      filteredCollection.parts.forEach((part) => {
+        syncDetail('/api/details/watched-title', { mediaId: part.id, watched: newWatchedState });
+      });
+    }
 
     // 3. If Series, also update all current episodes
     if (isSeries && currentEpisodesList.length > 0) {
@@ -1075,6 +1116,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
       try {
         localStorage.setItem(watchedEpisodesKey, JSON.stringify(updatedEpisodes));
       } catch { /* ignore */ }
+      currentEpisodesList.forEach((ep) => {
+        syncDetail('/api/details/watched-episode', { episodeKey: ep.id, watched: newWatchedState });
+      });
     }
 
     const mediaLabel = isSeries ? 'series' : filteredCollection ? 'collection' : 'movie';
@@ -1096,6 +1140,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedEpisodesKey, JSON.stringify(updatedEpisodes));
     } catch { /* ignore */ }
+    for (let i = 0; i <= targetIdx; i++) {
+      const ep = currentEpisodesList[i];
+      syncDetail('/api/details/watched-episode', { episodeKey: ep.id, watched: true });
+    }
 
     setActiveEpisodeMenuId(null);
     setToastMessage(`Marked episodes 1 to ${targetIdx + 1} as watched`);
@@ -1117,6 +1165,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedTitlesKey, JSON.stringify(updatedTitles));
     } catch { /* ignore */ }
+    for (let i = 0; i <= targetIdx; i++) {
+      const part = sortedParts[i];
+      syncDetail('/api/details/watched-title', { mediaId: part.id, watched: true });
+    }
 
     setActiveCollectionMenuId(null);
     setToastMessage(`Marked films 1 to ${targetIdx + 1} as watched`);
@@ -1259,61 +1311,15 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                 src={heroImage}
                 alt={activeDetails.title}
                 onClick={() => {
-                  if (!(isVideoReady && trailerKey)) {
-                    setActiveLightbox({ type: 'image', url: heroImage, title: activeDetails.title });
-                  }
+                  setActiveLightbox({ type: 'image', url: heroImage, title: activeDetails.title });
                 }}
-                className={`absolute inset-0 w-full h-full object-cover filter brightness-[0.85] transition-opacity duration-1000 cursor-zoom-in ${
-                  isVideoReady && trailerKey ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
+                className="absolute inset-0 w-full h-full object-cover filter brightness-[0.85] transition-opacity duration-1000 cursor-zoom-in opacity-100"
                 referrerPolicy="no-referrer"
               />
-            )}
-            {trailerKey && (
-              <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none flex items-center justify-center">
-                <iframe
-                  ref={iframeRef}
-                  src={`https://www.youtube-nocookie.com/embed/${trailerKey}?autoplay=1&mute=${
-                    isMuted ? 1 : 0
-                  }&controls=0&loop=1&playlist=${trailerKey}&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&disablekb=1&playsinline=1&enablejsapi=1&fs=0&cc_load_policy=0&autohide=1`}
-                  title={`${activeDetails.title} Official Trailer`}
-                  className={`w-[140%] h-[140%] min-w-full min-h-full object-cover transition-opacity duration-1000 border-0 pointer-events-none scale-105 ${
-                    isVideoReady ? 'opacity-100' : 'opacity-0'
-                  }`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  onLoad={() => setIsVideoReady(true)}
-                />
-              </div>
             )}
 
             {/* Bottom fade so the trailer blends into the page below */}
             <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent pointer-events-none z-10" />
-
-            {/* Floating Video Control (Mute/Unmute) placed elegantly in top-right */}
-            {trailerKey && (
-              <button
-                type="button"
-                onClick={() => {
-                  const newMuted = !isMuted;
-                  setIsMuted(newMuted);
-                  if (iframeRef.current?.contentWindow) {
-                    iframeRef.current.contentWindow.postMessage(
-                      JSON.stringify({
-                        event: 'command',
-                        func: newMuted ? 'mute' : 'unMute',
-                        args: []
-                      }),
-                      '*'
-                    );
-                  }
-                }}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 z-60 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white flex items-center justify-center shadow-xl transition-all active:scale-95 cursor-pointer backdrop-blur-md pointer-events-auto"
-                title={isMuted ? 'Unmute trailer' : 'Mute trailer'}
-                aria-label={isMuted ? 'Unmute trailer' : 'Mute trailer'}
-              >
-                {isMuted ? <VolumeX className="w-4.5 h-4.5" /> : <Volume2 className="w-4.5 h-4.5" />}
-              </button>
-            )}
 
             {/* Title, Metadata & Action Controls overlayed OVER background/trailer */}
             <div className="absolute inset-x-0 bottom-0 z-20 p-6 sm:p-10 md:p-12 lg:p-16 max-w-[1500px] mx-auto w-full flex flex-col md:flex-row md:items-end md:justify-between gap-8">
@@ -2719,7 +2725,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div className="w-full aspect-video max-h-[80vh] rounded-lg overflow-hidden bg-black shadow-2xl border border-white/5">
+            <div ref={trailerContainerRef} className="fixed inset-0 w-screen h-screen bg-black">
               <iframe
                 src={(() => {
                   const url = activeLightbox.url;

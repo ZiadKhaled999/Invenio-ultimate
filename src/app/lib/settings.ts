@@ -101,6 +101,19 @@ export function saveSettings(patch: Partial<PlatformSettings>): PlatformSettings
   }
   writeJSON(SETTINGS_KEY, next);
 
+  // Best-effort sync to Neon (token may be unavailable in non-auth contexts).
+  try {
+    const clerk = (window as any).Clerk;
+    clerk?.session?.getToken?.().then((token: string | null) => {
+      if (!token) return;
+      fetch('/api/settings/platform', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+    }).catch(() => {});
+  } catch { /* ignore */ }
+
   if (patch.interfaceLanguage) {
     localStorage.setItem('invenio_interface_language', patch.interfaceLanguage);
     const lang = SUPPORTED_INTERFACE_LANGUAGES.find(l => l.name === patch.interfaceLanguage);

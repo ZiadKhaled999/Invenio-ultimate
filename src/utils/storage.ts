@@ -1,7 +1,7 @@
 import { MediaItem } from '../shared/types.js';
 
-const WATCHLIST_KEY = 'cinebox_watchlist';
-const HISTORY_KEY = 'cinebox_history';
+const WATCHLIST_KEY = 'invenio_watchlist';
+const HISTORY_KEY = 'invenio_history';
 
 export interface WatchHistoryItem {
   media: MediaItem;
