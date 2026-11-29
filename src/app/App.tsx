@@ -15,7 +15,8 @@ import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { filterForAudience } from './lib/maturity.js';
 import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
-import {
+import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
+import { useAnalytics } from './hooks/useAnalytics.js';import {
   getActiveProfile,
   getAudience,
   setActiveProfile,
@@ -61,7 +62,13 @@ export function App() {
       setActiveProfileState(null);
     }
   }, [authReady, isSignedIn]);
-  const [showSettings, setShowSettings] = useState<boolean>(false);
+
+  // One-time migration of legacy localStorage state into Neon.
+  useEffect(() => {
+    if (!authReady || !isSignedIn) return;
+    const getToken = async () => (await clerk.session?.getToken()) ?? null;
+    void runMigrationIfNeeded(isSignedIn, clerk.user, getToken);
+  }, [authReady, isSignedIn, clerk]);  const [showSettings, setShowSettings] = useState<boolean>(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
 
   // Subscribe to settings changes to refresh content languages
@@ -88,7 +95,7 @@ export function App() {
     contentCountryISO
   );
   const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
-
+  useAnalytics(activeProfile?.id ?? null, activeTab);
   // A kids profile must never see a mature title, no matter where it came from.
   const visibleWatchlist = filterForAudience(watchlist, audience);
   const visibleContinueWatching = filterForAudience(continueWatching, audience);

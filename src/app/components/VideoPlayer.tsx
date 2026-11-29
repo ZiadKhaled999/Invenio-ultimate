@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import Hls from 'hls.js';
+import { useAuth } from '@clerk/react';import Hls from 'hls.js';
 import { 
   ArrowLeft, 
   Tv, 
@@ -54,6 +54,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   profileId,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const { getToken } = useAuth();
   const hlsRef = useRef<Hls | null>(null);
   const episodeScrollRef = useRef<HTMLDivElement | null>(null);
   const loadedRef = useRef(false);
@@ -506,6 +507,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       try {
         localStorage.setItem(resumeKey, cur.toString());
       } catch (e) {}
+
+      // Best-effort sync of resume position to Neon.
+      if (profileId) {
+        getToken().then((token) => {
+          if (!token) return;
+          fetch('/api/playback/position', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ profileId, mediaId: media.id, episodeKey: resumeKey, position: cur }),
+          }).catch(() => {});
+        }).catch(() => {});
+      }
 
       saveWatchProgress(
         media,

@@ -12,6 +12,7 @@ import { findCollectionForMedia } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { useTranslation } from '../i18n/index.js';
+import { useAuth } from '@clerk/react';
 
 const Check: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg
@@ -445,6 +446,18 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   renameListById
 }) => {
   const { t } = useTranslation();
+  const { getToken } = useAuth();
+  const syncDetail = (path: string, body: any) => {
+    if (!profileId) return;
+    getToken().then((token) => {
+      if (!token) return;
+      fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ profileId, ...body }),
+      }).catch(() => {});
+    }).catch(() => {});
+  };
   const [shouldRender, setShouldRender] = useState(!!details || loading);
   const [activeSeason, setActiveSeason] = useState(1);
   const [isMuted, setIsMuted] = useState(true);
@@ -956,6 +969,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     const updated = { ...watchedEpisodes, [epId]: !watchedEpisodes[epId] };
     setWatchedEpisodes(updated);
     localStorage.setItem(watchedEpisodesKey, JSON.stringify(updated));
+    syncDetail('/api/details/watched-episode', { episodeKey: epId, watched: !!updated[epId] });
     setActiveEpisodeMenuId(null);
   };
 
@@ -967,6 +981,12 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedTitlesKey, JSON.stringify(updated));
     } catch { /* ignore */ }
+    syncDetail('/api/details/watched-title', { mediaId: movieId, watched: !!updated[movieId] });
+    if (filteredCollection && filteredCollection.parts) {
+      filteredCollection.parts.forEach((part) => {
+        syncDetail('/api/details/watched-title', { mediaId: part.id, watched: !!updated[part.id] });
+      });
+    }
     setActiveCollectionMenuId(null);
   };
 
@@ -978,6 +998,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(notInterestedKey, JSON.stringify(updated));
     } catch { /* ignore */ }
+    syncDetail('/api/details/not-interested', { mediaId: id, notInterested: !!updated[id] });
   };
 
   const handleToggleSeasonWatched = (seasonNum: number, forceWatched = true) => {
@@ -988,6 +1009,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     });
     setWatchedEpisodes(updated);
     localStorage.setItem(watchedEpisodesKey, JSON.stringify(updated));
+    currentEpisodesList.forEach((ep) => {
+      syncDetail('/api/details/watched-episode', { episodeKey: ep.id, watched: !!updated[ep.id] });
+    });
     setActiveEpisodeMenuId(null);
   };
 
@@ -1038,6 +1062,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
       else ratings[activeDetails.id] = value;
       localStorage.setItem(ratingsKey, JSON.stringify(ratings));
     } catch { /* storage unavailable */ }
+    syncDetail('/api/details/rate', { mediaId: activeDetails.id, rating: value });
   };
 
   const isTitleWatched = activeDetails ? !!watchedTitles[activeDetails.id] : false;
@@ -1068,6 +1093,12 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedTitlesKey, JSON.stringify(updatedTitles));
     } catch { /* ignore */ }
+    syncDetail('/api/details/watched-title', { mediaId: activeDetails.id, watched: newWatchedState });
+    if (filteredCollection && filteredCollection.parts) {
+      filteredCollection.parts.forEach((part) => {
+        syncDetail('/api/details/watched-title', { mediaId: part.id, watched: newWatchedState });
+      });
+    }
 
     // 3. If Series, also update all current episodes
     if (isSeries && currentEpisodesList.length > 0) {
@@ -1085,6 +1116,9 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
       try {
         localStorage.setItem(watchedEpisodesKey, JSON.stringify(updatedEpisodes));
       } catch { /* ignore */ }
+      currentEpisodesList.forEach((ep) => {
+        syncDetail('/api/details/watched-episode', { episodeKey: ep.id, watched: newWatchedState });
+      });
     }
 
     const mediaLabel = isSeries ? 'series' : filteredCollection ? 'collection' : 'movie';
@@ -1106,6 +1140,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedEpisodesKey, JSON.stringify(updatedEpisodes));
     } catch { /* ignore */ }
+    for (let i = 0; i <= targetIdx; i++) {
+      const ep = currentEpisodesList[i];
+      syncDetail('/api/details/watched-episode', { episodeKey: ep.id, watched: true });
+    }
 
     setActiveEpisodeMenuId(null);
     setToastMessage(`Marked episodes 1 to ${targetIdx + 1} as watched`);
@@ -1127,6 +1165,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(watchedTitlesKey, JSON.stringify(updatedTitles));
     } catch { /* ignore */ }
+    for (let i = 0; i <= targetIdx; i++) {
+      const part = sortedParts[i];
+      syncDetail('/api/details/watched-title', { mediaId: part.id, watched: true });
+    }
 
     setActiveCollectionMenuId(null);
     setToastMessage(`Marked films 1 to ${targetIdx + 1} as watched`);

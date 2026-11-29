@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "vite build",
+    "build": "vite build && wrangler deploy --dry-run --outfile dist/_worker.js",
+    "deploy:pages": "npm run build && wrangler pages deploy dist",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
@@ -16,18 +17,26 @@
     "cf:types": "wrangler types",
     "secret:tmdb": "wrangler secret put TMDB_API_KEY",
     "sdk:build": "npm --prefix invenio-SDK install && npm --prefix invenio-SDK run build",
-    "sdk:update": "git -C invenio-SDK pull && npm --prefix invenio-SDK install && npm --prefix invenio-SDK run build"
+    "sdk:update": "git -C invenio-SDK pull && npm --prefix invenio-SDK install && npm --prefix invenio-SDK run build",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@clerk/backend": "^3.33.1",
     "@clerk/react": "^6.17.5",
     "@dicebear/core": "^10.7.0",
     "@dicebear/styles": "^10.6.0",
     "@google/genai": "^2.4.0",
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
+    "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^6.1.1",
     "cheerio": "^1.2.0",
     "dotenv": "^17.2.3",
+    "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
     "hls.js": "^1.7.3",
     "invenio-sdk": "file:./invenio-SDK",
@@ -38,8 +47,10 @@
     "react-globe.gl": "^2.38.0",
     "react-router-dom": "^7.18.4",
     "topojson-client": "^3.1.0",
+    "ua-parser-js": "^2.0.10",
     "vite": "^8.3.0",
-    "world-atlas": "^2.0.2"
+    "world-atlas": "^2.0.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
@@ -47,6 +58,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
