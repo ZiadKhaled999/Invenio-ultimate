@@ -197,8 +197,36 @@ export function App() {
           languages: contentLanguages,
         }
       );
-      if (res && res.streams) {
-        setStreams(res.streams);
+      const found = res?.streams ?? [];
+      if (found.length > 0) {
+        setStreams(found);
+        return;
+      }
+
+      // Last-resort fallback: TMDB ids map directly onto BingeAPI embeds. This
+      // keeps playback working when the stream endpoint is unavailable or
+      // returns an empty list, instead of showing a dead "no sources" screen.
+      const rawId = String(media.id)
+        .replace(/^tmdb-(movie|tv)-/, '')
+        .replace(/^tmdb-/, '')
+        .trim();
+      if (/^\d+$/.test(rawId)) {
+        const isTv = media.type === 'series' || Boolean(episode);
+        const season = episode?.seasonNumber || (media.type === 'series' ? 1 : 1);
+        const epNum = episode?.episodeNumber || episode?.number || 1;
+        const path = isTv
+          ? `https://bingeapi.st/embed/tv/${rawId}/${season}/${epNum}`
+          : `https://bingeapi.st/embed/movie/${rawId}`;
+        const fallback: StreamInfo = {
+          title: 'BingeAPI Stream',
+          url: `${path}?color=ff0006&bg=d02f2f&servers=91,92,82,88,84,93,87,86,85,94,80,81`,
+          quality: 'Auto',
+          type: 'iframe',
+          format: 'iframe',
+          provider: 'bingeapi',
+        };
+        console.warn('No streams returned — using direct BingeAPI embed fallback');
+        setStreams([fallback]);
       }
     } catch (e) {
       console.warn('Failed to load stream:', e);

@@ -546,6 +546,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
+  // A transient empty-stream state (e.g. a slow/aborted stream request) used
+  // to leave the player stuck on an error. Retry once automatically.
+  const autoRetriedRef = useRef(false);
+  useEffect(() => {
+    autoRetriedRef.current = false;
+  }, [media.id, activeEpisode?.id]);
+  useEffect(() => {
+    if (!errorMsg || autoRetriedRef.current) return;
+    if (isLoadingStreams || isLoadingStream || currentStreams.length > 0) return;
+    autoRetriedRef.current = true;
+    const timer = setTimeout(() => { void handleRetryStreams(); }, 400);
+    return () => clearTimeout(timer);
+  }, [errorMsg, isLoadingStreams, isLoadingStream, currentStreams.length]);
+
   // Next and Previous Episode Handlers
   const currentEpIndex = useMemo(() => {
     if (!activeEpisode || episodes.length === 0) return -1;
