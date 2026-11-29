@@ -451,8 +451,18 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   const [isVideoReady, setIsVideoReady] = useState(false);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const trailerContainerRef = useRef<HTMLDivElement | null>(null);
   const [extraVideos, setExtraVideos] = useState<VideoItem[]>([]);
   const [activeLightbox, setActiveLightbox] = useState<{ type: 'image' | 'video'; url: string; title?: string; index?: number; list?: (string | VideoItem)[] } | null>(null);
+
+  useEffect(() => {
+    if (activeLightbox?.type === 'video' && trailerContainerRef.current) {
+      const el = trailerContainerRef.current;
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        el.requestFullscreen?.().catch(() => {});
+      }
+    }
+  }, [activeLightbox]);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 
   const handleNextLightbox = useCallback((e?: React.MouseEvent) => {
@@ -2673,7 +2683,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
               referrerPolicy="no-referrer"
             />
           ) : (
-            <div className="fixed inset-0 w-screen h-screen bg-black">
+            <div ref={trailerContainerRef} className="fixed inset-0 w-screen h-screen bg-black">
               <iframe
                 src={(() => {
                   const url = activeLightbox.url;
