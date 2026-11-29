@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/AnimeAV.kt
-// (class AnimeAV, display name "AnimeAV").
 //
 // Faithfully ported: getMainPage (homepage episode grid + /catalogo genre
 // grids), search (/catalogo?search=), load (sveltekit-script media/malId,
@@ -7,9 +5,6 @@
 // loadLinks (embeds:{SUB:[],DUB:[]} server/url pairs via extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - ShowStatus/score/trailer/recommendations/MAL id from load(): LoadResult
 //   has no such fields, dropped.
 // - TS getMainPage(page?) flattens the "recent episodes" homepage section

@@ -1,17 +1,13 @@
-// Port of kotlin-source/Hindi/MoviesDriveProvider.kt
-// (class MoviesDriveProvider, display name "MoviesDrive").
 //
 // Faithfully ported: getMainPage (plain HTTP + cheerio), search via
 // search.php JSON, load() with the series/movie split (h5 > a button pages,
 // HubCloud/GDFlix link harvesting, aiometa enrichment), and loadLinks which
 // routes every harvested source through extractStream() — the TS equivalent
-// of Kotlin loadExtractor(), including the GDFlix/HubCloud branches, since
 // no dedicated GDFlix/HubCloud extractor exists in src/extractors.
 //
 // Port-arounds:
 // - Companion basemainUrl (urls.json override): replaced with a lazy,
 //   best-effort fetch of the same urls.json cached in-process; falls back to
-//   the Kotlin default mainUrl on any failure.
 // - aiometadata enrichment (cast/genre/rating/year/background/episode titles):
 //   LoadResult has no score/tags/actors/background fields, so only
 //   description, poster and episode name/thumbnail hints that fit the TS
@@ -222,7 +218,6 @@ async function load(url: string): Promise<LoadResult> {
     /episode/i.test(title) || /season\s*\d+/i.test(title) || /series/i.test(title);
   const tvtype = isSeries ? 'series' : 'movie';
 
-  // Best-effort metadata enrichment (mirrors the Kotlin aiometa call).
   let meta: (AioMeta & { videos?: AioEpisodeDetails[] | null }) | null = null;
   if (imdbId) {
     try {
@@ -391,8 +386,6 @@ async function loadLinks(data: string, season?: number, episode?: number): Promi
   const sources = resolveSources(data, season, episode);
   const streams: StreamResult[] = [];
   for (const { source } of sources) {
-    // Port of Kotlin loadExtractor(url): route every host (including the
-    // Kotlin GDFlix()/HubCloud() branches, which have no dedicated TS
     // extractor) through the generic extractor and skip unsupported hosts.
     try {
       const base = cachedMainUrl ?? MAIN_URL;

@@ -1,15 +1,9 @@
-// Port of kotlin-source/Brazilian/Doramogo.kt (class Doramogo).
 //
 // Notes / deliberate deviations:
 // - Uses TMDB API for enrichment (searchOnTMDB, dorama scoring, season/episode
 //   lookups). Requires API credentials baked into the Android BuildConfig
 //   (TMDB_API_KEY / TMDB_ACCESS_TOKEN), unavailable outside the APK. Ported
 //   around: title/poster/plot metadata comes straight from the site HTML.
-// - Kotlin DoramogoExtractor (used by loadLinks) is a closed-source extractor;
-//   loadLinks() ports around it: the page HTML is fetched and proxy URLs are
-//   extracted from JS scripts, then m3u8 stream URLs are constructed and
-//   collected. If the proxy-based approach fails, iframe embeds or inline
-//   .m3u8 URLs are collected as fallback, routed through extractStream().
 // - Score, ShowStatus, tags, actors, trailers, recommendations have no TS
 //   equivalents in LoadResult and are dropped.
 

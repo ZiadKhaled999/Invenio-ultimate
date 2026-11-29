@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/F1Fullraces.kt
-// (class F1Fullraces, display name "F1Fullraces").
 //
 // Faithfully ported: getMainPage (div#masonry article cards; "<<href@@@poster"
 // data-passing preserved), search (?s= query), load (splits "@@@" payload),
@@ -7,10 +5,6 @@
 // #drive/#mega anchors via extractStream) and the mixdropIdCoz decoder.
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin launch{}/joinAll() (concurrent map) => TS sequential for-loop
-//   with try/catch.
 // - Per-link display labels (getLabelForElement): StreamResult has no label
 //   field, dropped.
 // - TS getMainPage(page?) flattens the "Latest" section only; the year
@@ -53,7 +47,6 @@ async function fetchHtml(url: string, referer?: string): Promise<string> {
   return typeof res.data === 'string' ? res.data : String(res.data ?? '');
 }
 
-/** Port of Kotlin mixdropIdCoz(): strips the 07b022/07d wrapper and hex-triplet decodes. */
 export function mixdropIdDecode(encodedId: string): string {
   try {
     const cleaned = encodedId.replace(/^07b022/, '').replace(/07d$/, '').replace(/02203a022/g, '');

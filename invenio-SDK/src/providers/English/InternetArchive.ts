@@ -1,17 +1,5 @@
-// Ported from kotlin-source/English/InternetArchiveProvider.kt
-// (class InternetArchiveProvider, display name "Internet Archive").
 //
 // Port notes:
-// - The Kotlin provider uses only plain HTTP (app.get), JSON parsing and a
-//   small Jsoup HTML cleanup, all of which are portable; the Jsoup usage in
-//   cleanHtml() is ported with cheerio. No Android-only APIs are used.
-// - For the single-file (movie/audio) case, Kotlin loadLinks() calls
-//   loadExtractor("https://archive.org/details/$data"). That URL is not an
-//   embed host supported by our extractors (see src/extractors/index.ts), so
-//   instead of routing it through extractStream (which would throw
-//   UnsupportedHostError) this port fetches
-//   https://archive.org/metadata/<identifier> over plain HTTP and returns the
-//   direct file URLs as mp4 StreamResults with Referer headers.
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import type {
@@ -360,7 +348,6 @@ function buildPlaylistEpisodes(
   dir: string,
 ): EpisodeBuild[] {
   // Group files by cleaned name; each group becomes one episode carrying
-  // every quality/format variant, mirroring the Kotlin urlMap.
   const urlMap = new Map<string, { representative: MediaFile; urlData: URLData[] }>();
   for (const file of videoFiles) {
     const key = getCleanedName(file.original ?? file.name);
@@ -397,7 +384,6 @@ function buildPlaylistEpisodes(
   }
 
   // Fill in ordinal episode numbers where the filename had none, then sort
-  // like the Kotlin compareBy(season, episode).
   builds.forEach((b, index) => {
     if (b.episode.episode === 0) b.episode.episode = index + 1;
   });
@@ -484,7 +470,6 @@ async function loadLinks(data: string, season?: number, episode?: number): Promi
   }
 
   // Case 2: bare identifier (movie data, or series data + season/episode).
-  // The Kotlin movie branch calls loadExtractor() on the details page; that
   // host is unsupported by our extractors, so resolve the direct file URLs
   // from the metadata API instead.
   const identifier = identifierFromData(data);

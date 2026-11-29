@@ -1,5 +1,3 @@
-// Port of kotlin-source/English/NetflixMirrorProvider.kt
-// (class NetflixMirrorProvider, display name "Netflix").
 //
 // Faithfully ported: getMainPage (via cheerio), search, load (+ paginated
 // getEpisodes), and the three loadLinks flows in order — NewTV player API
@@ -13,22 +11,12 @@
 //   jar (axios has no cookie jar). A real Cloudflare challenge cannot be
 //   solved here, so requests proceed best-effort with collected cookies.
 // - resolveApiUrl()/buildNewTvHeaders()/checknewtv.php handshake: replaced by
-//   probing /newtv/player.php directly on the mirror hosts named in the Kotlin
-//   source (net52/net77/net22/net27) with plain JSON headers; first host with a
-//   non-empty video_link wins.
 // - NetmirrorThrottler.throttle(): replaced with a small in-process
 //   min-interval throttle applied on the same loadLinks request paths.
-// - resolveTmdbId(): needs a TMDB key held inside the Kotlin app; the port
-//   uses post.php's tmdb_id only, so the net27 fallback is skipped when the
-//   backend supplies none.
 // - getVideoInterceptor() (OkHttp-only): replaced by attaching
 //   Referer/Origin/Cookie headers directly to every StreamResult.
 // - Score/actors/tags/duration/contentRating from load(): LoadResult has no
 //   such fields, so they are dropped.
-// - Kotlin passes the series Id-JSON `url` straight into
-//   episodes.php?series=...; mirrored exactly (the backend keys off `s`).
-// - The Kotlin never calls loadExtractor — all links are direct .m3u8/.mp4
-//   URLs — so extractStream is intentionally not used here.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
@@ -77,13 +65,10 @@ const BROWSER_HEADERS: Record<string, string> = {
 };
 
 const REQUEST_TIMEOUT_MS = 15000;
-// Stand-in for NetmirrorThrottler.throttle(); the Kotlin interval is unknown.
 const MIN_REQUEST_INTERVAL_MS = 500;
-// Safety cap for the episodes.php pagination loop (Kotlin loops until
 // nextPageShow == 0 with no cap).
 const MAX_EPISODE_PAGES = 100;
 
-// Hosts named in the Kotlin source, probed for the NewTV player endpoint.
 const NEW_TV_BASE_CANDIDATES = [
   'https://net52.cc',
   'https://net77.cc',
@@ -93,7 +78,6 @@ const NEW_TV_BASE_CANDIDATES = [
 
 // ---------------------------------------------------------------------------
 // Backend JSON shapes (entities live in the closed plugin package; field names
-// below are exactly those touched by the Kotlin provider).
 // ---------------------------------------------------------------------------
 
 interface IdPayload {
@@ -213,7 +197,6 @@ interface Net27Response {
 
 // ---------------------------------------------------------------------------
 // Cookie jar + throttle (axios persists no cookies; Cloudflare helpers from the
-// Kotlin app are unavailable, so this is best-effort plain HTTP).
 // ---------------------------------------------------------------------------
 
 let cookieValue = '';
@@ -293,7 +276,6 @@ function unixTime(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/** Mirrors Kotlin's `it.s.replace("S", "").toIntOrNull()`. */
 function parseSeasonEp(raw: string | null | undefined): number | null {
   if (raw === null || raw === undefined) return null;
   const n = parseInt(raw.replace(/S/gi, '').replace(/E/gi, '').trim(), 10);
@@ -304,7 +286,6 @@ function streamTypeForUrl(url: string): 'hls' | 'mp4' {
   return url.includes('.m3u8') ? 'hls' : 'mp4';
 }
 
-/** Mirrors the Kotlin label -> Qualities mapping. */
 function mapLabelToQuality(label: string): string {
   if (label.includes('1080')) return '1080p';
   if (label.includes('720')) return '720p';
@@ -355,7 +336,6 @@ async function getMainPage(): Promise<MediaResult[]> {
       const id =
         cardEl.find('a').first().attr('data-post') ?? cardEl.attr('data-post') ?? '';
       if (!id) return;
-      // Home cards are poster-only in the Kotlin provider (name is ""); fall
       // back through card metadata so TS consumers get something displayable.
       const name =
         cardEl.find('a').first().attr('title')?.trim() ||
@@ -442,7 +422,6 @@ async function load(url: string): Promise<LoadResult> {
   const rawEpisodes = Array.isArray(data.episodes) ? data.episodes : [];
   const present = rawEpisodes.filter((e): e is PostEpisodeJson => e !== null && e !== undefined);
   const isMovie = present.length === 0;
-  // resolveTmdbId() needs a TMDB key held inside the Kotlin app; use the
   // backend value only.
   const tmdbId =
     data.tmdb_id === null || data.tmdb_id === undefined || data.tmdb_id === ''

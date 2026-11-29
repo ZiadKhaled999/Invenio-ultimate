@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/syria.kt
-// (class SyriaLiveProvider, display name "SyriaLive").
 //
 // Faithfully ported: getMainPage (live matches from d.syrlive.com +
 // news cards), search (?s=), load (match-info table vs article),
@@ -7,8 +5,6 @@
 // plus .video-serv links via extractStream).
 //
 // Port-arounds:
-// - Kotlin M3u8Helper.generateM3u8 => TS direct m3u8/mp4 StreamResult
-//   (no variant-playlist expansion; single stream per payload).
 // - android.util.Base64 => Buffer.from(..., 'base64').
 // - loadExtractor => extractStream with warn+skip on UnsupportedHostError.
 

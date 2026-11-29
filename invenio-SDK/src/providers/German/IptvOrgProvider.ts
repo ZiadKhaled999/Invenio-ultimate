@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/IptvOrgProvider.kt
 // (open class IptvOrgProvider, display name "IPTV-Org (all)").
 //
 // Faithfully ported: getMainPage (parse M3U playlist, group by channel
@@ -6,12 +5,6 @@
 // JSON channel data from the url), and loadLinks which emits the stream URL
 // directly as a StreamResult.
 //
-// Port-arounds:
-// - Kotlin IptvPlaylistParser().parseM3U => TS manual M3U parser.
-// - Kotlin FuzzySearcher (Jaro) => simple case-insensitive substring match.
-// - Kotlin newDrmExtractorLink / ExtractorLinkType.M3U8 / INFER_TYPE => TS
-//   StreamResult with type inferred from URL.
-// - Kotlin UUID.randomUUID() => TS crypto.randomUUID().
 
 import axios from 'axios';
 import type { LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';

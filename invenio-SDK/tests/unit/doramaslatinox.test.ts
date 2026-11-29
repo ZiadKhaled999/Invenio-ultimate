@@ -63,7 +63,7 @@ afterAll(() => {
 });
 
 describe('doramasLatinoXScraper', () => {
-  it('has the Kotlin class id, mx language and AsianDrama type', () => {
+  it('has the expected class id, mx language and AsianDrama type', () => {
     expect(doramasLatinoXScraper.id).toBe('DoramasLatinoX');
     expect(doramasLatinoXScraper.language).toBe('mx');
     expect(doramasLatinoXScraper.types).toEqual(['AsianDrama']);

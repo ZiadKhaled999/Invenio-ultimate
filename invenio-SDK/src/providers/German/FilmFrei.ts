@@ -1,5 +1,3 @@
-// Port of kotlin-source/German/FilmFrei.kt
-// (class FilmFrei, display name "FilmFrei24").
 //
 // Faithfully ported: getMainPage (hero films JSON embedded in homepage
 // script), search (filter the full film list by query), load (movie by
@@ -7,10 +5,6 @@
 // StreamResult.
 //
 // Port-arounds:
-// - Kotlin parseJson<MovieList> from inline JS => TS regex extraction of the
-//   JSON array string and JSON.parse.
-// - Kotlin AppUtils.toJson for stream links => TS JSON string (the data field
-//   for direct-URL movies is the URL itself).
 // - loadLinks uses newExtractorLink => TS StreamResult with direct URL.
 // - tags/addScore from load(): LoadResult has no such fields, dropped.
 

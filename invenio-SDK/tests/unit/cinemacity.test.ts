@@ -55,7 +55,7 @@ afterAll(() => {
 });
 
 describe('cinemaCityScraper', () => {
-  it('has the Kotlin class id, en language and Movie/TvSeries types', () => {
+  it('has the expected class id, en language and Movie/TvSeries types', () => {
     expect(cinemaCityScraper.id).toBe('CinemaCity');
     expect(cinemaCityScraper.language).toBe('en');
     expect(cinemaCityScraper.types).toContain('Movie');

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Cimalight/cimalight.kt
-// (class CimaLightProvider, display name "CimaLight").
 //
 // CF provider: requiresCloudflare: true, all GETs go through
 // src/cloudflare/cfFetch().
@@ -13,29 +11,6 @@
 // div.embeding ul li[data-embed] http links, each routed through
 // extractStream()).
 //
-// Port-arounds:
-// - Kotlin CloudflareSolver (Android WebView + CookieManager cookie hunter,
-//   CloudflareSolver.kt in the same dir) is Android-specific and NOT ported;
-//   TS uses the shared cfFetch() layer (camoufox-js solve once on
-//   403/503/429, cf_clearance cookie cached + retried). Kotlin
-//   getDocOrSolve savedCookies map => cfFetch cookie jar. Never catch
-//   CloudflareUnsupportedError in the scraper.
-// - Kotlin mainUrl domain-update on solver redirect is NOT ported; the
-//   solver finalUrl stays internal to cfFetch, so MAIN_URL is a const.
-// - Kotlin getMainPage(page, MainPageRequest) serves 4 sections
-//   (main16/movies/episodes/all-series) as HomePageResponse lists; the TS
-//   ProviderScraper.getMainPage(page?) takes no section argument, so only
-//   the default main16 page is fetched and its sections are flattened into
-//   a single MediaResult[] (deduped by URL).
-// - Kotlin search interpolates the raw query string; TS uses
-//   encodeURIComponent (same result for plain queries, safe for spaces).
-// - Kotlin newEpisode allows a null episode number; TS Episode requires a
-//   number, so unparseable episode numbers fall back to list position.
-// - Kotlin intermediate loadLinks fetch is a plain app.get; TS routes it
-//   through cfFetch like every other GET.
-// - Kotlin div.embeding amap fan-out => TS sequential for-loop.
-// - Kotlin loadExtractor => TS extractStream(); unsupported hosts warn +
-//   skip, never crash.
 
 import * as cheerio from 'cheerio';
 import type { AnyNode } from 'domhandler';
@@ -101,7 +76,6 @@ function fixUrlNull(href: string | undefined, base: string): string | undefined 
   }
 }
 
-/** Mirrors Kotlin substringAfter("url(").substringBefore(")") / url('...') parsing. */
 function styleUrl(style: string | undefined): string | undefined {
   if (!style) return undefined;
   const after = style.split('url(')[1];

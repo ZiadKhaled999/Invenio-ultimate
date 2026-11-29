@@ -81,7 +81,6 @@ describe('multi batch C live search', () => {
     expect(r.length).toBeGreaterThan(0);
   }, 30000);
 
-  // Temel.kt is an unfilled template stub (mainUrl = "https://") — pre-blocked.
   it.skip('Temel returns results', async () => {
     const sdk = new Invenio({ timeout: 15000 });
     const r = await sdk.search({ query: 'Avengers', provider: 'Temel' });

@@ -57,7 +57,7 @@ afterAll(() => {
 });
 
 describe('esheaqScraper', () => {
-  it('has the Kotlin class id, ar language and Movie type', () => {
+  it('has the expected class id, ar language and Movie type', () => {
     expect(esheaqScraper.id).toBe('Esheaq');
     expect(esheaqScraper.language).toBe('ar');
     expect(esheaqScraper.types).toEqual(['Movie']);

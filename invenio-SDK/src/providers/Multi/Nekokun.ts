@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Nekokun.kt
-// (class Nekokun, display name "Nekokun").
 //
 // Faithfully ported: getMainPage (div.listupd article.bs cards, url
 // dedup), search (?s= query), load (Tipe: Movie => Movie response with
@@ -8,9 +6,6 @@
 // <option> values + div.soraurlx anchors via extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - Android Base64 => Buffer.from(..., 'base64').
 // - Indonesian-locale air-date parsing: Episode has no date field,
 //   dropped (episode order preserved).

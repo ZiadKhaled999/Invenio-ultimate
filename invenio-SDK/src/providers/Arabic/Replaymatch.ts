@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Replaymatch.kt
-// (class FullMatchShowsProvider, display name "FullMatchShows").
 //
 // Faithfully ported: getMainPage (Latest Matches + all 22 league
 // sections), search (dual ?s=/search/ patterns, first-non-empty wins),
@@ -7,11 +5,8 @@
 // a.myButton via pl.init("...") m3u8 regex else extractStream).
 //
 // Port-arounds:
-// - Kotlin lang is "en" despite the Arabic/ folder; kept as 'en'.
 // - Android Context/SharedPreferences category toggles have no TS
 //   equivalent; all 22 league sections are always enabled.
-// - Kotlin async/awaitAll fan-out => TS sequential for-loop with
-//   try/catch (search tries both URL patterns in order).
 // - Score/tags/actors from load(): LoadResult has no such fields,
 //   dropped (recommendations also dropped — LoadResult has no field).
 

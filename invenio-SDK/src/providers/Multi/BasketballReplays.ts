@@ -1,14 +1,9 @@
-// Port of kotlin-source/Multi/BasketballReplays.kt
-// (class BasketballReplays, display name "BasketballReplays").
 //
 // Faithfully ported: getMainPage (div[id^="entryID"] cards), search
 // (/search/?q= table.eBlock rows), load (h1.h_title + meta description +
 // year-from-title), loadLinks (div.h_post_desc iframes via extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - Score/recommendations/tags from load(): LoadResult has no such fields,
 //   dropped.
 // - TS getMainPage(page?) flattens the single "All Matches" section.

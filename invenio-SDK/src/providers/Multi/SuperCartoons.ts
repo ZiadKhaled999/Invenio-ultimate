@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/SuperCartoons.kt
-// (class SuperCartoons, display name "SuperCartoons").
 //
 // Faithfully ported: getMainPage (homepage grid + ?paged= pagination,
 // ts-thumbnail-view article cards, /serie/ hrefs skipped, deduped),
@@ -7,12 +5,6 @@
 // post-content plot), loadLinks (file:"..." regex => direct stream).
 //
 // Port-arounds:
-// - Kotlin TvType.Cartoon has no TS MediaType equivalent => 'Others'.
-// - Kotlin mainPage (11 named sections incl. /serie/ genre pages) => TS
-//   getMainPage(page?) flattens the default homepage section only
-//   (getMainPage takes no section).
-// - No extractStream in loadLinks: the Kotlin resolves a direct file URL
-//   only, so TS returns it inline without host extraction.
 // - tags/actors/trailer/recommendations from load(): LoadResult has no such
 //   fields, dropped.
 //

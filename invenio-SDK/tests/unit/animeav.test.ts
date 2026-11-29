@@ -40,7 +40,7 @@ afterAll(() => {
 });
 
 describe('animeAVScraper', () => {
-  it('has the Kotlin class id, mx language and Anime type', () => {
+  it('has the expected class id, mx language and Anime type', () => {
     expect(animeAVScraper.id).toBe('AnimeAV');
     expect(animeAVScraper.language).toBe('mx');
     expect(animeAVScraper.types).toEqual(['Anime']);

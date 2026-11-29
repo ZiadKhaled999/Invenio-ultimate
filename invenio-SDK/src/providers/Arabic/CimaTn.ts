@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/cimatn.kt
-// (class CimaTn, display name "CimaTn").
 //
 // Faithfully ported: Blogger label sections, search (/search?q=),
 // load (film- movie via feeds JSON keyword match, series via feedURL
@@ -12,7 +10,6 @@
 // - The custom SmartPlayer AES-CBC extractor (javax.crypto, IV
 //   brute-force over api/v1/video) is Android-crypto-specific and NOT
 //   ported; those embeds fall through to extractStream with warn+skip.
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - Tags/year kept where found; recommendations dropped (no field).
 
 import axios from 'axios';

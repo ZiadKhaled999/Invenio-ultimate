@@ -60,7 +60,7 @@ afterAll(() => {
 });
 
 describe('kissKHScraper', () => {
-  it('has the Kotlin class id, en language and three types', () => {
+  it('has the expected class id, en language and three types', () => {
     expect(kissKHScraper.id).toBe('KissKH');
     expect(kissKHScraper.language).toBe('en');
     expect(kissKHScraper.types).toEqual(['Movie', 'TvSeries', 'AsianDrama']);

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/viu.kt
-// (class Viu, display name "Viu").
 //
 // Faithfully ported: auth-token lifecycle (cached with expiry),
 // getMainPage (home/index banner + grids), search (/search/video with
@@ -8,12 +6,8 @@
 // quality map, direct streams).
 //
 // Port-arounds:
-// - Java UUID => crypto.randomUUID(); Kotlin coroutines => async/await.
 // - Pseudo-URLs ($mainUrl/load?type=..&id=..) are internal carriers,
 //   kept verbatim.
-// - Movies have no product-list in Kotlin (load returns null); TS load
-//   falls back to /vod/detail to derive ccs_product_id so movie links
-//   still resolve when the API provides one.
 // - Score/area/country metadata from load(): LoadResult has no such
 //   fields, dropped.
 

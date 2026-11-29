@@ -71,7 +71,7 @@ afterAll(() => {
 });
 
 describe('gnulaHDScraper', () => {
-  it('has the Kotlin class id, mx language and movie+series+anime types', () => {
+  it('has the expected class id, mx language and movie+series+anime types', () => {
     expect(gnulaHDScraper.id).toBe('GnulaHD');
     expect(gnulaHDScraper.language).toBe('mx');
     expect(gnulaHDScraper.types).toEqual(['Movie', 'TvSeries', 'Anime']);

@@ -50,7 +50,7 @@ afterAll(() => {
 });
 
 describe('documentaryAreaScraper', () => {
-  it('has the Kotlin class id, en language and Documentary type', () => {
+  it('has the expected class id, en language and Documentary type', () => {
     expect(documentaryAreaScraper.id).toBe('DocumentaryArea');
     expect(documentaryAreaScraper.language).toBe('en');
     expect(documentaryAreaScraper.types).toEqual(['Documentary']);

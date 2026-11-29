@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/SpiegelTV.kt
 // (open class SpiegelTV, display name "SpiegelTv").
 //
 // Faithfully ported: getMainPage (article teasers from /thema/spiegel-tv/),
@@ -7,11 +6,7 @@
 // directly from JW Player playlist sources.
 //
 // Port-arounds:
-// - Kotlin newExtractorLink => TS StreamResult with type inferred from source.
-// - Kotlin Date().year => TS new Date().getFullYear().
 // - addScore / Score: LoadResult has no score field, dropped.
-// - Kotlin SearchResponseList / newSearchResponseList: TS search returns flat
-//   MediaResult[] with page handling.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

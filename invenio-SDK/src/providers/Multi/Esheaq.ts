@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Esheaq.kt
-// (class Esheaq, display name "Esheaq").
 //
 // Faithfully ported: getMainPage (?page= vs /page/N/ pagination,
 // div.load-post article cards with data-image/imgBg-style posters),
@@ -12,14 +10,6 @@
 // Port-arounds:
 // - TS getMainPage(page?) flattens the FIRST mainPage section
 //   (/e3blk2h43q) only; the section list has no TS equivalent.
-// - Kotlin supportedTypes is {Movie} but per-item responses are Movie or
-//   TvSeries; TS keeps types ['Movie'] and returns honest per-item
-//   LoadResult types ('Movie' or 'TvSeries' when episodes exist).
-// - Kotlin newEpisode sets no season => TS uses season 1 (Episode.season
-//   is required).
-// - Kotlin loadExtractor(...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped (sequential
-//   for-loop instead of forEach).
 // - actors/score/tags/duration/trailer from load(), and per-episode
 //   posterUrl (Episode has no poster field): dropped.
 

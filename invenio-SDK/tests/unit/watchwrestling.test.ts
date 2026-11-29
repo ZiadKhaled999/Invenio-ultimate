@@ -44,7 +44,7 @@ afterAll(() => {
 });
 
 describe('watchWrestlingScraper', () => {
-  it('has the Kotlin class id and Live type', () => {
+  it('has the expected class id and Live type', () => {
     expect(watchWrestlingScraper.id).toBe('WatchWrestling');
     expect(watchWrestlingScraper.language).toBe('en');
     expect(watchWrestlingScraper.types).toEqual(['Live']);

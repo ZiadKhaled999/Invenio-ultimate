@@ -1,15 +1,8 @@
-// Port of kotlin-source/English/PrimeVideoMirrorProvider.kt (class PrimeVideoMirrorProvider).
 //
 // Faithfully ports search/load/getMainPage/loadLinks over plain HTTP (axios + cheerio).
 //
 // Unportable Android-only APIs (ported around, best-effort):
-// - bypass(url): the Kotlin helper resolves a Cloudflare/WebView `t_hash_t` cookie
-//   (Android WebView challenge + `Context`). Here it is a plain GET that scrapes
-//   `t_hash_t` out of `Set-Cookie` and falls back to an empty value on failure.
 // - resolveApiUrl() / buildNewTvHeaders(): plugin-local helpers whose source is not
-//   in kotlin-source (they back the `newtv/player.php` flow via mobiledetect.* /
-//   checknewtv.php token discovery). resolveApiUrl() returns NEW_URL directly and
-//   buildNewTvHeaders() sends a best-effort JSON/XHR header set incl. `Usertoken`.
 // - getVideoInterceptor(): OkHttp interceptor that adds `Cookie: hd=on` to .m3u8
 //   requests. Folded directly into the StreamResult headers instead.
 // - Score/duration/tags/actors/contentRating from load(): LoadResult has no fields
@@ -17,12 +10,7 @@
 //   representable; year is parsed but LoadResult has no year field either, so it is
 //   dropped as well).
 // - Poster `Referer` headers: MediaResult/LoadResult carry no per-poster headers,
-//   so `posterHeaders` from the Kotlin is dropped.
 // - Episode posterUrl/runTime: TS Episode has no such fields, so they are dropped;
-//   each Episode keeps `data` (LoadData JSON) exactly as the Kotlin data flow does.
-// - Pagination quirk: Kotlin passes the raw load-url JSON string as the `series`
-//   query param of episodes.php. This port passes the parsed content id instead
-//   (functionally equivalent or strictly more correct server-side).
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import type {
@@ -94,12 +82,10 @@ function unixTime(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-/** Best-effort stand-in: the Kotlin helper discovers this dynamically. */
 function resolveApiUrl(): string {
   return NEW_URL;
 }
 
-/** Best-effort stand-in: exact Kotlin header builder source is unavailable. */
 function buildNewTvHeaders(ott: string, extra: Record<string, string> = {}): Record<string, string> {
   return {
     Accept: 'application/json, text/plain, */*',

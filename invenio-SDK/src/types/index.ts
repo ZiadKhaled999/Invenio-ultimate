@@ -39,7 +39,7 @@ export interface LoadResult {
   /** Token passed to loadLinks/getStreams. For series, pair with season/episode. */
   data: string;
   type: string;
-  /** Required for TvSeries / Anime. Carried straight from Kotlin load(). */
+  /** Required for TvSeries / Anime. */
   episodes?: Episode[];
 }
 
@@ -66,7 +66,6 @@ export interface PluginMetadata {
   jarUrl: string;
   iconUrl: string;
   sourceAvailable?: boolean;
-  kotlinPath?: string;
   repoType?: 'source' | 'binary' | 'unknown';
 }
 

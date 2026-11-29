@@ -62,7 +62,7 @@ afterAll(() => {
 });
 
 describe('onShortScraper', () => {
-  it('has the Kotlin class id, en language and AsianDrama type', () => {
+  it('has the expected class id, en language and AsianDrama type', () => {
     expect(onShortScraper.id).toBe('OnShort');
     expect(onShortScraper.language).toBe('en');
     expect(onShortScraper.types).toEqual(['AsianDrama']);

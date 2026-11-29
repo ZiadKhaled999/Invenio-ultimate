@@ -1,18 +1,10 @@
-// Port of kotlin-source/German/Aniworld.kt
-// (class Aniworld, display name "Aniworld").
 //
 // Faithfully ported: getMainPage (home carousels), search (ajax/search JSON),
 // load (series page + per-season episode pages), and loadLinks which follows
 // each hoster redirect, resolves the display language from the changeLanguage
 // box, and routes the final URL through extractStream() — the TS equivalent of
-// Kotlin loadExtractor() — with the "<hoster> [<lang>]" name override.
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) is ported as a sequential for-loop; the
-//   per-host try/catch with warn + continue matches the required
-//   loadExtractor -> extractStream port shape.
-// - The redirect target is read from axios' final responseUrl (the Kotlin
-//   app.get(...).url); falls back to the original target when unavailable.
 // - tags/actors from load(): LoadResult has no such fields, dropped.
 
 import axios from 'axios';
@@ -60,7 +52,6 @@ async function fetchHtml(url: string, referer?: string): Promise<string> {
   return typeof res.data === 'string' ? res.data : String(res.data ?? '');
 }
 
-/** Final URL after redirects (Kotlin's `app.get(url).url`). */
 async function followRedirect(url: string, referer?: string): Promise<string> {
   try {
     const res = await axios.get<string>(url, {
@@ -229,7 +220,6 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
 
     const redirectUrl = await followRedirect(resolveUrl(target, data), data);
 
-    // Port of Kotlin loadExtractor(redirectUrl, data, ...): route through the
     // generic extractor, rename, and skip unsupported hosts.
     try {
       const extracted = await extractStream(redirectUrl, data);

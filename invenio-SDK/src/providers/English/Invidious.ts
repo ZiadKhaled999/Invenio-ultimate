@@ -1,24 +1,7 @@
-// Port of kotlin-source/English/InvidiousProvider.kt (InvidiousProvider).
-// Adaptations (no Android-only APIs were used by the Kotlin source; notes on TS-shape gaps):
-// - Kotlin mainUrl is `https://inv.nadeko.net` which is currently down; the port
-//   uses a fallback instance list (f5.si, yewtu.be, and two more) and tries each
-//   in order until one responds — matching the Kotlin "configurable instance" pattern
-//   but hardcoded for the TS build.
-// - Kotlin recommendations/actors have no equivalent in LoadResult, so they are dropped.
-// - Kotlin loadExtractor("https://youtube.com/watch?v=...") has no YouTube extractor in
-//   src/extractors (streamtape/doodstream/filemoon/voe/vidhide only), so it is attempted via
-//   extractStream() and skipped with console.warn on UnsupportedHostError.
-// - Kotlin's extra DASH manifest link has no StreamResult equivalent (type is 'hls' | 'mp4'
-//   only), so it is skipped. Instead loadLinks() fetches the Invidious formatStreams field
-//   over plain HTTP (the Kotlin load() already requested it) to return direct .mp4 URLs.
-// - getMainPage() flattens the Kotlin "Popular" + "Trending" HomePageLists into one array
-//   (ProviderScraper.getMainPage returns MediaResult[]).
 import axios from 'axios';
 import { extractStream } from '../../extractors/index.js';
 import type { LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';
 
-// Invidious instance fallback list (per the Kotlin "configurable instance" pattern).
-// Kotlin mainUrl (inv.nadeko.net) is down; we try each of these in order.
 const INSTANCES = [
   'https://invidious.f5.si',
   'https://yewtu.be',

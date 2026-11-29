@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/Moflix.kt
 // (open class Moflix, display name "Moflix").
 //
 // Faithfully ported: getMainPage (channel API with perPage=50), search
@@ -7,12 +6,8 @@
 // routes each iframe src through extractStream().
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin Score.from / Score.from10 => dropped (LoadResult has no score).
 // - addImdbId / addTMDbId / addTrailer / addDate: LoadResult has no such
 //   fields, dropped.
-// - Kotlin amap (concurrent map) => TS sequential for-loop.
 
 import axios from 'axios';
 import type { Episode, LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';

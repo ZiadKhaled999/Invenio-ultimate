@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Footballia.kt
-// (class Footballia, display name "Footballia").
 //
 // Faithfully ported: getMainPage (category tables w/ reverse-pagination),
 // search (search_by_team JSON -> top-3 team match lists), load (Video("...")
@@ -7,16 +5,9 @@
 // loadLinks (data is already a direct video URL => single direct stream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) not used by loadLinks (direct newExtractorLink);
-//   TS returns the direct URL inline (.m3u8 => hls, else mp4).
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - Actors/trailer/score/duration/recommendations from load(): LoadResult
 //   has no such fields, dropped.
-// - The hardcoded `_footballia_session` Cookie from Kotlin load() is kept
-//   verbatim; it is an expiring session credential and may stop working.
 // - TS getMainPage(page?) flattens the first enabled category only; the
-//   Kotlin plugin-gated category list (FootballiaPlugin, not in snapshot)
-//   is replaced with the static default category set.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
@@ -31,7 +22,6 @@ const TIMEOUT = 10000;
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0';
 
-// Hardcoded session cookie carried over from the Kotlin source. Expiring
 // credential — the site may reject it at any time (then load() fails).
 const SESSION_COOKIE =
   'request_method=POST; _footballia_session=SWdnUGxYRlFvNVRWb2VFS0pac2gyRVY4VDBEZ1VzbExOZ1hYbXdYeUdYQ1lBUmFmSzNEZG1rSFhQM3NyVFFyYVNsRDY5VEROSTdNLzVaN3dyekMxQkZJWUZhaFErNXJTWE1CcEpLaERrMUgxcThvdmkwREIzRGZXNE5RVGZkeHNMdE9vSERBUHRpWDluOW9IT29jaXFIbmMxZ2VGSER6NFFVMWxWNmNKeW5mVDlDeitCaS92NDA3UmI0OVpSR1dtUlBWNVJnNUQzMm9Bc0wyeGZCcnlKeG9FekxqZ1ppbmVRMFpnTTVSdVNEOGxPc2xpWE5wMVYyR1E3TlZReEZ4VEZhZDhheVB0WWk3cTh4MHFxdHJLQUNoTFZrQnQ5T3NIK2FBdzUrMjk5ejZoVzE2cWpOejFwWS9vcUtWcXAxeGNZVG9GVWgvaHFaL3puM2VQVGc5L0dJOVhFM3kzTUNNaUxVOTk0TUVUQy9oRW1GTG1BUUNPT1BveE1HNWlsczFjQkthL0FjUEE2L243QkNFVXl3TGdOdz09LS04Ui9hVThzeVZKVUY0VDF1Uk5CU1FnPT0%3D--c8c42649118bbd95d55667e5f813d54d7815a680';

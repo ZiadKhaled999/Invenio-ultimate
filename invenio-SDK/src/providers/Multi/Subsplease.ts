@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Subsplease.kt
-// (class Subsplease, display name "Subsplease").
 //
 // Faithfully ported: getMainPage (/api/?f=latest schedule map), search
 // (/api/?f=search), load (show page sid => /api/?f=show episode map with
@@ -7,11 +5,6 @@
 // magnet} entries).
 //
 // Port-arounds:
-// - Kotlin emits ExtractorLinkType.MAGNET links; TS StreamResult.type is
-//   'hls' | 'mp4' only, so magnet URIs CANNOT be represented. They are
-//   skipped with console.warn. Consequently loadLinks() returns [] until
-//   the SDK gains a magnet/torrent stream type — documented, not hidden.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - otherName/score/year from load(): LoadResult has no such fields,
 //   dropped.
 

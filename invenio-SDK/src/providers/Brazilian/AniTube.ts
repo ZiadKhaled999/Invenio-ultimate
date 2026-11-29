@@ -1,14 +1,5 @@
-// Port of kotlin-source/Brazilian/Anitube.kt (class AniTube, display "AniTube").
 //
 // Notes / deliberate deviations:
-// - Kotlin mainPageOf returns ~37 sections (latest episodes, popular, recent,
-//   plus genre tabs). The TS ProviderScraper.getMainPage(page?) takes no section
-//   argument, so the default homepage is fetched and all .aniItem/.epiItem cards
-//   are flattened into a single MediaResult[] (deduplicated by URL).
-// - Kotlin AniTubeVideoExtractor (used by loadLinks) is a closed-source extractor;
-//   loadLinks() ports around it: the episode/video page is fetched and any iframe
-//   embeds or inline .m3u8/.mp4 URLs are collected, embed URLs are routed through
-//   extractStream(), and UnsupportedHostError is caught with console.warn + skip.
 // - Score, ShowStatus, tags have no TS equivalents in LoadResult and are dropped.
 
 import axios from 'axios';

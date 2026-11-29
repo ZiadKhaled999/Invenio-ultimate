@@ -1,7 +1,4 @@
-// YouTube provider — ported from kotlin-source/English/YoutubeProvider.kt (class YoutubeProvider).
-//
-// Port-around note: the Kotlin source is built entirely on Android-only APIs that
-// cannot be ported to dependency-free TypeScript:
+// Android-only APIs cannot be ported to dependency-free TypeScript:
 //   - NewPipe extractor (ServiceList.YouTube search/kiosk/stream/channel/playlist
 //     extractors, StreamInfo) for search, trending, video/channel/playlist metadata.
 //   - Cloudstream's loadExtractor (Yextractor) for resolving YouTube formats.
@@ -17,15 +14,6 @@
 //                    prefer 22 (mp4 720p), then 18 (mp4 360p), then any other
 //                    progressive format with a plain url, then the HLS manifest.
 // Limitations (kept dependency-free on purpose):
-//   - Innertube continuation tokens (Kotlin pageCache/searchPageCache) are not
-//     portable without an API key, so search/getMainPage with page > 1 return [].
-//   - Channel/playlist loads only include the first HTML page of videos (~30 items);
-//     Kotlin fetched up to 5 pages via NewPipe.
-//   - Signature-ciphered formats (signatureCipher, no plain url) are skipped —
-//     deciphering needs the player JS. If only ciphered formats exist, loadLinks
-//     falls back to the HLS manifest and throws if that is absent too.
-//   - LoadResult has no actors/tags/duration fields, so uploader/tags/duration
-//     from loadVideo/loadChannel/loadPlaylist are intentionally dropped.
 import axios from 'axios';
 import type {
   Episode,
@@ -163,7 +151,6 @@ function pushVideoResult(out: MediaResult[], seen: Set<string>, videoId: string,
 
 /**
  * Collect video/channel/playlist renderers from a ytInitialData tree.
- * Mirrors Kotlin InfoItem.toSearchResponse: everything maps to 'Others'.
  */
 function collectSearchItems(root: unknown, limit = 40): MediaResult[] {
   const out: MediaResult[] = [];
@@ -291,7 +278,6 @@ function parseCaptions(playerResponse: JsonObject): Subtitle[] {
 
 type YouTubeUrlType = 'Video' | 'Channel' | 'Playlist' | 'Unknown';
 
-/** Mirrors Kotlin getUrlType branch order (watch URLs win over playlist URLs). */
 function getUrlType(url: string): YouTubeUrlType {
   if (url.includes('/watch?v=') || url.includes('youtu.be/')) return 'Video';
   if (url.includes('/channel/') || url.includes('/@') || url.includes('/c/')) return 'Channel';
@@ -325,7 +311,6 @@ async function loadVideo(url: string): Promise<LoadResult> {
 }
 
 async function loadChannel(url: string): Promise<LoadResult> {
-  // Kotlin opens the channel's videos tab; try the URL as-is first, then /videos.
   const candidates = url.includes('/videos') ? [url] : [url, url.replace(/\/$/, '') + '/videos'];
   let initialData: unknown | null = null;
   let usedUrl = url;
@@ -400,7 +385,6 @@ async function load(url: string): Promise<LoadResult> {
 }
 
 async function search(query: string, page = 1): Promise<MediaResult[]> {
-  // Search continuations need Innertube tokens (Kotlin searchPageCache) — not portable.
   if (page > 1) return [];
   const res = await axios.get<string>(MAIN_URL + '/results', {
     params: { search_query: query },
@@ -413,7 +397,6 @@ async function search(query: string, page = 1): Promise<MediaResult[]> {
 }
 
 async function getMainPage(page = 1): Promise<MediaResult[]> {
-  // Kiosk continuations need Innertube tokens (Kotlin pageCache) — not portable.
   if (page > 1) return [];
   try {
     const res = await axios.get<string>(MAIN_URL + '/feed/trending', { headers: HEADERS, timeout: TIMEOUT });

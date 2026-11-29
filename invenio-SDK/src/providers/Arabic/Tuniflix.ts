@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/tuniflix.kt
-// (class Tuniflix, display name "Tuni flix").
 //
 // Faithfully ported: getMainPage (5 paged sections), search (/?s=),
 // load (SeasonBx seasons + TPTblCn rows, movie fallback), loadLinks
@@ -10,7 +8,6 @@
 // - The custom SmartPlayer AES-CBC extractor (javax.crypto, IV
 //   brute-force over api/v1/video) is Android-crypto-specific and NOT
 //   ported; #/id= embeds fall through to extractStream with warn+skip.
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - Tags/year from load(): year kept, tags dropped (no LoadResult field).
 
 import axios from 'axios';

@@ -1,16 +1,7 @@
-// Port of kotlin-source/Brazilian/AnimeFire.kt (class AnimeFire, display "AnimeFire").
 //
 // Notes / deliberate deviations:
-// - Kotlin mainPageOf returns ~37 sections (fixed + 8 random genre tabs). The TS
-//   ProviderScraper.getMainPage(page?) takes no section argument, so the default
-//   "Lançamentos" section is fetched and all article/a[href] cards are flattened.
-// - Kotlin AnimeFireVideoExtractor (used by loadLinks) is a closed-source extractor;
-//   loadLinks() ports around it: the video page HTML is fetched and iframe embeds
-//   or inline .m3u8/.mp4 URLs are collected, embed URLs routed through extractStream(),
-//   UnsupportedHostError caught with console.warn + skip.
 // - DubStatus, Score, ShowStatus, tags have no TS equivalents in LoadResult and are
 //   dropped; quality inferred from URL labels.
-// - Kotlin loadingMutex (coroutine Mutex) is not needed in async/await TS.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

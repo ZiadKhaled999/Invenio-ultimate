@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Akwam.kt
-// (class Akwam, display name "Akwam").
 //
 // Faithfully ported: poster-in-URL (#fragment) trick, getMainPage category
 // sections, search (/search?q=), load (season buttons + per-season episode
@@ -7,11 +5,6 @@
 // watch link -> source[src] direct URLs).
 //
 // Port-arounds:
-// - Kotlin newAnimeSearchResponse for main cards => TS type inferred from
-//   URL (/series/ => TvSeries, /anime/ => Anime, else Movie).
-// - Kotlin mutates mainUrl on redirect; TS keeps the MAIN_URL constant.
-// - Kotlin amap() fan-out => Promise.allSettled for sections, sequential
-//   for seasons/episodes.
 // - Score/recommendations/backgroundPoster from load(): LoadResult has no
 //   such fields, dropped.
 

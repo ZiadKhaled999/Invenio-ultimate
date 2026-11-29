@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/shahidwbas.kt
-// (class ShahidWBasProvider, display name "ShahidWBas").
 //
 // Faithfully ported: getMainPage (index.php latest + featured category
 // rows), search (ajax-search.php POST with queryString), load (SeasonsBox
@@ -8,7 +6,6 @@
 // else extractStream).
 //
 // Port-arounds:
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - android.util.Base64 not needed (no base64 in this provider).
 // - Tags from load(): LoadResult has no such field, dropped.
 

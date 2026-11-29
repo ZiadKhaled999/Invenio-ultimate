@@ -1,19 +1,11 @@
-// Port of kotlin-source/German/Serienstream.kt
-// (class Serienstream, display name "Serienstream").
 //
 // Faithfully ported: getMainPage (beliebte-serien sections), search
 // (suche?term=...), load (show header metadata + per-season episode rows with
 // the onclick-parsed episode links), and loadLinks which follows each
 // data-play-url redirect and routes the final URL through extractStream() —
-// the TS equivalent of Kotlin loadExtractor() — with the
 // "<provider> [<language>]" name override.
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) is ported as a sequential for-loop; the
-//   per-host try/catch with warn + continue matches the required
-//   loadExtractor -> extractStream port shape.
-// - The redirect target is read from axios' final responseUrl (the Kotlin
-//   app.get(...).url); falls back to the original URL when unavailable.
 // - trailer/actors/genres from load(): LoadResult has no such fields, dropped.
 
 import axios from 'axios';
@@ -61,7 +53,6 @@ async function fetchHtml(url: string, referer?: string): Promise<string> {
   return typeof res.data === 'string' ? res.data : String(res.data ?? '');
 }
 
-/** Final URL after redirects (Kotlin's `app.get(url).url`). */
 async function followRedirect(url: string, referer?: string): Promise<string> {
   try {
     const res = await axios.get<string>(url, {
@@ -153,7 +144,6 @@ async function load(url: string): Promise<LoadResult> {
     let seasonEpisodeFallback = 1;
     seasonDoc('.episode-section .episode-row').each((_, row) => {
       const rowEl = seasonDoc(row);
-      // Port of the Kotlin onclick parse: substringAfter("=").trim('\'').
       const onclick = rowEl.attr('onclick') ?? '';
       const episodeLink = onclick.substring(onclick.indexOf('=') + 1).replace(/^'+|'+$/g, '');
       if (!episodeLink) return;
@@ -202,7 +192,6 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
 
     const redirectedStreamUrl = await followRedirect(streamUrl, data);
 
-    // Port of Kotlin loadExtractor(redirectedStreamUrl, data, ...): route
     // through the generic extractor, rename, and skip unsupported hosts.
     try {
       const extracted = await extractStream(redirectedStreamUrl, data);

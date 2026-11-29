@@ -50,7 +50,7 @@ afterAll(() => {
 });
 
 describe('okruScraper', () => {
-  it('has the Kotlin class id, ru language and Movie/TvSeries types', () => {
+  it('has the expected class id, ru language and Movie/TvSeries types', () => {
     expect(okruScraper.id).toBe('OKRU');
     expect(okruScraper.language).toBe('ru');
     expect(okruScraper.types).toEqual(['Movie', 'TvSeries']);

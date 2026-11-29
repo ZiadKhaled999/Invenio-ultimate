@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/YoTurkish.kt
-// (class YoTurkish, display name "YoTurkish").
 //
 // Faithfully ported: getMainPage (genre/series sections, paginated,
 // div.item.tooltipstered cards), search (/?s= query, paginated),
@@ -10,12 +8,6 @@
 // routed through extractStream).
 //
 // Port-arounds:
-// - Kotlin loadLinks() drives an Android WebViewResolver (JS tab-clicking,
-//   XHR interception, yoturkish_dl proxy round-trip). WebView has no TS/Node
-//   equivalent; ported as a static-HTML harvest of the episode page (iframes
-//   + raw .m3u8/sora URLs). The yoturkish_dl proxy round-trip is dropped.
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
 // - Score/actors/trailer/duration/recommendations from load(): LoadResult
 //   has no such fields, dropped.
 // - TS getMainPage(page?) flattens all genre sections sequentially.
@@ -36,7 +28,6 @@ const HEADERS = {
   'User-Agent': UA,
 };
 
-// Mirrors Kotlin `mainPageOf(...)`.
 const SECTIONS: string[] = [
   `${MAIN_URL}/series/`,
   `${MAIN_URL}/genre/adventure/`,

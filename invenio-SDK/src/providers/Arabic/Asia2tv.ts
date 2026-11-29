@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Asia2tv.kt
-// (class Asia2tvProvider, display name "Asia2TV 2").
 //
 // Faithfully ported: getMainPage (5 category sections), search (/?s=),
 // load (h1 title + loop-episode reversed grid), loadLinks (watching/
@@ -7,9 +5,6 @@
 // extractStream).
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) => TS sequential for-loop with try/catch.
-// - Kotlin newMovieSearchResponse type heuristic kept (/asian-movies/ =>
-//   Movie else TvSeries).
 // - tags/year/recommendations from load(): LoadResult has no such fields,
 //   dropped (poster/plot kept).
 

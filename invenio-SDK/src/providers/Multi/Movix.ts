@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Movix.kt
-// (class Movix, display name "Movix").
 //
 // Faithfully ported: TMDB-backed getMainPage (default "Nouveaux Films"
 // section), search (/search/multi, persons skipped), load (movie/tv details
@@ -10,20 +8,12 @@
 // passthrough).
 //
 // Port-arounds / blockers:
-// - CANDIDATE-BLOCKED (dynamic domain): Kotlin resolves mainUrl at runtime
-//   via MovixHelper.updatemainurl(), which is NOT in this repo snapshot, and
-//   no static fallback appears in the file. MAIN_URL defaults to the
-//   MOVIX_URL env var with an RFC-2606 placeholder fallback; the api.*
-//   backend and every loadLinks endpoint derive from it, so plain requests
-//   fail until a real domain is configured.
 // - CANDIDATE-BLOCKED (TMDB key): tmdbbase/tmdbkey/tmdblang are package-level
 //   vals outside the snapshot. The port uses the public TMDB API
 //   (https://api.themoviedb.org/3, language fr-FR) with the TMDB_API_KEY env
 //   var and throws an informative error when unset — search/load/getMainPage
 //   cannot run without a key.
 // - MovixSettings (main-page categories) is not in the snapshot, so
-//   getMainPage always uses the Kotlin empty-settings fallback
-//   "movie/now_playing" -> "Nouveaux Films".
 // - MovixLive (getMainPageLive/loadLive/loadLiveLinks) is not in the
 //   snapshot: livetv/catalog/* main-page sections and /live/* load/loadLinks
 //   return [] (with console.warn) instead of live streams.
@@ -35,8 +25,6 @@
 //   instead scanned generically: inline .m3u8/.mp4 URLs resolve directly,
 //   other http(s) URLs route best-effort through extractStream() with warn +
 //   skip on UnsupportedHostError.
-// - Kotlin amap/async fan-out => TS sequential for-loop with per-endpoint
-//   try/catch (a single dead endpoint never aborts the rest).
 // - Score/actors/trailer/tags/recommendations/showStatus from load(): the TS
 //   LoadResult has no such fields, dropped. TvType.Live maps to 'Live'.
 
@@ -77,7 +65,7 @@ function apiHeaders(): Record<string, string> {
 function tmdbKey(): string {
   const key = process.env['TMDB_API_KEY'] ?? '';
   if (!key) {
-    throw new Error(`[${PROVIDER_ID}] missing TMDB API key: set TMDB_API_KEY (Kotlin: tmdbkey)`);
+    throw new Error(`[${PROVIDER_ID}] missing TMDB API key: set TMDB_API_KEY`);
   }
   return key;
 }
@@ -166,7 +154,6 @@ async function tmdbGet<T>(url: string): Promise<T> {
   return res.data;
 }
 
-// Mirrors the Kotlin empty-settings fallback; MovixSettings is out of snapshot.
 async function getMainPage(page = 1): Promise<MediaResult[]> {
   const d = 'movie/now_playing';
   const key = tmdbKey();
@@ -348,7 +335,6 @@ async function loadLinks(data: string, season?: number, episode?: number): Promi
     const detail = await tmdbGet<TmdbDetailResponse>(`${TMDB_BASE}/${type}/${id}?api_key=${tmdbKey()}`);
     if (detail.imdb_id) imdbId = detail.imdb_id;
   } catch {
-    // Keep numeric TMDB id; mirrors Kotlin falling back to `id`.
   }
 
   const movieRequests: Array<[string, string]> =

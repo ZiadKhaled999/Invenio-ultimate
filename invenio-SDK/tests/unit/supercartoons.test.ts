@@ -39,7 +39,7 @@ afterAll(() => {
 });
 
 describe('superCartoonsScraper', () => {
-  it('has the Kotlin class id, en language and Others type', () => {
+  it('has the expected class id, en language and Others type', () => {
     expect(superCartoonsScraper.id).toBe('SuperCartoons');
     expect(superCartoonsScraper.language).toBe('en');
     expect(superCartoonsScraper.types).toEqual(['Others']);

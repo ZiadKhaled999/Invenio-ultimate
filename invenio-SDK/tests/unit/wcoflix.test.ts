@@ -42,7 +42,7 @@ afterAll(() => {
 });
 
 describe('wcoflixScraper', () => {
-  it('has the Kotlin class id, en language and Anime/Others types', () => {
+  it('has the expected class id, en language and Anime/Others types', () => {
     expect(wcoflixScraper.id).toBe('Wcoflix');
     expect(wcoflixScraper.language).toBe('en');
     expect(wcoflixScraper.types).toEqual(['Anime', 'Others']);

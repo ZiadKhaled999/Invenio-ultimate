@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Flixlatam.kt
-// (class Flixlatam, display name "FlixLatam").
 //
 // Faithfully ported: getMainPage (article.item cards, /series|/animes →
 // TvSeries else Movie, ?page= pagination), search (/search?s=,
@@ -11,13 +9,6 @@
 // domain rewrites → extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
-// - Kotlin solvePow (SHA-256) + decryptAES (AES/CBC/PKCS5Padding, android
-//   Base64) => node:crypto createHash/createDecipheriv + Buffer base64.
-// - Kotlin dynamicCookies (OkHttp cookie jar) => module-level record built
-//   from axios `set-cookie` response headers, sent as Cookie header.
 // - DubStatus/Score/tags/trailer/recommendations/duration from load():
 //   LoadResult has no such fields, dropped.
 // - TS getMainPage(page?) flattens the "Películas" section only

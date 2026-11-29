@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/CinemanaProvider.kt
-// (class Cinemana, display name "Shabakaty Cinemana (🇮🇶)").
 //
 // Faithfully ported: JSON Android API (videoGroups home, newlyVideosItems
 // + video/V/2 listings, AdvancedSearch movies+series interleave with
@@ -7,12 +5,8 @@
 // links + translations subtitles).
 //
 // Port-arounds:
-// - Kotlin Context/SharedPreferences-gated home sections (banner, dynamic
-//   home, 25 static categories) have no TS equivalent; getMainPage
-//   flattens the "newly added" feed (page-indexed).
 // - Score/rate/likes/actors/recommendations from load(): LoadResult has
 //   no such fields, dropped (year/plot/poster kept).
-// - Kotlin Log lines, dropped (console.warn kept for skips).
 
 import axios from 'axios';
 import type { LoadResult, MediaResult, ProviderScraper, StreamResult, Subtitle } from '../../types/index.js';

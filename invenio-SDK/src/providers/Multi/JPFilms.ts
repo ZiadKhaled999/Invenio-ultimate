@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/JPFilms.kt
-// (class JPFilms, display name "JPFilms").
 //
 // Faithfully ported: getMainPage (movies/tv-series sections with sort
 // variants, article.group cards), search (/search?q= with page support),
@@ -10,15 +8,12 @@
 // sources API file field => baseFile/index.json direct M3U8 link).
 //
 // Port-arounds:
-// - No loadExtractor usage in Kotlin loadLinks: the stream URL is returned
-//   directly as an M3U8 ExtractorLink, so no extractStream routing here.
 // - Score/actors/tags/recommendations from load(): LoadResult has no such
 //   fields, dropped.
 // - Jsoup :matches()/:contains() selectors replaced with plain cheerio
 //   selectors + regex filtering.
 // - TS getMainPage(page?) flattens the first mainPage section (movies latest)
 //   only; section navigation has no TS equivalent.
-// - Series episodes default to season 1 (Kotlin newEpisode sets episode only).
 // - CF-protected site (confirmed Cloudflare JS challenge 2026-10-07):
 //   requiresCloudflare: true, all GETs go through cfFetch from
 //   src/cloudflare/fetch.js instead of axios.get.

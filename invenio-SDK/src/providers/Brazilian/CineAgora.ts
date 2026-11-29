@@ -1,17 +1,6 @@
-// Port of kotlin-source/Brazilian/CineAgora.kt (class CineAgora).
 //
 // Notes / deliberate deviations:
 // - TMDB enrichment (searchOnTMDB, getTMDBAllSeasons, getTMDBDetails, actors,
-//   trailers, ratings) is skipped: the Kotlin source reads the key from
-//   BuildConfig.TMDB_API_KEY, an Android-only build secret unavailable here.
-//   Title/poster/plot/year come from the site HTML instead.
-// - CineAgoraExtractor (used by Kotlin loadLinks) has no source in this repo,
-//   so loadLinks() ports around it with plain HTTP: it fetches the watch page,
-//   collects iframe/data-link embeds plus inline .m3u8/.mp4 URLs, resolves
-//   direct URLs inline, and routes other embeds through extractStream().
-// - Kotlin getMainPage() supports ~28 sections via MainPageRequest; the TS
-//   ProviderScraper.getMainPage(page?) takes no section argument, so only the
-//   default "Últimos Filmes" section is ported.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

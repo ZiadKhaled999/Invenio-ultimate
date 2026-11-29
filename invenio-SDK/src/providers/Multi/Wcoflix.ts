@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Wcoflix.kt
-// (class Wcoflix, display name "WCoflix").
 //
 // Faithfully ported: getMainPage (recent-release sidebar ul.items li
 // cards per #cartoon/#dubbed/#subbed/#movies category, Movie vs TvSeries
@@ -13,11 +11,6 @@
 // extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url,
-//   referer); unsupported hosts are caught, warned, and skipped (returns []).
-// - Kotlin newAnimeLoadResponse with DubStatus Subbed/Dubbed episode map
-//   => TS flat episodes[] (LoadResult has no dub-status split); subbed
-//   episodes come first, then dubbed.
 // - TvType.Cartoon => 'Others' mapped per-episode card? No — TS types are
 //   provider-level: supportedTypes {Anime, Cartoon} => ['Anime', 'Others'].
 // - Tags from load(): LoadResult has no such field, dropped.

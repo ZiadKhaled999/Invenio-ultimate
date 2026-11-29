@@ -1,14 +1,9 @@
-// Port of kotlin-source/German/WeltDe.kt
-// (class WeltDe, display name "Welt").
 //
 // Faithfully ported: getMainPage (reportage categories), search (site search
 // API), load (article detail with no-script video sources), and loadLinks
 // which constructs StreamResults directly from video source URLs.
 //
 // Port-arounds:
-// - Kotlin newExtractorLink => TS StreamResult with type inferred from source.
-// - Kotlin fixUrl => TS resolveUrl.
-// - Kotlin runCatching => TS try/catch for related videos.
 // - tags/actors/recommendations from load(): LoadResult has no such fields,
 //   dropped.
 
@@ -102,7 +97,6 @@ async function fetchHtml(url: string, referer?: string): Promise<string> {
   return typeof res.data === 'string' ? res.data : String(res.data ?? '');
 }
 
-// mainPageOf categories from the Kotlin source.
 const MAIN_PAGE_CATEGORIES = [
   'reportage',
   'dokumentation',
@@ -180,7 +174,6 @@ async function search(query: string, page = 1): Promise<MediaResult[]> {
 
 function extractYear(dateStr: string | undefined): number | undefined {
   if (!dateStr) return undefined;
-  // Kotlin reverses the string and takes digits after the last non-digit,
   // then reverses back. Equivalent to extracting the year.
   const reversed = dateStr.split('').reverse().join('');
   const match = reversed.match(/^\D*(\d{4})/);

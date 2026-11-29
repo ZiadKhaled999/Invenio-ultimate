@@ -52,7 +52,7 @@ afterAll(() => {
 });
 
 describe('sokujaScraper', () => {
-  it('has the Kotlin class id, id language and Anime type', () => {
+  it('has the expected class id, id language and Anime type', () => {
     expect(sokujaScraper.id).toBe('Sokuja');
     expect(sokujaScraper.language).toBe('id');
     expect(sokujaScraper.types).toEqual(['Anime']);

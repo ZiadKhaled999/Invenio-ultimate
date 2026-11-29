@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/GnulaHD.kt
-// (class GnulaHD, display name "GnulaHD").
 //
 // Faithfully ported: getMainPage (gnrd-grid/gnrd-card sections), search
 // (wp-json/gnrd/v1/search JSON), load (gnrd-fi-* metadata, anime/series
@@ -11,9 +9,6 @@
 // with key [103,78,55,100]).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin amap() => TS sequential for-loop with try/catch.
 // - loadCustomExtractor source/name relabel ("source - label") has no TS
 //   equivalent; StreamResult.provider is forced to this scraper id.
 // - Score/actors/tags/trailer/recommendations/DubStatus from load():
@@ -24,7 +19,6 @@
 //   only; section navigation has no TS equivalent.
 // - Series loadLinks(data, season?, episode?): when season/episode are given
 //   and data is the series page URL, the matching episode anchor is resolved
-//   first (Kotlin passes per-episode linkData directly via newEpisode).
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

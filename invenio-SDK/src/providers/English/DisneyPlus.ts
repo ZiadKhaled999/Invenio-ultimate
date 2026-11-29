@@ -1,9 +1,7 @@
-// Port of kotlin-source/English/DisneyPlusProvider.kt (DisneyPlusProvider, "Disney Plus").
 // NetMirror-style "hs" JSON backend (same family as HotStarMirrorProvider: the
 // mobile/{hs/}search,post,episodes.php endpoints; Disney uses the `ott=dp`
 // cookie where Hotstar uses `ott=hs`).
 //
-// LIVE-FIX (2026-10-06): the Kotlin source uses `/mobile/hs/search.php`,
 // `/mobile/hs/episodes.php`, and `/mobile/hs/post.php`, but the upstream
 // server has deprecated the `hs/` sub-path — `/mobile/hs/search.php` returns
 // `{"error":"Enter Some Words to Search"}` for all queries, while
@@ -25,17 +23,10 @@
 //   jar (axios has no cookie jar). A real Cloudflare challenge cannot be
 //   solved here, so requests proceed best-effort with collected cookies.
 // - resolveApiUrl()/buildNewTvHeaders()/checknewtv.php handshake: replaced by
-//   probing /newtv/player.php directly on the mirror hosts named in the Kotlin
-//   source (net52/net22/net27) with plain JSON headers; first host with a
-//   non-empty video_link wins.
 // - getVideoInterceptor() (OkHttp-only): replaced by attaching
 //   Referer/Origin/Cookie headers directly to every StreamResult.
 // - convertRuntimeToMinutes(), Score/actors/tags/duration/contentRating from load(): LoadResult has no
 //   such fields, so they are dropped.
-// - Kotlin passes the series Id-JSON `url` straight into
-//   episodes.php?series=...; mirrored exactly (the backend keys off `s`).
-// - The Kotlin never calls loadExtractor — all links are direct .m3u8/.mp4
-//   URLs — so extractStream is intentionally not used here.
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import type { Episode, LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';
@@ -169,7 +160,6 @@ function unixTime(): string {
   return Math.floor(Date.now() / 1000).toString();
 }
 
-/** Parses Kotlin "S2"/"E12" markers into numbers (0 when absent/unparseable). */
 function parsePrefixed(value: string | number | null | undefined, prefix: string): number {
   if (value === undefined || value === null) return 0;
   const n = parseInt(String(value).replace(prefix, ''), 10);
@@ -257,7 +247,7 @@ async function getEpisodes(
     }
     if ((res.data?.nextPageShow ?? 0) === 0) break;
     pg += 1;
-    if (pg > 100) break; // Safety guard; Kotlin loops until nextPageShow == 0.
+    if (pg > 100) break; // Safety guard against runaway pagination.
   }
   return { episodes, refs };
 }
@@ -309,13 +299,12 @@ async function load(url: string): Promise<LoadResult> {
   }
 
   if ((data.nextPageShow ?? 0) === 1 && data.nextPageSeason !== undefined && data.nextPageSeason !== null) {
-    // Mirrors Kotlin: the raw load() url (Id JSON) is forwarded as `series`.
     const extra = await getEpisodes(title, url, String(data.nextPageSeason), 2);
     episodes.push(...extra.episodes);
     refs.push(...extra.refs);
   }
 
-  const seasons = (data.season ?? []).slice(0, -1); // dropLast(1), mirrors Kotlin.
+  const seasons = (data.season ?? []).slice(0, -1); // Drop the final placeholder entry.
   for (const s of seasons) {
     const extra = await getEpisodes(title, url, String(s.id), 1);
     episodes.push(...extra.episodes);

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Shahid4u.kt
-// (class Shahid4u, display name "Shahid4u").
 //
 // Faithfully ported: getMainPage (slider + 4 category sections with
 // pagination), search (/search?s=), load (season pages with الموسم
@@ -10,7 +8,6 @@
 // Port-arounds:
 // - CloudflareKiller + cfInterceptor => plain axios with browser headers;
 //   no cookie-jar or retry-delay logic (Node test env has no CF challenge).
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - encodeUri (non-ASCII percent-encoding) => encodeURI.
 // - posterHeaders/canary rank>=900000 filter kept; transparent-pixel
 //   fallback poster dropped (poster left undefined when missing).

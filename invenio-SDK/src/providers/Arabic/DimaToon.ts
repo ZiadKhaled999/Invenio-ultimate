@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/dt.kt
-// (class DimaToonProvider, display name "Dima Toon").
 //
 // Faithfully ported: getMainPage (recent series + recent episodes),
 // search (WordPress ?s= grid), load (cartoon-episode movie vs series

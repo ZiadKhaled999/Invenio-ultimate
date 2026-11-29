@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/FullRaces.kt
-// (class FullRaces, display name "FullRaces").
 //
 // Faithfully ported: getMainPage (div.short_item cards), search
 // (/search/?q= div.statvidp rows, content-policy-dcma excluded), load
@@ -9,9 +7,6 @@
 // builder, and the ok.ru branch.
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - Dedicated OkRuExtractor has no TS equivalent: ok.ru URLs are routed
 //   through extractStream() like any other host (warn + skip when
 //   unsupported).

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Animerco.kt
-// (class animerco, display name "Animerco").
 //
 // Faithfully ported: dynamic main-URL resolution (GET gat.animerco.org
 // final-URL), getMainPage (featured + 3 media sections), search (?s=
@@ -9,8 +7,6 @@
 // base64 / gdrive direct / extractStream routing).
 //
 // Port-arounds:
-// - Kotlin CloudflareKiller + Semaphore(12)/Channel fan-out => plain
-//   axios + sequential for-loop (no concurrency limiter needed).
 // - Videa/MailRu/EarnVids dedicated extractors => extractStream with
 //   warn+skip (no per-host extractor classes in TS).
 // - Score/tags from load(): LoadResult has no such fields, dropped.

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Egydead/egydeadProvider.kt
-// (class EgyDead, display name "Egydead").
 //
 // CF PILOT provider: requiresCloudflare: true, all GETs go through
 // src/cloudflare/cfFetch(). This is the pilot for Batch E — if the live
@@ -13,17 +11,6 @@
 // [data-link] + player/embed anchors, each routed through extractStream()).
 //
 // Port-arounds:
-// - Kotlin CloudflareSolver (Android WebView + CookieManager cookie hunter)
-//   is Android-specific and NOT ported; TS uses the shared cfFetch() layer
-//   (camoufox-js solve once on 403/503/429, cf_clearance cookie cached +
-//   retried). Kotlin httpGet/httpPost CF retry => cfFetch for GET.
-// - Kotlin mainUrl domain-update on solver redirect is NOT ported; the
-//   solver finalUrl stays internal to cfFetch, so MAIN_URL is a const.
-// - Kotlin httpPost CF retry => TS plain axios.post; on failure falls back
-//   to a cfFetch GET (mirrors Kotlin's own GET fallback).
-// - Kotlin coroutineScope/Semaphore(8) fan-out => TS sequential for-loop.
-// - Kotlin select("li, a") double-matches nested li>a items; TS dedupes
-//   episode candidates by href.
 // - ExternalEarnVidsExtractor (closed, not in snapshot) => dropped; the
 //   generic extractStream() path still runs, custom path warns + skips.
 // - addScore/tags/posterHeaders/recommendations from load(): LoadResult has
@@ -180,7 +167,6 @@ async function load(url: string): Promise<LoadResult> {
   const plot = $('div.singleStory').first().text().trim() || undefined;
 
   // Movie collection: div.salery-list ul of movie items => series of movies.
-  // Port-around: Kotlin required "/film/" in item hrefs, but the live site
   // dropped the /film/ URL scheme (slugs are now extension-less). Accept
   // same-host hrefs that are not season/episode/list pages instead.
   const NON_MOVIE_HREFS = ['/season/', '/episode/', '/serie/', '/assembly/', '/page/'];
@@ -347,7 +333,6 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
     ? data
     : `${data}${data.includes('?') ? '&' : '?'}view=watch`;
 
-  // Warm-up request (ignored on failure, mirrors Kotlin).
   try {
     await fetchHtml(originalUrl, originalUrl);
   } catch {

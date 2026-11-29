@@ -1,6 +1,4 @@
-// Port of kotlin-source/English/HotStarMirrorProvider.kt (class HotStarMirrorProvider, display name "Hotstar").
 //
-// LIVE-FIX (2026-10-06): the Kotlin source uses `/mobile/hs/search.php`,
 // `/mobile/hs/episodes.php`, and `/mobile/hs/post.php`, but the upstream
 // server has deprecated the `hs/` sub-path — `/mobile/hs/search.php` returns
 // `{"error":"Enter Some Words to Search"}` for all queries, while
@@ -29,9 +27,6 @@
 // - convertRuntimeToMinutes()/Score/actors/tags/year: LoadResult has no fields for
 //   them, so they are dropped; only plot -> description is carried over.
 // - getMainPage(): ported, but the TS ProviderScraper interface returns a flat
-//   MediaResult[] so the Kotlin home-page sections are flattened (titles dropped).
-// - Kotlin load() passes its own `url` payload as the `series` query param to
-//   episodes.php (upstream quirk); mirrored faithfully here.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
@@ -157,7 +152,6 @@ async function ensureCookie(): Promise<void> {
   }
 }
 
-/** First integer found in a prefixed Kotlin value such as "E12", "S2" or "45m". */
 function digits(value: string | undefined): number | undefined {
   const m = value?.match(/\d+/);
   return m ? parseInt(m[0], 10) : undefined;

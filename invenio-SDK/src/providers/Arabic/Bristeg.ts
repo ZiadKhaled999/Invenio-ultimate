@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/bristegProvider.kt
-// (class BrstejProvider, display name "bristege").
 //
 // Faithfully ported: getMainPage (5 PHP category sections), search
 // (/search.php?keywords=), load (SeasonsBox season/episode grid),
@@ -7,7 +5,6 @@
 // Playerholder iframe, direct file/src regex, else extractStream).
 //
 // Port-arounds:
-// - Kotlin amap()/coroutineScope fan-out => TS sequential for-loop.
 // - The custom JsUnpacker (Dean Edwards packer) + jwplayer.setup parse
 //   => direct media-URL regex only; packed embeds fall through to
 //   extractStream instead of a dedicated unpacker.

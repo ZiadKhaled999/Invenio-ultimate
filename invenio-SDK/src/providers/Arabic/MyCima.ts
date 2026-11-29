@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/MyCimaProvider.kt
-// (class MyCimaProvider, display name "MyCima").
 //
 // Faithfully ported: redirect-resolving baseUrl, getMainPage (7 static
 // sections), search (/filtering/?keywords=), load (episode->series
@@ -11,7 +9,6 @@
 // Port-arounds:
 // - Cloudflare WebView bypass (hidden 1x1 WebView + cf_clearance poll)
 //   is Android-specific and NOT ported; plain axios with browser headers.
-// - Kotlin amap()/coroutineScope fan-out => TS sequential for-loop.
 // - CookieManager jar => no cookie persistence (stateless requests).
 // - Score/tags/recommendations from load(): LoadResult has no such
 //   fields, dropped.

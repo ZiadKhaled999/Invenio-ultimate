@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/KinoKing.kt
 // (open class KinoKing, display name "KinoKing").
 //
 // Faithfully ported: getMainPage (series + movies ref sections), search,
@@ -6,13 +5,6 @@
 // the last <script>), and loadLinks which extracts iframe srcs from either
 // the inline HTML or follows the link directly.
 //
-// Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin Score.from => dropped (LoadResult has no score field).
-// - Kotlin addTMDbId => dropped (LoadResult has no such field).
-// - Kotlin addDate => dropped (LoadResult has no date field).
-// - Kotlin Jsoup.parse(iframeCode) => TS cheerio.load(iframeCode).
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

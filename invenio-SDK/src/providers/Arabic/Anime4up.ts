@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Anime4up/anime4up.kt
-// (class Anime4up, display name "Anime4Up").
 //
 // CF provider: requiresCloudflare: true, ALL GETs go through
 // src/cloudflare/cfFetch(). No plain axios GETs anywhere.
@@ -16,30 +14,10 @@
 // routed through extractStream()).
 //
 // Port-arounds:
-// - CloudflareSolver.kt (Android WebView + CookieManager cookie hunter) is
-//   Android-specific and NOT ported; TS uses the shared cfFetch() layer
-//   (camoufox-js solve once on 403/503/429, cf_clearance cookie cached +
-//   retried). Kotlin safeGet/savedCookies header jar => cfFetch cookie layer.
-// - Kotlin mainUrl domain-update on solver redirect is NOT ported; the
-//   solver finalUrl stays internal to cfFetch, so MAIN_URL is a const.
-// - Kotlin coroutineScope/Semaphore(6)/supervisorScope fan-out (watch +
-//   download tasks) => TS sequential for-loop.
-// - Kotlin search interpolates the raw `$query`; TS uses encodeURIComponent.
 // - supportedTypes {Anime, AnimeMovie, OVA} => types ['Anime', 'Movie']
 //   (AnimeMovie -> 'Movie' per the AnimeWitcher precedent, OVA -> 'Anime';
 //   no Torrent in the set, nothing to drop).
-// - Kotlin load() always returns a TvSeries response (even for movies, with
-//   possibly empty episodes); TS returns type 'Movie' with no episodes[] when
-//   .anime-info detects a movie, else 'Anime' with episodes[] (contract
-//   requires episodes[] for series). Kotlin episodes carry no season, so
-//   season is always 1.
-// - Kotlin nullable episode numbers (digits stripped via [^0-9]) => TS 0
-//   fallback (mirrors Kotlin's sortedBy { episode ?: 0 }); Episode.episode
-//   is non-nullable in TS.
-// - Relative hrefs are resolved against the page URL (Kotlin's HTTP client
-//   resolves them implicitly).
 // - tags/posterHeaders from load() have no LoadResult fields, dropped (year
-//   is kept; plot -> description). Kotlin log() debug prints dropped.
 // - Unknown extractor hosts: extractStream() throws UnsupportedHostError =>
 //   console.warn + skip, never crash.
 
@@ -118,7 +96,6 @@ function getImageUrl($: cheerio.CheerioAPI, el: AnyNode): string | undefined {
 async function getMainPage(_page = 1): Promise<MediaResult[]> {
   const $ = cheerio.load(await fetchHtml(MAIN_URL));
   const results: MediaResult[] = [];
-  // Port-around: Kotlin groups cards into HomePageList sections; TS has no
   // section field, so the section name is not read and cards are flattened.
   $('.main-widget').each((_, widget) => {
     $(widget)

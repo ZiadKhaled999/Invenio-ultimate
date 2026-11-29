@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/LayarKaca.kt
-// (class LayarKaca, display name "LayarKaca").
 //
 // Faithfully ported: getMainPage (gallery-grid article cards from
 // /populer + series/genre/country sections), search (gudangvape.com
@@ -13,11 +11,6 @@
 // redirects, then extractStream).
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) => TS sequential for-loop with try/catch.
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin app.post(url, data=map) => axios.post with URLSearchParams
-//   (application/x-www-form-urlencoded).
 // - Score/tags/trailer/recommendations/actors from load(): LoadResult has
 //   no such fields, dropped.
 // - TS getMainPage(page?) flattens the "Popular" (/populer) section only;

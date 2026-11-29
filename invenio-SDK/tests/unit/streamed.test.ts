@@ -96,7 +96,7 @@ afterAll(() => {
 });
 
 describe('streamedScraper', () => {
-  it('has the Kotlin class id, en language and Live type', () => {
+  it('has the expected class id, en language and Live type', () => {
     expect(streamedScraper.id).toBe('Streamed');
     expect(streamedScraper.language).toBe('en');
     expect(streamedScraper.types).toEqual(['Live']);

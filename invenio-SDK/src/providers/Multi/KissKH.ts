@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/KissKH.kt
-// (class KissKH, display name "KissKH").
 //
 // Faithfully ported: getMainPage (/api/DramaList/List sections), search
 // (/api/DramaList/Search), load (/api/DramaList/Drama/{id} with Movie vs
@@ -9,27 +7,14 @@
 // subtitles attached to every stream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
-// - TMDB enrichment in load() (hardcoded api_key in Kotlin, Turkish
-//   overview/backdrop matching) is dropped: LoadResult has no such fields
-//   and secrets must come from process.env. Description/poster come from
-//   the KissKH API directly.
 // - The custom OkHttp getVideoInterceptor (decrypts .txt subtitle bodies
 //   at the HTTP layer) has no axios equivalent: subtitle URLs are passed
 //   through as Subtitle entries unwatched; body decryption is player-side
 //   and out of scope.
 // - settingsForProvider.enableAdult has no TS equivalent: entries whose
 //   label contains "RAW" are always skipped (safest default).
-// - Kotlin M3u8Helper.generateM3u8 (multi-variant expansion) => single
-//   direct hls StreamResult (no variant expansion in TS).
 // - Tags/country/showStatus from load(): LoadResult has no such fields,
 //   dropped. Anime responses map to TS type 'TvSeries' (list-level).
-// - Series episodes carry no season in Kotlin Data: TS uses season 1 with
-//   episode = eps.number (fallback: position). LoadResult.data for series
-//   is a JSON array of episode payloads; loadLinks(data, season?, episode?)
-//   selects by episode number.
 // - BLOCKED (verified 2026-10-07): homepage answers HTTP 200 to Node, but
 //   every /api/* endpoint answers HTTP 451 "Unavailable For Legal Reasons"
 //   (Cloudflare geo-block) to both curl and Node — needs solver/egress
@@ -52,7 +37,6 @@ const PROVIDER_NAME = 'KissKH';
 const MAIN_URL = 'https://kisskh.id';
 const TIMEOUT = 10000;
 
-// Google Apps Script key helpers used by the Kotlin source.
 const KISSKH_API =
   'https://script.google.com/macros/s/AKfycbzn8B31PuDxzaMa9_CQ0VGEDasFqfzI5bXvjaIZH4DM8DNq9q6xj1ALvZNz_JT3jF0suA/exec?id=';
 const KISSKH_SUB =

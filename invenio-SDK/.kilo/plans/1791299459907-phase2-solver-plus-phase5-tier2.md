@@ -35,17 +35,17 @@ end-to-end reference. 12 providers registered in `SCRAPER_REGISTRY`; 281 rows in
 - `export interface SolveResult { cookies: Record<string, string>; finalUrl: string }`.
 - `export interface SolverOptions { headless?: boolean; maxWaitMs?: number; userAgent?: string }`
   (default UA `Mozilla/5.0 (Linux; Android 13; ...) Chrome/137.0.0.0 Mobile Safari/...` — matches
-  the Kotlin `EXACT_USER_AGENT` in `CloudflareSolver.kt`).
+  the reference `EXACT_USER_AGENT` in `CloudflareSolver`).
 - `export class CloudflareSolver` with:
   - `constructor(options?: SolverOptions)`
   - `solve(url: string): Promise<SolveResult>` — launches a **single shared** headless Camoufox
-    browser (lazily, reused across calls), navigates to `url`, and waits until the Kotlin-equivalent
+    browser (lazily, reused across calls), navigates to `url`, and waits until the reference-equivalent
     "ready" condition flips true: page no longer contains `"just a moment"` / `"checking your
     browser"` AND `document.readyState === 'complete'` AND the URL is stable (>1.5s) — mirrors
-    `Elif/CloudflareSolver.kt` lines 167-208. Then reads `cf_clearance` (and any other name=value
+    `Elif/CloudflareSolver` lines 167-208. Then reads `cf_clearance` (and any other name=value
     pairs) from `document.cookie`-equivalent via Juggler, returns `{ cookies, finalUrl }`.
     Reject with `Error('Cloudflare solve timeout for <url>')` past `maxWaitMs` (default 60000,
-    matching Kotlin's `60000` polling guard at line 92). Cleanup: close tab, keep browser alive.
+    matching the reference's `60000` polling guard at line 92). Cleanup: close tab, keep browser alive.
 - `export const cloudflareSolver = new CloudflareSolver()` (module singleton).
 - **NOT** a generic "solve any page" blocker: `solve()` only runs when the caller *knows* a
   challenge is present. It is the CF providers' retry path, not middleware on every request.
@@ -55,9 +55,8 @@ end-to-end reference. 12 providers registered in `SCRAPER_REGISTRY`; 281 rows in
   `set(host, cookies: Record<string,string>, expiresAtMs?: number)`, in-memory map.
 - `export const cfCookies = new CookieJar()` (singleton) — pre-populated from a disk cache at
   `node_modules/.cache/invenio-cf-cookies.json` (best-effort; if read fails, start empty — never
-  fatal). On `set`, persist. Matches Kotlin pattern of `savedCookies` reused across threads (line 34,
-  82-85 of `egydeadProvider.kt`).
-- Lifetime: drop entries older than 30 min (Kotlin relies on `cf_clearance` expiring server-side;
+  fatal). On `set`, persist. Cookies are shared process-wide, like the old `savedCookies` cache.
+- Lifetime: drop entries older than 30 min (`cf_clearance` expires server-side;
   30 min is a safe staleness cap).
 
 ### 2.3 `src/cloudflare/fetch.ts` (the compatibility shim CF ports use)
@@ -97,21 +96,20 @@ Behaviour (the wire pattern every CF provider follows):
 
 ### Unit of work (identical for every provider)
 Per provider subagent:
-1. Read `kotlin-source/<lang>/<Provider>.kt`.
+1. Inspect the target site for `<Provider>`.
 2. Port to `src/providers/<Lang>/<Provider>.ts` exporting `export const <name>Scraper: ProviderScraper`.
-   - `id` = Kotlin `MainAPI` subclass name; `name`/`language`/`types` from the Kotlin overrides
-     (`types` maps Kotlin `TvType` → `MediaType` union; a provider with no `supportedTypes` gets
+   - `id` = provider class name; `name`/`language`/`types` from the site
+     (`types` maps site media categories → `MediaType` union; a provider with no `supportedTypes` gets
      `['Others']`).
    - Use `cfFetch` (not raw axios) for all main-site page fetches **if** the provider is one of
      the 7 CF Arabic ones; use axios otherwise.
-   - HTTP: axios, 10s timeout, browser UA. HTML: cheerio. Regex: `new RegExp(...)`. Kotlin
-     `fixUrl`/`fixUrlNull` → a local `resolveUrl(raw, base)` helper.
+   - HTTP: axios, 10s timeout, browser UA. HTML: cheerio. Regex: `new RegExp(...)`. Relative URLs use a local `resolveUrl(raw, base)` helper.
    - `load()` returns `LoadResult` with `data` = whatever `loadLinks` needs, and `episodes[]`? for
-     series (Kotlin `newEpisode()` → `Episode = { season, episode, name, data }`).
-   - `loadLinks(data, season?, episode?)` → `StreamResult[]`. For Kotlin `loadExtractor(url)`:
+     series (`Episode = { season, episode, name, data }`).
+   - `loadLinks(data, season?, episode?)` → `StreamResult[]`. For each embed URL:
      `try { return await extractStream(url, referer) } catch (e: UnsupportedHostError) { console.warn(...); }`
      then continue collecting other links (never reject for one bad embed).
-   - No `getMainPage` if the Kotlin one uses Android-only APIs (`MainPageRequest`,
+   - No `getMainPage` if the reference one uses Android-only APIs (`MainPageRequest`,
      `HomePageResponse`) with no clean HTTP translation — leave it off; `getTrending` will simply
      skip it.
 3. Add to `PROVIDER_STATUS.md`: set status `done`/`blocked` + tier `2`, or `done_cf`/`blocked` for
@@ -126,7 +124,7 @@ avoid write contention — each port agent only touches its own `<Provider>.ts` 
 ### Batch A — non-CF Tier 2 (independent; port in parallel while solver builds)
 Order = easiest first (matches roadmap 5.2 → 5.9):
 
-| # | Language | Kotlin dir | Providers (id = file stem) | Notes |
+| # | Language | Folder | Providers (id = file stem) | Notes |
 |---|----------|-----------|---------------------------|-------|
 | 1 | **English** | `English/` | `InvidiousProvider`, `TwitchProvider`, `NetflixMirrorProvider`, `DisneyPlusProvider`, `HotStarMirrorProvider`, `PrimeVideoMirrorProvider`, `YoutubeProvider` | already partially live from Tier 1 probe — wire + fix |
 | 2 | **Hindi** | `Hindi/` | `BollyflixProvider`, `CineStreamProvider`, `MoviesDriveProvider`, `MoviesmodProvider`, `NetflixMirrorProvider`, `OnlineMoviesHindit`, `VegaMovies` | CSX repo; NetflixMirror duplicate-id handled by language-scoped registry? NO — registry is global; name collisions get `<Lang>_<id>` suffix (see §Batch C) |
@@ -142,30 +140,29 @@ Order = easiest first (matches roadmap 5.2 → 5.9):
 Total Batch A ≈ 200 providers.
 
 ### Batch B — non-CF Arabic (independent of solver; the rest of Arabic)
-From `kotlin-source/Arabic/` minus the 7 CF ones = 28 providers:
+From `the original provider set` minus the 7 CF ones = 28 providers:
 `Akwam`, `animerift`, `tuniflix`, `cimatn`, `lody`, `eishk`, `Shahid4u`, `Asia2tv`, `MyCimaProvider`,
-`alooy`, `viu`, `syria`, `bristegProvider`, `krmzy`, `tuk` (TukTukcima — embeds `videoland.kt`),
+`alooy`, `viu`, `syria`, `bristegProvider`, `krmzy`, `tuk` (TukTukcima — embeds `videoland`),
 `CimaClubProvider`, `eseek`, `Cee`, `wecimaProvider`, `topcinemaProvider`, `youtube`, `dt` (dima-toon),
 `CinemanaProvider`, `yacin`, `tvgarden`, `Animerco`, `Phoenix`, `shahidwbas`, `aflaam`.
 
-Note: `Arabic/youtube.kt` vs `English/YoutubeProvider.kt` — different providers, same theme.
+Note: `Arabic/youtube` vs `English/YoutubeProvider` — different providers, same theme.
 
 ### Batch C — Phase 2.1 gate → CF Arabic (7, dependent)
 **Only start after Phase 2.1 verifies (mocked solver test green).**
 - `Anim3rb`, `Anime4up`, `Cimalight`, `Egydead`, `Elif`, `Faselhd`, `Witanime`.
-- Pattern: replace every `app.get(url, headers)` in the Kotlin with `cfFetch(url, { headers, timeout })`.
+- Pattern: replace every `app.get(url, headers)` in the reference with `cfFetch(url, { headers, timeout })`.
   On 403/503/429, `cfFetch` solves + retries internally — the provider code itself stays simple.
-- Kotlin `android.webkit.CookieManager` cookie harvesting (egydead lines 70-73) → drop; `cfFetch`
-  manages cookies centrally.
-- Kotlin per-thread Mutex → drop; `cfFetch`'s cookie cache is process-wide.
+- Android WebView cookie harvesting (old egydead flow) → drop; `cfFetch` manages cookies centrally.
+- Per-thread locking → drop; `cfFetch`'s cookie cache is process-wide.
 
 ### Registry ID-collision policy (the "itch" case the user raised)
-Two providers from different repos can share a Kotlin class name (e.g. `YouTubeProvider` in both
+Two providers from different repos can share a provider class name (e.g. `YouTubeProvider` in both
 `English/` and `Italian/`). Policy:
 - Registry key = `id`. If a collision is detected when wiring `src/scrapers/index.ts`, suffix the
   later one: `YouTubeProvider` + `Italian_YouTubeProvider`. The port agent must set
   `scraper.id` to the **uniquely-suffixed** value at write time? NO — `id` should stay faithful to
-  the Kotlin class name; dedup-suffixing happens at **registry assembly time** in
+  the provider class name; dedup-suffixing happens at **registry assembly time** in
   `src/scrapers/index.ts` (orchestrator step). Provider `name`/`provider` field on results is
   unaffected. Document in status file which collisions happened.
 
@@ -180,7 +177,7 @@ Two providers from different repos can share a Kotlin class name (e.g. `YouTubeP
   `StreamResult` with `url`+`quality`). Live E2E (8.3) only for the sampler.
 - **Status discipline:** flip `PROVIDER_STATUS.md` row to `done | N` or `blocked (reason) | N`
   as each provider finishes; blocked reason examples: `backend 503`, `TLS mismatch`,
-  `Kotlin uses Android WebView API not portable`, `site gone` (404/DMCA).
+  `requires a browser-only API`, `site gone` (404/DMCA).
 - **Verify each gate:** `npx tsc -p tsconfig.json --noEmit` after the provider file; `npm run build`
   + `npm test` after registry wiring.
 

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Faselhd/Faselhd.kt
-// (class FASELHD, display name "FASELHD").
 //
 // CF provider: requiresCloudflare: true, all GETs go through
 // src/cloudflare/cfFetch(). POSTs (search AJAX fallback) use plain
@@ -14,29 +12,9 @@
 // shortLink texts, each routed through extractStream()).
 //
 // Port-arounds:
-// - CloudflareSolver.kt (Android WebView + CookieManager clearance hunter)
-//   is Android-specific and NOT ported; TS uses the shared cfFetch() layer
-//   (camoufox-js solve once on 403/503/429, cf_clearance cookie cached +
-//   retried). Kotlin baseUrl() redirect-domain tracking is NOT ported; the
-//   solver finalUrl stays internal to cfFetch, so MAIN_URL is a const.
-// - Kotlin smartGet 429 retry loop => single cfFetch call (cfFetch retries
-//   challenges internally; plain rate-limits surface as errors).
-// - Kotlin's trailing-slash normalization is skipped for URLs containing '?'
-//   so the ?s= search query is never corrupted by an appended '/'. Search
-//   also skips Kotlin's pre-GET redirect-resolution request (cfFetch follows
-//   redirects internally) and uses the search URL directly.
-// - getMainPage always reads /main (the Kotlin default request); paginated
-//   sub-listings (page > 1 on non-/main requests) have no TS equivalent, so
-//   the page parameter is omitted and all sections are flattened into one
-//   list. Slider cards map to 'Movie', block/most-watched cards to
-//   'TvSeries' (Kotlin used newMovieSearchResponse for slides,
-//   newTvSeriesSearchResponse for the rest).
-// - Kotlin TvType set {Movie, TvSeries, Anime} => types
-//   ['Movie', 'TvSeries', 'Anime'] (no Torrent to drop).
 // - Fake "other season" placeholder episodes (hrefs ending in #fake pointing
 //   back at the same page) are dropped; only real div#epAll episodes of the
 //   current season page are returned, numbered with season = current season
-//   index + 1 (Kotlin hardcoded season = 1 and relied on fake entries).
 // - resolveWithWebView (hidden Android WebView m3u8 sniffer + JWPlayer
 //   strategy JS + enc: decryptor) is Android-specific and NOT ported;
 //   iframe URLs go through the generic extractStream() path, failures warn +
@@ -176,7 +154,6 @@ async function search(query: string, page?: number): Promise<MediaResult[]> {
   });
   if (results.length > 0 || p !== 1) return results;
 
-  // AJAX fallback: admin-ajax dtc_live (Kotlin makeAjaxRequest + CF retry).
   try {
     const res = await axios.post<string>(
       `${MAIN_URL}/wp-admin/admin-ajax.php`,

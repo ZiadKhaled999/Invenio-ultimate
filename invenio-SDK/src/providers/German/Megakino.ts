@@ -1,20 +1,9 @@
-// Port of kotlin-source/German/Megakino.kt
-// (class Megakino, display name "Megakino").
 //
 // Faithfully ported: getMainPage (follows redirect to actual TLD, fetches
 // with session cookies, parses anchor listings), search (DLE search with
 // cookies), load (movie vs series detection, iframe stream links), and
 // loadLinks which routes each link through extractStream().
 //
-// Port-arounds:
-// - Kotlin app.get(mainUrl).url (final URL after redirects) => TS axios
-//   response.request.res.responseUrl or config.url fallback.
-// - Kotlin getActualMainUrlAndCookies (cached) => TS lazy in-memory cache.
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin SearchQuality / Score: dropped (LoadResult has no such fields).
-// - Kotlin addTrailer / recommendations: LoadResult has no such fields,
-//   dropped.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

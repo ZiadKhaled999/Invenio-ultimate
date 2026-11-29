@@ -1,4 +1,3 @@
-// Port of kotlin-source/English/TwitchProvider.kt (class TwitchProvider, name "Twitch").
 // Sources: twitchtracker.com HTML scrape (channels, games, search, channel pages).
 // Port notes:
 // - getMainPage covers the "Top global live streams" section (GET
@@ -6,12 +5,6 @@
 //   per-game subsections (top 5 games, each expanded via an extra page fetch)
 //   are skipped to avoid extra requests / Cloudflare 503s; no Android-only APIs
 //   were involved, everything is plain HTTP + HTML parsing.
-// - loadLinks inlines the Kotlin inner TwitchExtractor class (public helper at
-//   https://pwn.sh/tools/streamapi.py?url=<twitch.tv url>, already public in the
-//   repo source) instead of routing through extractStream, since none of the
-//   shared host extractors handle twitch.tv URLs. Returned URLs are direct
-//   .m3u8 playlists, emitted as hls StreamResults.
-// - No embedded private API key / client-id exists in the Kotlin source.
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import type { LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';

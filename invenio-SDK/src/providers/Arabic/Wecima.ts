@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/wecimaProvider.kt
-// (class WecimaProvider, display name "We Cima").
 //
 // Faithfully ported: redirect-adopting domain, getMainPage (6 static
 // sections), search (POST /search JSON with istv routing + game-of
@@ -10,10 +8,8 @@
 // Port-arounds:
 // - CloudflareKiller + hardcoded cf_clearance cookie => plain axios
 //   with browser headers (no cookie session in Node test env).
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - android.util.Base64 => Buffer.from(..., 'base64').
 // - Resolution/quality labels on download buttons are read but unused
-//   in Kotlin too (no quality set); kept.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

@@ -1,26 +1,15 @@
-// Port of kotlin-source/Multi/Streamed.kt
-// (class Streamed, display name "Streamed").
 //
 // Faithfully ported: mainPage sections (17 /api/matches/* listings),
 // getMainPage (matches JSON -> live results, empty-source entries dropped),
 // search (/api/matches/all with id/title dedupe, startsWith-first ranking and
 // Turkish-normalized filtering), load (match lookup by source/match id with
-// the Kotlin countdown description), loadLinks (per-source
 // /api/stream/<source>/<id> fan-out, viewers>0 sorted first, embed-URL
 // dedupe, empty/error fallback to https://embed.st/embed/<type>/<id>/1).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(embedUrl, ...) => TS extractStream(embedUrl,
-//   referer); direct .m3u8 embed URLs resolve inline as hls StreamResults,
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin amap()/coroutine fan-out => TS sequential for-loop with
-//   try/catch.
 // - vpnStatus = MightBeNeeded has no TS equivalent; noted here — viewers in
 //   some regions may need a VPN for the API or the embeds to respond.
 // - TS ProviderScraper.getMainPage(page?) takes no section argument, so only
-//   the default "Live Popular" section is fetched (Kotlin has 17 sections).
-// - Stream.viewers is defensively read as number|string (Kotlin does the same
-//   runtime check even though the model declares Int).
 // - The Turkish countdown description strings are kept verbatim.
 
 import axios from 'axios';

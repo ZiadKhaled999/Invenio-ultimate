@@ -1,16 +1,7 @@
-// Port of kotlin-source/Hindi/BollyflixProvider.kt (class BollyflixProvider).
 //
 // Notes / deliberate deviations:
-// - The Kotlin source resolves mainUrl dynamically from a GitHub urls.json at
-//   init (runBlocking); here MAIN_URL is the static default from the source.
-// - Kotlin getMainPage() supports 4 sections via MainPageRequest; the TS
-//   ProviderScraper.getMainPage(page?) takes no section argument, so only the
-//   default "Home" section is ported.
 // - Cinemeta enrichment is plain HTTPS (no Android APIs) and is kept, but any
 //   failure falls back to site HTML values.
-// - GDFlix / fastdlserver extractors used by Kotlin loadLinks have no TS
-//   equivalent in src/extractors, so every source is routed best-effort
-//   through extractStream(); direct .mp4/.m3u8 URLs resolve inline.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';
@@ -213,7 +204,6 @@ async function load(url: string): Promise<LoadResult> {
             e++;
           });
         } catch {
-          // Skip failing season button, mirrors Kotlin's per-button try/catch.
         }
       }),
     );

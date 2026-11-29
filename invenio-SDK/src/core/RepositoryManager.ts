@@ -76,10 +76,6 @@ function toPluginMetadata(entry: RawPluginEntry, repositoryUrl: string): PluginM
   const repoTypeRaw = entry['repoType'];
   const repoType: PluginMetadata['repoType'] =
     repoTypeRaw === 'source' || repoTypeRaw === 'binary' ? repoTypeRaw : 'unknown';
-  const kotlinPathRaw = entry['kotlinPath'];
-  const kotlinPath =
-    typeof kotlinPathRaw === 'string' ? kotlinPathRaw : undefined;
-
   const metadata: PluginMetadata = {
     name,
     internalName,
@@ -100,9 +96,6 @@ function toPluginMetadata(entry: RawPluginEntry, repositoryUrl: string): PluginM
   };
   if (language !== undefined) {
     metadata.language = language;
-  }
-  if (kotlinPath !== undefined) {
-    metadata.kotlinPath = kotlinPath;
   }
   return metadata;
 }

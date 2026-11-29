@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/Southpark.kt
 // (open class Southpark, display name "Southpark").
 //
 // Faithfully ported: getMainPage (per-season episode lists from VTMD context
@@ -6,9 +5,6 @@
 // and loadLinks which fetches the m3u8 stream source from the topaz API.
 //
 // Port-arounds:
-// - Kotlin newExtractorLink with ExtractorLinkType.M3U8 => TS StreamResult
-//   with type 'hls'.
-// - Kotlin fixUrl => TS resolveUrl.
 // - addImdbId/id from load(): LoadResult has no such field, dropped.
 // - Duration from load(): LoadResult has no such field, dropped.
 
@@ -24,7 +20,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// mainPageOf seasons: { uuid: name } from the Kotlin source.
 const SEASONS: { id: string; name: string }[] = [
   { id: '25eeb8de-ed8e-11e0-aca6-0026b9414f30', name: 'Season 1' },
   { id: '25eeb97e-ed8e-11e0-aca6-0026b9414f30', name: 'Season 2' },

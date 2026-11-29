@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Cee.kt
-// (class CeeProvider, display name "cee (🇮🇶)").
 //
 // Faithfully ported: JSON Android API (newlyVideosItems, video/V/2
 // listings, AdvancedSearch movies+series interleave, allVideoInfo
@@ -7,7 +5,6 @@
 // subtitles).
 //
 // Port-arounds:
-// - Kotlin Log.d/Log.w/Log.e lines, dropped (console.warn kept for skips).
 // - The 16-entry mainPageOf section model and HomePageList reflection
 //   hacks have no TS equivalent; getMainPage flattens the "newly added"
 //   feed (page-indexed) and getMainPage(page) callers paginate it.

@@ -1,15 +1,9 @@
-// Port of kotlin-source/German/KellerKino.kt
-// (class KellerKino, display name "Kellerkino").
 //
 // Faithfully ported: getMainPage (top-strip + movie-list-section), search
 // (paginated search), load (movie detail + iframe link array as JSON data),
 // and loadLinks which routes each iframe URL through extractStream().
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin parseJson<Links>(data) => TS JSON.parse; data is stored as a JSON
-//   array of iframe URLs.
 // - addScore/addActors/addImdbId from load(): LoadResult has no such fields,
 //   dropped.
 
@@ -29,7 +23,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// mainPageOf sections from the Kotlin source
 
 function resolveUrl(href: string | undefined, base: string): string {
   if (!href) return base;

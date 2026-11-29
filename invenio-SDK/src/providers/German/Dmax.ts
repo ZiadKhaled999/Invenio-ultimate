@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/Dmax.kt
 // (open class Dmax, display name "Dmax").
 //
 // Faithfully ported: getMainPage (Aurora homepage API with blocks), search
@@ -6,12 +5,6 @@
 // JSON body for playback), and loadLinks which POSTs to the Playback API and
 // routes each stream URL through extractStream().
 //
-// Port-arounds:
-// - Kotlin app.post(url, json=body, headers=...) => TS axios.post(url,
-//   JSON.stringify(body), { headers: {'Content-Type': 'application/json'} }).
-// - Kotlin loadExtractor => TS extractStream; unsupported hosts caught, warned.
-// - Kotlin addScore / Score / tags: dropped (LoadResult has no such fields).
-// - Kotlin AppUtils.toJson for StreamInfo => TS JSON.stringify.
 
 import axios from 'axios';
 import type { Episode, LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';

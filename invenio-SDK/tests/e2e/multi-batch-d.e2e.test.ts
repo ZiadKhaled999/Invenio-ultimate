@@ -49,7 +49,6 @@ describe('multi batch D live search', () => {
     expect(r.length).toBeGreaterThan(0);
   });
 
-  // New.kt is an unfilled template stub (mainUrl = "https://") — pre-blocked.
   it.skip('New returns results', async () => {
     const sdk = new Invenio({ timeout: 15000 });
     const r = await sdk.search({ query: 'Test', provider: 'New' });

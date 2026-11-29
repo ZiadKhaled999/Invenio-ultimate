@@ -1,5 +1,3 @@
-// Port of kotlin-source/Hindi/CineTmdbProvider.kt (class CineTmdbProvider,
-// display name "CineTmdb").
 //
 // Faithfully ported (best-effort): getMainPage (default "Trending" section),
 // search (/search/multi, persons skipped), and load() (movie/tv details with
@@ -14,11 +12,6 @@
 //   public /{type}/{id}/images endpoint using the same key (best-effort).
 // - TvType.Torrent has no equivalent in the TS MediaType union, so it is
 //   dropped from `types`.
-// - loadLinks(): the Kotlin implementation fans out to
-//   CineStreamExtractors.invokeAllSources, a source pack that is NOT part of
-//   this repo snapshot, and never calls loadExtractor() on a concrete URL — so
-//   there is nothing to route through extractStream(). loadLinks() therefore
-//   returns [] (with a console.warn).
 
 import axios from 'axios';
 import type {
@@ -43,7 +36,7 @@ function apiKey(): string {
   const key = process.env['TMDB_API_KEY'] ?? '';
   if (!key) {
     throw new Error(
-      `[${PROVIDER_NAME}] missing TMDB API key: set TMDB_API_KEY (Kotlin: BuildConfig.TMDB_KEY)`,
+      `[${PROVIDER_NAME}] missing TMDB API key: set TMDB_API_KEY`,
     );
   }
   return key;
@@ -372,7 +365,6 @@ async function loadLinks(
   _season?: number,
   _episode?: number,
 ): Promise<StreamResult[]> {
-  // The Kotlin loadLinks() delegates to the CineStreamExtractors source pack
   // (invokeAllSources), which is not part of this repo snapshot, and never
   // resolves a concrete host URL — so there is nothing to pass to
   // extractStream(). Best-effort: resolve no streams.

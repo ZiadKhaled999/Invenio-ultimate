@@ -1,7 +1,6 @@
 # Arabic Batch — Autonomous Porting Plan
 
 **PR:** #6 (create if missing from `auto/arabic-batch-<YYYY-MM-DD>`)
-**Kotlin source:** `kotlin-source/Arabic/`
 **TS target:** `src/providers/Arabic/`
 **Total providers:** 39
 **CF-protected:** 7 (Egydead pilot + 6 rollout)
@@ -20,7 +19,7 @@ Follow `CODE_OF_CONTRACT.md`. Header comment format from `src/providers/German/F
 - [x] lody (`LodyNet`, vidlo ladder; SmartPlayer AES decrypt not ported)
 - [x] syria (`SyriaLiveProvider`, AlbaPlayer/Clappr base64)
 - [x] tu (`tunProvider`, Blogger JSON feeds + wixstatic ladder)
-- [x] youtube (`YoutubeAr` — id deviates from Kotlin `YoutubeProvider`, taken by English; reuses English TS YouTube core, language `ar`)
+- [x] youtube (`YoutubeAr` — id deviates from `YoutubeProvider`, taken by English; reuses English TS YouTube core, language `ar`)
 
 **Commit + push after Batch A.**
 
@@ -40,14 +39,14 @@ Follow `CODE_OF_CONTRACT.md`. Header comment format from `src/providers/German/F
 
 ## Batch C — Tier 3 Harder (11) — DONE 2026-10-07
 - [x] CimaClubProvider (`CimaClub`, 13 sections + watch=1 POST)
-- [x] Replaymatch (`FullMatchShows`, lang en per Kotlin; 22 leagues + pl.init regex)
+- [x] Replaymatch (`FullMatchShows`, language tag en; 22 leagues + pl.init regex)
 - [x] animerift (`AnimeRift`, Firebase+JWT+unlock chain; session in-memory)
 - [x] animewitcher (`AnimeWitcher`, Algolia+Firestore+per-name resolvers)
 - [x] cimatn (`CimaTn`, Blogger feed chain; SmartPlayer AES not ported)
 - [x] shahidwbas (`ShahidWBas`, ajax-search POST + liiivideo playlist)
 - [x] topcinemaProvider (`TopCinema`, Server.php AJAX + vidtube file/label; packer unpack not ported)
 - [x] tuniflix (`Tuniflix`, SeasonBx + recursive iframes; SmartPlayer AES not ported)
-- [x] tvgarden (`Famelack` — id deviates from Multi `TVGarden`; lang en per Kotlin, GitHub JSON feeds)
+- [x] tvgarden (`Famelack` — id deviates from Multi `TVGarden`; language tag en, GitHub JSON feeds)
 - [x] viu (`Viu`, token lifecycle + playback map + subs)
 - [x] wecimaProvider (`WecimaProvider`, JSON search + ajax/Episode + base64 servers; CF cookie session not ported)
 

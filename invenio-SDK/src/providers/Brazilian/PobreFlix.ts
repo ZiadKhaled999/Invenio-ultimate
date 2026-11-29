@@ -1,18 +1,12 @@
-// Port of kotlin-source/Brazilian/PobreFlix.kt (class PobreFlix).
 //
 // Notes / deliberate deviations:
 // - Uses TMDB API for enrichment (searchOnTMDB). Requires API credentials baked
 //   into the Android BuildConfig (TMDB_API_KEY / TMDB_ACCESS_TOKEN), unavailable
 //   outside the APK. Ported around: title/poster/plot metadata comes straight
 //   from the site HTML.
-// - Kotlin PobreFlixExtractor (used by loadLinks) is a closed-source extractor;
-//   loadLinks() ports around it: the video page HTML is fetched and iframe embeds
-//   or inline .m3u8/.mp4 URLs are collected, embeds routed through extractStream(),
-//   UnsupportedHostError caught with console.warn + skip.
 // - Score, ShowStatus, tags, actors, trailers, recommendations have no TS
 //   equivalents in LoadResult and are dropped; only cleaned title and metadata
 //   carried.
-// - Kotlin loadingMutex not needed in async/await TS.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

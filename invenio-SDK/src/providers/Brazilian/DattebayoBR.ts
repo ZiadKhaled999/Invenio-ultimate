@@ -1,17 +1,7 @@
-// Port of kotlin-source/Brazilian/DattebayoBR.kt (class DattebayoBR).
 //
 // Notes / deliberate deviations:
-// - Kotlin mainPageOf returns 5 sections (Animes, Animes Dublados, Tokusatsus,
-//   Doramas, Donghuas). TS getMainPage(page?) fetches the default homepage
-//   and flattens .ultimosAnimesHomeItem/.ultimosEpisodiosHomeItem cards.
-// - Kotlin DattebayoExtractor (used by loadLinks) is a closed-source extractor;
-//   loadLinks() ports around it: episode/video page HTML is fetched and inline
-//   cloudflare mp4 URLs or iframe embeds are collected, routed through
-//   extractStream(), UnsupportedHostError caught with console.warn + skip.
 // - DubStatus, Score, ShowStatus, tags have no TS equivalents in LoadResult and
 //   are dropped; quality is inferred from container ID (FULLHD/HD/SD).
-// - Pagination: Kotlin fetches a random page; TS fetches page 1 only for
-//   getMainPage (the page param is respected for pagination of sections).
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

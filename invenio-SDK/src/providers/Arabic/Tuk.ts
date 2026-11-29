@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/tuk.kt
-// (class TukTukHd, display name "TukTukcima").
 //
 // Faithfully ported: getMainPage (4 recent/category sections), search
 // (dual-page ?s= fetch with Arabic title normalization + dedupe), load
@@ -9,7 +7,6 @@
 // extractStream).
 //
 // Port-arounds:
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - SmartPlayer AES-CBC decrypt (javax.crypto, IV brute-force over
 //   api/v1/video) is Android-crypto-specific and NOT ported; rpmshare
 //   mirrors fall through to extractStream with warn+skip.

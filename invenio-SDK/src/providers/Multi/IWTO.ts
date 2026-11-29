@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/IWTO.kt
-// (class IWTO, display name "IWatchOffice").
 //
 // Faithfully ported: getMainPage (/episodes section + /page/ pagination,
 // ul.post-lst li article cards with Season-based Movie/TvSeries split),
@@ -9,13 +7,6 @@
 // iframes via extractStream).
 //
 // Port-arounds:
-// - Kotlin mainPage (19 season sections) => TS getMainPage(page?) flattens
-//   the default "/episodes" section only (getMainPage takes no section).
-// - Kotlin amap()/loadExtractor(...) => TS sequential for-loop with
-//   try/catch + extractStream(url, referer); unsupported hosts warned+skipped.
-// - Kotlin newEpisode() sets no season/episode numbers => TS parses them
-//   from the episode label via /(\d+)\s*x\s*(\d+)/i, falling back to
-//   season 1 / episode index+1.
 // - recommendations from load(), and per-episode posterUrl (Episode has no
 //   poster field): LoadResult has no such fields, dropped.
 //

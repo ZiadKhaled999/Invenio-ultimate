@@ -1,8 +1,5 @@
-// Port of kotlin-source/Arabic/Elif/elif.kt
-// (class ElifNewsProvider, display name "Elif").
 //
 // CF provider: requiresCloudflare: true, all GETs go through
-// src/cloudflare/cfFetch(). This provider has no POSTs (Kotlin uses
 // app.get only), so there is no axios.post path.
 //
 // Faithfully ported: getMainPage (ul.pm-ul-browse-videos li /
@@ -15,37 +12,7 @@
 // verify GET, vidspeed gets the extra UA/Origin header bundle).
 //
 // Port-arounds:
-// - CloudflareSolver.kt (Android WebView + CookieManager cookie hunter)
-//   is Android-specific and NOT ported; TS uses the shared cfFetch() layer
-//   (camoufox-js solve once on 403/503/429, cf_clearance cookie cached +
-//   retried). safeGet/solverMutex/applyCookiesAndAgent/isCloudflareBlock
-//   all collapse into cfFetch. CloudflareSolver.EXACT_USER_AGENT is not in
-//   the snapshot, so an equivalent Android Chrome UA const is used.
-// - Kotlin mainUrl domain-update on solver redirect is NOT ported; the
-//   solver finalUrl stays internal to cfFetch, so MAIN_URL is a const.
-// - Kotlin mainPageOf() has 7 section URLs, but TS getMainPage(page?) takes
-//   no request; it fetches the "$mainUrl/home12" homepage entry with the
-//   same card selector.
-// - Kotlin search() interpolates the raw query; TS uses encodeURIComponent.
-// - Kotlin toSearchResult() calls fixUrl("") on a missing thumb; TS drops
-//   the poster (undefined) instead of resolving the empty string.
 // - TvType.Movie/TvSeries -> MediaResult type 'Movie'/'TvSeries'. 'Anime'
-//   is kept in types (Kotlin supportedTypes lists it) although
-//   toSearchResult() only ever emits Movie/TvSeries (preserved as-is).
-// - Kotlin newEpisode() defaults season; TS Episode requires it, so
-//   season: 1 is set explicitly.
-// - Kotlin coroutineScope/async per-server fan-out => TS sequential
-//   for-loop; per-server exceptions (swallowed silently in Kotlin) use
-//   try/catch + continue.
-// - Kotlin loadExtractor(url, referer) => extractStream(url, referer);
-//   UnsupportedHostError warns + skips, never crashes.
-// - Kotlin newExtractorLink(source=name, name=serverName, referer=domain,
-//   quality Unknown) => StreamResult { url, quality 'Unknown',
-//   type 'hls', headers {Referer: domain} (+ full UA bundle for vidspeed),
-//   subtitles: [], provider }.
-// - Kotlin Int division in getBaseNString => Math.floor.
-// - Kotlin app.get verify (timeout 10s) returning non-200 => skip; axios
-//   throws on non-2xx, which is caught and skipped (same outcome).
 
 import * as cheerio from 'cheerio';
 import type { AnyNode } from 'domhandler';

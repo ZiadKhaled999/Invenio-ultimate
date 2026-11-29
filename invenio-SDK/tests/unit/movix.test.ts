@@ -98,7 +98,7 @@ afterAll(() => {
 });
 
 describe('movixScraper', () => {
-  it('has the Kotlin class id, fr language and Movie/TvSeries/Anime/Live types', () => {
+  it('has the expected class id, fr language and Movie/TvSeries/Anime/Live types', () => {
     expect(movixScraper.id).toBe('Movix');
     expect(movixScraper.language).toBe('fr');
     expect(movixScraper.types).toEqual(['Movie', 'TvSeries', 'Anime', 'Live']);

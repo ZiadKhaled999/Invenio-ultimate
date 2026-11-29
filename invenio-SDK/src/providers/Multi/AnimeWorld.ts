@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/AnimeWorld.kt
-// (class AnimeWorld, display name "AnimeWorld").
 //
 // Faithfully ported: getMainPage (div.film-list div.item cards), search
 // (/filter?sort=0&keyword=), load (redirect Location => details page;
@@ -8,13 +6,6 @@
 // direct stream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) is not used (direct grabber URL); TS returns
-//   it inline (.m3u8 => hls, else mp4).
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
-// - Kotlin `app.get(url, allowRedirects=false).headers["Location"]`: axios
-//   with maxRedirects:0 + validateStatus; when the site answers 200
-//   directly (no redirect), the request URL itself is used instead of
-//   failing — LoadResult has no null path worth keeping here.
 // - addDubStatus/score/duration/recommendations/actors from load():
 //   LoadResult has no such fields, dropped.
 // - AnimeMovie card results map to TS type 'Anime' (no AnimeMovie in the

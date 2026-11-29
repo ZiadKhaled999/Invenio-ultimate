@@ -49,7 +49,7 @@ afterAll(() => {
 });
 
 describe('yablomScraper', () => {
-  it('has the Kotlin class id, fr language and Movie type', () => {
+  it('has the expected class id, fr language and Movie type', () => {
     expect(yablomScraper.id).toBe('Yablom');
     expect(yablomScraper.language).toBe('fr');
     expect(yablomScraper.types).toEqual(['Movie']);

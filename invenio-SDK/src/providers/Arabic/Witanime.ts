@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Witanime/WitanimeProvider.kt
-// (class WitAnime, display name "WitAnime").
 //
 // CF-protected provider: requiresCloudflare: true, all GETs go through
 // src/cloudflare/cfFetch().
@@ -12,23 +10,12 @@
 // links, each routed through extractStream()).
 //
 // Port-arounds:
-// - CloudflareSolver.kt in the same dir is Android WebView + CookieManager
-//   code and is NOT ported; TS uses the shared cfFetch() layer
-//   (camoufox-js solve once on 403/503/429, cf_clearance cookie cached +
-//   retried). Kotlin load()'s WebViewResolver interceptor is dropped too.
-// - Kotlin mainUrl domain-update on solver redirect is NOT ported; the
-//   solver finalUrl stays internal to cfFetch, so MAIN_URL is a const.
-// - Kotlin TvType {Anime, AnimeMovie} => types: ['Anime'] (MediaType has no
-//   AnimeMovie); movie pages still return type 'Movie' from load().
-// - Kotlin PlayerAccess ExoPlayer hook + mega-webview dialog (Android UI)
-//   is NOT ported; mega.nz links warn + skip.
 // - VideaExtractor / MailruExtractor (closed, not in snapshot) => dropped;
 //   the generic extractStream() path still runs, failures warn + skip.
 // - The yonaplay dotplay-api branch is dropped (custom JSON API decode);
 //   the decoded URL still goes through extractStream(), failures warn + skip.
 // - Google Drive direct-download rewrite is dropped; the drive URL goes
 //   through extractStream() as-is, failures warn + skip.
-// - Kotlin coroutineScope/Semaphore(6) fan-out => TS sequential for-loop.
 // - addScore/tags/showStatus from load(): LoadResult has no such fields,
 //   dropped (status text only feeds the Anime vs Movie inference).
 // - External <script src> chase for _zT/_zV/px9 blobs is dropped; the

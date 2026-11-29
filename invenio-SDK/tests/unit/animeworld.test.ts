@@ -33,7 +33,7 @@ afterAll(() => {
 });
 
 describe('animeWorldScraper', () => {
-  it('has the Kotlin class id, it language and Anime type', () => {
+  it('has the expected class id, it language and Anime type', () => {
     expect(animeWorldScraper.id).toBe('AnimeWorld');
     expect(animeWorldScraper.language).toBe('it');
     expect(animeWorldScraper.types).toEqual(['Anime']);

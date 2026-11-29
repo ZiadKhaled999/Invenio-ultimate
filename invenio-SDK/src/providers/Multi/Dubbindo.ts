@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Dubbindo.kt
-// (class Dubbindo, display name "Dubbindo").
 //
 // Faithfully ported: getMainPage (?page_id= pagination cards
 // div.container div.col-md-3), search (/search vs /page/N/search,
@@ -12,11 +10,8 @@
 // - TS getMainPage(page?) flattens the FIRST mainPage section
 //   (/videos/latest) only; the three-section model and horizontal-image
 //   flag have no TS equivalent (getMainPage takes no section).
-// - Kotlin Log.d debug lines have no TS equivalent, dropped.
 // - tags/duration/recommendations from load(): LoadResult has no such
 //   fields, dropped.
-// - No extractStream: Kotlin returns direct .mp4 extractor links, so TS
-//   returns direct StreamResults without host routing.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

@@ -5,7 +5,7 @@ Public API (locked):
 import { Invenio } from 'invenio-sdk';
 const invenio = new Invenio({ language: 'ar', timeout: 8000 });
 
-// Core (1:1 with Kotlin providers)
+// Core (1:1 with reference providers)
 const results = await invenio.search({ query: 'Inception', type: 'Movie' });
 const details = await invenio.getDetails({ url: results[0].url, provider: results[0].provider });
 const streams = await invenio.getStreams({ data: details.data, provider: results[0].provider });
@@ -23,7 +23,6 @@ const ep = await invenio.getStreams({ data: show.data, provider: series[0].provi
 const providers = invenio.getProviders({ language: 'ar' });              // for UI pickers / status badges
 ```
 
-Kotlin reference source on disk: 6 supported language folders, 133 files
 (`Arabic/` 39, `Brazilian/` 11, `English/` 11, `German/` 26,
 `Hindi/` 7, `Multi/` 39). The 5 unsupported languages (`Bangladeshi/` 19, `Indonesian/` 45,
 `Italian/` 60, `Ukrainian/` 21, `Vietnamese/` 3; 148 files) have been deleted and
@@ -35,18 +34,17 @@ will never be ported.
 
 - [ ] 0.1 `package.json` (`invenio-sdk`), strict `tsconfig.json`, eslint + prettier
 - [ ] 0.2 Runtime deps: `axios`, `cheerio`. Dev deps: `vitest`, `nock` (HTTP mocking)
-- [ ] 0.3 Move the 6 supported Kotlin language folders under `kotlin-source/` (read-only reference, never imported by `src/`)
-- [ ] 0.4 `src/types/index.ts` — `ProviderScraper`, `MediaResult`, `LoadResult` (incl. `episodes?: Episode[]` — **required for series**: `Episode = { season, episode, name?, url? }`, carried straight from Kotlin `load()`), `StreamResult`, `Subtitle` (`{ url, lang, label, source }` — replaces `any[]` in `StreamResult.subtitles`), `PluginMetadata`, `InvenioOptions` (incl. optional `opensubtitlesKey`)
-- [ ] 0.5 `PROVIDER_STATUS.md` at root — one row per provider: `language | provider | kotlin file | status (queued/porting/done/blocked) | tier`
+- [ ] 0.4 `src/types/index.ts` — `ProviderScraper`, `MediaResult`, `LoadResult` (incl. `episodes?: Episode[]` — **required for series**: `Episode = { season, episode, name?, url? }`), `StreamResult`, `Subtitle` (`{ url, lang, label, source }` — replaces `any[]` in `StreamResult.subtitles`), `PluginMetadata`, `InvenioOptions` (incl. optional `opensubtitlesKey`)
+- [ ] 0.5 `PROVIDER_STATUS.md` at root — one row per provider: `language | provider | source file | status (queued/porting/done/blocked) | tier`
 - **Exit:** `npm run build` passes, types import cleanly, status file lists all 133 supported providers as `queued` (148 deprecated providers excluded).
 
 ## Phase 1 — Core (`src/core/`, ~500 lines)
 
-- [ ] 1.1 `RepositoryManager.ts` — fetch `repo.json` + `plugins.json` per repo URL, disk/memory cache with TTL, `sourceAvailable` detection (has Kotlin vs `.cs3`-only)
+- [ ] 1.1 `RepositoryManager.ts` — fetch `repo.json` + `plugins.json` per repo URL, disk/memory cache with TTL, `sourceAvailable` detection (has an accompanying source)
 - [ ] 1.2 `PluginRegistry.ts` — filter plugins by `language` + `type`; maps plugin → scraper id
 - [ ] 1.3 `ProviderRouter.ts` — parallel `search()` fan-out, per-provider timeout, failure isolation, result merge + dedupe
 - [ ] 1.4 `StreamResolver.ts` — calls `scraper.loadLinks()`, routes embed URLs through host extractors, sorts by quality
-- [ ] 1.5 `Invenio.ts` — public class: `constructor(options)`, `search()`, `getDetails()` (returns `episodes[]` for series), `getStreams()` (accepts `season`/`episode`/`subtitles`, passed through to `loadLinks(data, season, episode)` like Kotlin)
+- [ ] 1.5 `Invenio.ts` — public class: `constructor(options)`, `search()`, `getDetails()` (returns `episodes[]` for series), `getStreams()` (accepts `season`/`episode`/`subtitles`, passed through to `loadLinks(data, season, episode)`)
 - [ ] 1.6 `src/scrapers/index.ts` — `SCRAPER_REGISTRY: Record<string, ProviderScraper>` (+ validation that every entry implements the interface)
 - [ ] 1.7 Convenience API on `Invenio` — `getTrending()` (aggregates scrapers' `getMainPage()`), `watch()` (search → getDetails → getStreams → best quality; takes `season`/`episode` for series and optional `subtitles: '<lang>'` that also resolves subs), `getProviders()` (registry listing for UI, filterable by `language` + `type` so the app can render "server" cards per title), `setLanguage()`/`setOptions()`, `getStatus()` (per-provider health from last E2E result)
 - **Exit:** Dailymotion (already ported) works end-to-end through `new Invenio()` — search → getDetails → getStreams return real links; `watch()` returns best stream in one call.
@@ -62,7 +60,7 @@ will never be ported.
 
 ## Phase 3 — Host extractors (`src/extractors/`)
 
-Replaces Kotlin's `loadExtractor()`. Port top hosts first (~80% coverage):
+Resolve embed URLs into direct streams. Port top hosts first (~80% coverage):
 - [ ] 3.1 Streamtape, 3.2 Doodstream, 3.3 Filemoon, 3.4 Voe, 3.5 Vidhide
 - [ ] 3.6 Extractor auto-router: URL pattern → extractor module; unknown hosts return a clear `UnsupportedHost` error (never silent)
 - [ ] 3.7 Subtitle sources (`src/subtitles/`) — OpenSubtitles API client (uses `opensubtitlesKey` from options; skipped gracefully when absent) + 2–3 keyless scraped subtitle providers as zero-config fallback; backing `getSubtitles()` and the `subtitles` param of `watch()`
@@ -112,7 +110,7 @@ tests/
 - [ ] 8.1 **Unit tests** — mocked HTTP only, run on every commit. Target: `src/core/*`, each extractor, solver logic.
 - [ ] 8.2 **Contract test** (most important) — for each `SCRAPER_REGISTRY` entry, assert: implements all 4 methods; `search('Inception')` returns `MediaResult[]` with `url`+`provider`; `getDetails()` returns `LoadResult` with non-empty `data`; `getStreams()` returns ≥1 `StreamResult` with `url`+`quality` and typed `subtitles: Subtitle[]`. Plus API-level tests: `getTrending()` non-empty per language, `watch()` returns stream (+ subs when `subtitles: 'ar'`), `watch()` with `season`/`episode` resolves episode-specific streams, `getSubtitles()` returns ≥1 Arabic sub for a known title, `getProviders()` matches registry. Series scrapers additionally assert `getDetails()` returns non-empty `episodes[]` with `season`/`episode` numbers. Runs mocked in CI, live nightly.
 - [ ] 8.3 **Live E2E** (`*.e2e.test.ts`, excluded from default `npm test`, run via `npm run test:e2e`) — real network against a rotating sample: 1 provider per language for search/details/streams; full sweep nightly in CI with retries; failures auto-file the provider as `blocked` in `PROVIDER_STATUS.md`.
-- [ ] 8.4 **Registry coverage test** — every `.kt` file under `kotlin-source/` has a matching registry entry or an explicit `blocked` reason; fails CI on drift.
+- [ ] 8.4 **Registry coverage test** — every registry entry has a test and an explicit status in `PROVIDER_STATUS.md`; fails CI on drift.
 - [ ] 8.5 **Performance budget** — `search()` across one language resolves within `timeout + 2s`; router cancels stragglers (assert with fake timers).
 - **Exit:** `npm test` (unit + contract mocked) green on every commit; `npm run test:e2e` green on sampled providers; nightly full sweep reporting.
 

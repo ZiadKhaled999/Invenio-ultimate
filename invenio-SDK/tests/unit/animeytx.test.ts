@@ -42,13 +42,13 @@ afterAll(() => {
 });
 
 describe('animeYTXScraper', () => {
-  it('has the Kotlin class id, es language and Anime type', () => {
+  it('has the expected class id, es language and Anime type', () => {
     expect(animeYTXScraper.id).toBe('AnimeYTX');
     expect(animeYTXScraper.language).toBe('es');
     expect(animeYTXScraper.types).toEqual(['Anime']);
   });
 
-  it('search returns [] (Kotlin override is commented out)', async () => {
+  it('search returns [] (no search implementation)', async () => {
     await expect(animeYTXScraper.search('solo')).resolves.toEqual([]);
   });
 

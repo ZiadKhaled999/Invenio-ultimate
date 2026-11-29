@@ -1,13 +1,9 @@
-// Port of kotlin-source/German/NetzkinoProvider.kt
-// (class NetzkinoProvider, display name "Netzkino").
 //
 // Faithfully ported: getMainPage (homepage categories JSON), search (WP JSON
 // search), load (movie detail JSON => customFields serialized as data), and
 // loadLinks which constructs direct MP4 stream URLs from the streaming list.
 //
 // Port-arounds:
-// - Kotlin newExtractorLink() => TS StreamResult; quality is inferred from
-//   the URL since the Kotlin source uses Qualities.Unknown.
 // - tags/actors/duration/score from load(): LoadResult has no such fields,
 //   dropped (only title/description/poster/year/data are mapped).
 // - addActors(): LoadResult has no actors field, dropped.

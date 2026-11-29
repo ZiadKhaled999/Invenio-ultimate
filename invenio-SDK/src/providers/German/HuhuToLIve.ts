@@ -1,17 +1,9 @@
-// Port of kotlin-source/German/HuhuToLIve.kt
-// (class HuhuToLive, display name "Huhu Live").
 //
 // Faithfully ported: getMainPage (cached channel list from /channels,
 // grouped by country), load (construct live HLS URL from channel JSON), and
 // loadLinks which emits the m3u8 stream directly as a StreamResult with
 // the bot-bypass User-Agent header.
 //
-// Port-arounds:
-// - Kotlin M3u8Helper.generateM3u8 => TS returns the raw .m3u8 stream as an
-//   HLS StreamResult (no segment parsing in this port).
-// - Kotlin newExtractorLink with ExtractorLinkType.M3U8 => TS StreamResult
-//   with type 'hls'.
-// - Channel caching: in-memory in the Kotlin; TS module-level cache.
 
 import axios from 'axios';
 import type { LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';

@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/HDFilme.kt
 // (open class HDFilme, display name "HDFilme").
 //
 // Faithfully ported: getMainPage (DLE content listing + recent sections),
@@ -7,10 +6,6 @@
 // extracted URL through extractStream().
 //
 // Port-arounds:
-// - Kotlin debugWarning => TS console.warn.
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin fixUrlNull => TS resolveUrlNull.
 // - tags/actors/score/recommendations from load(): LoadResult has no such
 //   fields, dropped.
 

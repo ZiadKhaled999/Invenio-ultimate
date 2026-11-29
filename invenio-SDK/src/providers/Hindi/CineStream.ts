@@ -1,5 +1,3 @@
-// Port of kotlin-source/Hindi/CineStreamProvider.kt (class CineStreamProvider,
-// display name "CineStream").
 //
 // Faithfully ported: getMainPage (default "Top Movies" section), search
 // (movie + series + kitsu-anime endpoints, interleaved), and load()
@@ -8,19 +6,10 @@
 // Port-arounds / deliberate deviations:
 // - The TS ProviderScraper.getMainPage(page?) takes no section argument, so
 //   only the default "Top Movies" catalog is ported. Pagination maps to
-//   skip=(page-1)*PAGE_SIZE; PAGE_SIZE=100 is an assumption (the Kotlin
-//   provider accumulates skip from response sizes instead).
 // - getTvdbData() (cast enrichment) lives in the closed plugin package and
 //   needs a TVDB key, so cast is left unset.
 // - TvType.Torrent has no equivalent in the TS MediaType union, so it is
 //   dropped from `types`.
-// - loadLinks(): the Kotlin implementation fans out to
-//   CineStreamExtractors.invokeAllSources/invokeAllAnimeSources, a source pack
-//   that is NOT part of this repo snapshot, and it never calls loadExtractor()
-//   on a concrete URL — so there is no host URL to route through
-//   extractStream(). loadLinks() therefore returns [] (with a console.warn).
-//   The LoadLinksData payload shape is preserved so a future source pack can
-//   consume it unchanged.
 
 import axios from 'axios';
 import type {
@@ -163,7 +152,6 @@ function toMediaResult(item: CatalogMedia, searchMode = false): MediaResult | nu
   const title = item.aliases?.[0] ?? item.name ?? '';
   if (!title) return null;
   let poster = item.poster ?? undefined;
-  // Kotlin only applies the tt -> metahub poster substitution in search().
   if (searchMode && item.id.startsWith('tt')) {
     poster = `https://images.metahub.space/poster/medium/${item.id}/img`;
   }
@@ -259,11 +247,9 @@ async function load(url: string): Promise<LoadResult> {
   const title = String(meta.name ?? '');
   const engTitle = meta.aliases?.[0] ?? title;
   const year = meta.year ?? meta.releaseInfo ?? null;
-  // The Kotlin source assigns movieData.imdb_id directly (yielding the string
   // "null" when absent); only adopt it when actually present.
   if (!isKitsu && meta.imdb_id) id = meta.imdb_id;
   if (isKitsu && externalIds?.imdb) id = externalIds.imdb;
-  // Kotlin quirk (line ~198): tmdbId survives only via externalIds for kitsu;
   // for non-kitsu entries the result is always null. Replicated as-is.
   const tmdbId = isKitsu ? (externalIds?.themoviedb ?? null) : null;
 
@@ -377,7 +363,6 @@ async function loadLinks(
   _season?: number,
   _episode?: number,
 ): Promise<StreamResult[]> {
-  // The Kotlin loadLinks() delegates to the CineStreamExtractors source pack
   // (invokeAllSources / invokeAllAnimeSources), which is not part of this repo
   // snapshot, and never resolves a concrete host URL — so there is nothing to
   // pass to extractStream(). Best-effort: resolve no streams.

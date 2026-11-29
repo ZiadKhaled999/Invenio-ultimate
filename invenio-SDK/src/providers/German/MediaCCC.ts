@@ -1,5 +1,3 @@
-// Port of kotlin-source/German/MediaCCC.kt
-// (class MediaCCC, display name "C3TV").
 //
 // Faithfully ported: getMainPage (recent events JSON), search (events search
 // JSON), load (single event JSON; recordings array serialized into LoadResult
@@ -7,9 +5,6 @@
 // and each text recording into a Subtitle.
 //
 // Port-arounds:
-// - Kotlin loadLinks() returns Boolean and drives separate stream/subtitle
-//   callbacks; the TS contract returns StreamResult[] with subtitles attached,
-//   so collected text recordings are attached to every video stream.
 // - tags/duration/actors from load(): LoadResult has no such fields, dropped.
 // - comingSoon (empty recordings) has no LoadResult equivalent; the event is
 //   still returned and loadLinks yields no streams for it.
@@ -27,7 +22,6 @@ const UA =
 const TIMEOUT = 10000;
 
 // ---------------------------------------------------------------------------
-// JSON shapes (field names mirror the Kotlin data classes)
 // ---------------------------------------------------------------------------
 
 interface EventsResponse {

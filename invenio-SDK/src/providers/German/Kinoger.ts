@@ -1,19 +1,14 @@
-// Port of kotlin-source/German/Kinoger.kt
-// (class Kinoger, display name "Kinoger").
 //
 // Faithfully ported: getMainPage (genre listing pages), search (DLE search),
 // load (news page metadata + the container-video script parsing with the
 // double-transpose that turns [script][row][iframe] into
 // [season][episode][iframes]), and loadLinks which routes every iframe URL
-// through extractStream() — the TS equivalent of Kotlin loadExtractor().
 //
 // Port-arounds:
 // - CloudflareKiller interceptor: no Cloudflare-solving capability exists in
 //   this port, so all requests proceed best-effort with browser headers; a
 //   challenged site yields empty results instead of throwing.
 // - recommendations from load(): LoadResult has no such field, dropped.
-// - The Kotlin type probe (script ending in ", 0.2)" => Movie) is mirrored
-//   exactly; with no scripts the result is a TvSeries with no episodes.
 
 // CF-protected site (confirmed Cloudflare JS challenge 2026-10-07):
 // requiresCloudflare: true, all GETs go through cfFetch from
@@ -33,7 +28,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// mainPageOf sections from the Kotlin source.
 const MAIN_PAGE_SECTIONS = [
   '',
   'stream/action',
@@ -180,7 +174,6 @@ async function search(query: string): Promise<MediaResult[]> {
 // load
 // ---------------------------------------------------------------------------
 
-/** Port of the Kotlin transpose(): columns of the first row's length. */
 function transpose<T>(table: T[][]): T[][] {
   if (table.length === 0) return [];
   const n = table[0].length;
@@ -231,7 +224,6 @@ async function load(url: string): Promise<LoadResult> {
     .filter((text) => text.includes('['));
 
   // [script][row][iframe] -> transpose -> [row][script][iframe] -> transpose
-  // -> [season][episode][iframes], mirroring the Kotlin double transpose.
   const perScript = scripts.map(parseScriptIframes);
   const links = transpose(perScript).map(transpose);
 
@@ -289,7 +281,6 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
 
   const streams: StreamResult[] = [];
   for (const link of links) {
-    // Port of Kotlin loadExtractor(link, "$mainUrl/", ...): route through the
     // generic extractor and skip unsupported hosts.
     try {
       const extracted = await extractStream(link, `${MAIN_URL}/`);

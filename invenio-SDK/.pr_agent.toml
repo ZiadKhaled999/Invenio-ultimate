@@ -2,9 +2,8 @@
 # Qodo PR Agent — INVENIO SDK Configuration
 # Repository: https://github.com/weroperking/invenio-SDK
 # =============================================================================
-# Purpose: Tune Qodo to understand the Kotlin-source → TypeScript-SDK
-# relationship, maximize context depth, and produce high-signal reviews
-# for a multi-language provider porting project.
+# Purpose: Tune Qodo to understand the TypeScript SDK, maximize context depth,
+# and produce high-signal reviews for a multi-language provider project.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -20,7 +19,7 @@ model = "gemini/gemini-2.5-pro"
 fallback_models = ["gpt-5-pro", "claude-sonnet-4-20250514"]
 
 # --- Token & Context Management --------------------------------------------
-# Bump to 1M tokens so Qodo can ingest the full Kotlin source + TS SDK.
+# Bump to 1M tokens so Qodo can ingest the full TypeScript SDK.
 # NOTE: custom_model_max_tokens is REQUIRED for models not in PR-Agent's
 # built-in MAX_TOKENS list. Without it, get_max_tokens() raises.
 custom_model_max_tokens = 1048576
@@ -61,7 +60,7 @@ ignore_pr_labels = ["chore", "skip-review", "wip"]
 # PR REVIEWER (v1 / review tool)
 # -----------------------------------------------------------------------------
 # The main review tool. extra_instructions is where we teach Qodo about the
-# Kotlin → TypeScript relationship.
+# TypeScript provider architecture.
 # -----------------------------------------------------------------------------
 [pr_reviewer]
 require_score_review = true
@@ -74,71 +73,51 @@ require_security_review = true
 num_max_findings = 15
 
 # --- THE CRITICAL SECTION: Extra Instructions ------------------------------
-# This is where we declare the Kotlin → TypeScript relationship so Qodo
-# understands the intent behind every ported provider.
+# This is where we declare the TypeScript provider architecture so Qodo
+# understands the intent behind every provider.
 extra_instructions = """
 ## PROJECT CONTEXT: INVENIO SDK
 
-This repository is a TypeScript SDK that re-implements streaming providers
-from the CloudStream Kotlin ecosystem. The Kotlin source code is the
-**reference implementation**. The TypeScript code is the **web runtime port**.
+This repository is a TypeScript SDK that implements streaming providers for
+the web runtime. Providers live in `src/providers/<Language>/` and share one
+`ProviderScraper` contract.
 
 ### Architecture (read these files FIRST, in this order):
 1. `AGENTS.md` — project contract, file layout, how to run tests
 2. `CODE_OF_CONTRACT.md` — the strict TypeScript interfaces every provider must satisfy
-3. `PROVIDER_STATUS.md` — tracks which providers are ported, queued, or blocked
+3. `PROVIDER_STATUS.md` — tracks which providers are verified, queued, or blocked
 4. `src/types/index.ts` — `ProviderScraper`, `MediaResult`, `LoadResult`, `StreamResult`
 5. `src/core/Invenio.ts` — the SDK facade
 6. `src/core/ProviderRouter.ts` — how search fans out with timeouts
 7. `src/core/StreamResolver.ts` — how loadLinks is called
 8. `src/scrapers/index.ts` — the SCRAPER_REGISTRY
 
-### The Kotlin → TypeScript Relationship
-The `kotlin-source/` directory contains the **original CloudStream Kotlin
-providers**, organized by language (Arabic/, English/, Hindi/, Indonesian/,
-Italian/, German/, Multi/, Ukrainian/, Brazilian/, Bangladeshi/). These are
-READ-ONLY reference material. They are NOT part of the build.
-
-For EVERY TypeScript provider in `src/providers/<Language>/<Provider>.ts`,
-there is a corresponding Kotlin file in
-`kotlin-source/<Language>/<Provider>.kt` (or similar).
-
-**When reviewing a TypeScript provider, ALWAYS cross-reference it against
-its Kotlin source.** The Kotlin implementation is known to work correctly
-in the Android runtime. The TypeScript port must produce **identical
-functional behavior** in the web runtime, adapted for web APIs.
-
-### What to check in every provider port:
-1. **search()** — Does the TS port use the same query construction, pagination,
-   and result mapping as the Kotlin? Are selectors/regex equivalent?
-2. **load()** — Does the TS port extract the same detail fields (title,
-   poster, description, data ID)? Does `data` match what `loadLinks()` expects?
-3. **loadLinks()** — Does the TS port resolve the same stream URL? If Kotlin
-   used `loadExtractor()`, has the TS port replaced it with a per-host
-   extractor from `src/extractors/`? If the host is unsupported, is the
-   provider correctly throwing `UnsupportedHostError`?
-4. **Headers/Referers** — Are the same `User-Agent`, `Referer`, `Origin`
-   headers used? These are critical for stream playback.
-5. **Error handling** — Does the TS port catch and return empty results
-   gracefully, matching CloudStream's behavior?
-6. **Cloudflare** — If the Kotlin provider has a `CloudflareSolver.kt`,
-   does the TS provider use `cfFetch` from `src/cloudflare/solver.ts`?
+### What to check in every provider:
+1. **search()** — Does it use the right query construction, pagination, and
+   result mapping? Are selectors/regex equivalent to the live site?
+2. **load()** — Does it extract the detail fields (title, poster, description,
+   data ID)? Does `data` match what `loadLinks()` expects?
+3. **loadLinks()** — Does it resolve the same stream URL? Embed URLs must go
+   through a per-host extractor from `src/extractors/`; unsupported hosts must
+   raise `UnsupportedHostError` and be skipped with a warning.
+4. **Headers/Referers** — Are the `User-Agent`, `Referer`, `Origin` headers
+   correct? These are critical for stream playback.
+5. **Error handling** — Does the provider catch failures and return empty
+   results gracefully instead of crashing the fan-out?
+6. **Cloudflare** — Cloudflare-protected providers must route main-site
+   fetches through `cfFetch` from `src/cloudflare/fetch.ts`.
 
 ### Anti-patterns to flag:
-- Hardcoded URLs that should use `BASE_URL` constants
+- Hardcoded URLs that should use `BASE_URL`/`MAIN_URL` constants
 - Missing `User-Agent` headers (causes silent 403s)
-- Regex that doesn't match the Kotlin's regex
 - `loadLinks()` that returns raw embed URLs instead of resolved streams
 - Providers registered in `src/scrapers/index.ts` without a corresponding
   `PROVIDER_STATUS.md` entry
-- Missing tests in `tests/` for a newly ported provider
+- Missing tests in `tests/` for a new provider
 
 ### What NOT to flag:
-- Do NOT suggest adding `.cs3` or `.jar` execution. Those are Android
-  artifacts and cannot run in Node.js. The SDK reads metadata only.
+- Do NOT suggest adding `.cs3` or `.jar` execution. The SDK reads metadata only.
 - Do NOT suggest using OMSS framework/core. That was evaluated and rejected.
-- Do NOT flag the `kotlin-source/` directory as dead code. It is
-  intentional reference material.
 - Do NOT suggest Playwright/Puppeteer for Cloudflare. The project uses
   `camoufox-js` deliberately.
 
@@ -158,9 +137,9 @@ functional behavior** in the web runtime, adapted for web APIs.
 generate_ai_title = true
 enable_pr_diagram = true
 extra_instructions = """
-When describing this PR, focus on WHICH providers were ported and FROM which
-language folder. Mention whether the Kotlin source was cross-referenced.
-If the PR touches core files (src/core/), explain the architectural impact.
+When describing this PR, focus on WHICH providers were changed and in which
+language folder. If the PR touches core files (src/core/), explain the
+architectural impact.
 """
 
 
@@ -187,11 +166,9 @@ inline_comments_severity_threshold = 1
 # These are the v2 equivalent of extra_instructions. Keep them aligned with
 # the [pr_reviewer] block above.
 issues_user_guidelines = """
-Cross-reference every TypeScript provider against its Kotlin source in
-kotlin-source/<Language>/. The Kotlin implementation is the source of truth
-for functional behavior. Flag any divergence in search(), load(), or
-loadLinks() logic. Verify that loadExtractor() calls in Kotlin have been
-replaced with the correct per-host extractor in TypeScript. Check that
+Review each TypeScript provider against its own behavior contract. Flag any
+divergence in search(), load(), or loadLinks() logic. Verify that embed URLs
+are routed through the correct per-host extractor. Check that
 PROVIDER_STATUS.md is updated when a new provider is added.
 """
 
@@ -202,7 +179,7 @@ Every new provider must:
 3. Have a contract test in tests/contract/
 4. Have a unit test in tests/unit/
 5. Have an entry in PROVIDER_STATUS.md
-6. Use cfFetch from src/cloudflare/solver.ts if the Kotlin had CloudflareSolver.kt
+6. Use cfFetch from src/cloudflare/fetch.ts for Cloudflare-protected sites
 7. Use BASE_URL constants, not hardcoded URLs
 8. Include User-Agent and Referer headers on every request
 """

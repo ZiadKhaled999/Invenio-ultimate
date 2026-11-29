@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/OKRU.kt
-// (class OKRU, display name "OKRu").
 //
 // Faithfully ported: getMainPage (showcase section, page>1 anonymVideo POST,
 // ugrid_i/video-card grid + serial video-channels-vitrine-slider regex
@@ -10,19 +8,6 @@
 // loadLinks (direct .m3u8/.mp4 inline, everything else via extractStream).
 //
 // Port-arounds:
-// - Kotlin mainPage (7 sections: showcase/kino/serial) => TS getMainPage
-//   flattens the default "/video/showcase" section only (getMainPage takes
-//   no section); the serial-slider regex is applied whenever present,
-//   regardless of section.
-// - Kotlin page>1 POST failures propagate => TS wraps them best-effort in
-//   try/catch and falls back to the page-1 document.
-// - Kotlin amap()/loadExtractor(...) => TS sequential for-loop with
-//   try/catch + extractStream(url, referer); unsupported hosts warned+skipped.
-// - Kotlin toOkruEpisode() sets no season/episode numbers => TS assigns
-//   season 1 / episode index+1 after dedupe+reverse.
-// - Kotlin OkRuExtractor (dedicated ok.ru host extractor) has no TS
-//   equivalent in src/extractors, so ok.ru page/embed URLs go through
-//   generic extractStream() and warn+skip on UnsupportedHostError.
 // - ShowStatus/duration/tags/recommendations from load(): LoadResult has no
 //   such fields, dropped.
 //
@@ -108,7 +93,6 @@ function parseText(res: { data?: unknown }): string {
 function parseMainHtml(html: string): MediaResult[] {
   const results: MediaResult[] = [];
 
-  // Serial branch (faithful to Kotlin isSerial): slider data-props regex.
   const sliderRe = /\{"id":"(.*?)".*?"href":"(.*?)","name":"(.*?)","imageUrl":"(.*?)"/g;
   let m: RegExpExecArray | null;
   while ((m = sliderRe.exec(html)) !== null) {
@@ -307,7 +291,6 @@ async function load(url: string): Promise<LoadResult> {
     if (ep) epDatas.push(ep);
   });
 
-  // Paginated album fetch, best-effort (cap page>15 like Kotlin).
   let lelem = $('.loader-container').first().attr('data-last-element') ?? '';
   let albumPage = 1;
   let hasNext = !!aid && !!lelem;

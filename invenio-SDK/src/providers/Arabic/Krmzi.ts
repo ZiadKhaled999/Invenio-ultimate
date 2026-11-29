@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/krmzy.kt
-// (class krmzyProvider, display name "قرمزي").
 //
 // Faithfully ported: getMainPage (series-list feed), search (?s= vs
 // /search/ page 2+), load (singleSeries episode->series redirect, movie
@@ -11,11 +9,8 @@
 // - Registry-id deviation: Multi already registers 'Krmzy'
 //   (https://krmzy.org); this sibling site (https://krmzi.org) registers
 //   as 'Krmzi' to avoid collision.
-// - Kotlin M3u8Helper.generateM3u8 variant expansion => TS single direct
-//   m3u8/mp4 StreamResult per payload (no variant expansion).
 // - The eval-packer deobfuscator => direct media-URL regex; packed pages
 //   without a direct URL fall through to extractStream.
-// - Kotlin log-to-file lines, dropped (console.warn kept for skips).
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

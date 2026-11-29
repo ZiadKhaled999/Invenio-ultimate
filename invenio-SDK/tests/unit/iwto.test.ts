@@ -60,7 +60,7 @@ afterAll(() => {
 });
 
 describe('iwtoScraper', () => {
-  it('has the Kotlin class id, en language and Movie/TvSeries types', () => {
+  it('has the expected class id, en language and Movie/TvSeries types', () => {
     expect(iwtoScraper.id).toBe('IWTO');
     expect(iwtoScraper.language).toBe('en');
     expect(iwtoScraper.types).toEqual(['Movie', 'TvSeries']);

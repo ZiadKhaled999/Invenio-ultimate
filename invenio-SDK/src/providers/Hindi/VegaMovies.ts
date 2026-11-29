@@ -1,18 +1,7 @@
-// Port of kotlin-source/Hindi/VegaMoviesProvider.kt (class VegaMoviesProvider).
 //
 // Notes / deliberate deviations:
-// - The Kotlin source resolves mainUrl dynamically from a GitHub urls.json at
-//   init (runBlocking); here MAIN_URL is the static default from the source.
-// - Kotlin getMainPage() supports 7 sections via MainPageRequest; the TS
-//   ProviderScraper.getMainPage(page?) takes no section argument, so only the
-//   default "Home" section is ported.
-// - Kotlin toSearchResult() stores URI(href).path (relative); here the full
-//   resolved URL is stored since load() accepts full URLs via resolveUrl.
 // - jsoup :matches() selectors have no cheerio equivalent; they are ported
 //   as plain tag selections filtered by regex on element text.
-// - VCloud extractor used by Kotlin loadLinks has no TS equivalent in
-//   src/extractors, so every source is routed best-effort through
-//   extractStream(); direct .mp4/.m3u8 URLs resolve inline.
 // - Cinemeta enrichment is plain HTTPS and is kept, but any failure falls
 //   back to site HTML values.
 

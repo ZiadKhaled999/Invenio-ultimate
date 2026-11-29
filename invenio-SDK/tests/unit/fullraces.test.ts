@@ -39,7 +39,7 @@ afterAll(() => {
 });
 
 describe('fullRacesScraper', () => {
-  it('has the Kotlin class id and series/live types', () => {
+  it('has the expected class id and series/live types', () => {
     expect(fullRacesScraper.id).toBe('FullRaces');
     expect(fullRacesScraper.language).toBe('en');
     expect(fullRacesScraper.types).toContain('TvSeries');

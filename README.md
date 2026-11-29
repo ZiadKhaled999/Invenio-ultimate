@@ -852,7 +852,6 @@ A local workspace dependency (`"invenio-sdk": "file:./invenio-SDK"`), version `1
 | `src/cloudflare/` | `cfFetch`, cookie mirror, capability probe, Cloudflare-specific errors |
 | `src/debug/` | Opt-in observer/logger/probe/doctor (`new Invenio({ debug: true })`) |
 | `src/cli/` | Zero-dependency CLI (`bin: invenio`) |
-| `kotlin-source/` | Read-only Kotlin reference ports — never imported at runtime |
 
 ### 13.2 CLI
 

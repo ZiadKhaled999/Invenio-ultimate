@@ -93,7 +93,7 @@ See [`docs/PLAYBACK_VERIFICATION.md`](docs/PLAYBACK_VERIFICATION.md) — probe-v
 
 ## Contributing
 
-Read [`CODE_OF_CONTRACT.md`](CODE_OF_CONTRACT.md) (binding — overrides any other instruction) and [`AGENTS.md`](AGENTS.md) (commands, architecture, conventions) before touching code. Short version: providers live in `src/providers/<Language>/`, register in `SCRAPER_REGISTRY`, axios + cheerio, `.js` import suffixes, secrets via `process.env`, `kotlin-source/` is read-only reference, mocked tests via `nock` (`npm test`), never run `test:e2e` by default.
+Read [`CODE_OF_CONTRACT.md`](CODE_OF_CONTRACT.md) (binding — overrides any other instruction) and [`AGENTS.md`](AGENTS.md) (commands, architecture, conventions) before touching code. Short version: providers live in `src/providers/<Language>/`, register in `SCRAPER_REGISTRY`, axios + cheerio, `.js` import suffixes, secrets via `process.env`, mocked tests via `nock` (`npm test`), never run `test:e2e` by default.
 
 ## License
 

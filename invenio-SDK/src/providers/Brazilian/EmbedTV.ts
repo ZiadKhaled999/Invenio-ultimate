@@ -1,4 +1,3 @@
-// Port of kotlin-source/Brazilian/EmbedTV.kt (MainAPI class EmbedTv).
 // Live-TV channel aggregator (NOT a TMDB embed aggregator): channel cards on the
 // homepage link to per-channel player pages whose <script> tags (or a
 // [data-stream] attribute) hold the direct .m3u8 URL or a .txt stream-list URL.
@@ -7,8 +6,6 @@
 // - `M3u8Helper.generateM3u8(name, txtUrl, ...)` (fetches a .txt file listing
 //   stream URLs and expands it into links) -> axios GET of the .txt file +
 //   regex extraction of the .m3u8 URLs it contains.
-// - `android.util.Base64` / `ByteArrayOutputStream` are imported in the Kotlin
-//   source but never used, so nothing to port.
 // - ErrorLoadingException -> plain Error.
 import axios from 'axios';
 import * as cheerio from 'cheerio';
@@ -63,7 +60,6 @@ async function getMainPage(_page = 1): Promise<MediaResult[]> {
   const $ = await fetchDocument(MAIN_SITE);
   const results: MediaResult[] = [];
 
-  // "Jogos de Hoje" football section (flattened; Kotlin groups it as its own row).
   $('.session.futebol .card').each((_i, card) => {
     const el = $(card);
     const channelId = (el.attr('data-channel') ?? '').trim();
@@ -79,7 +75,6 @@ async function getMainPage(_page = 1): Promise<MediaResult[]> {
     );
   });
 
-  // Per-category channel rows (flattened; Kotlin keeps each category as a row).
   $('.categorie').each((_i, category) => {
     const cards = $(category).find('.card');
     cards.each((_j, card) => {
@@ -215,7 +210,6 @@ function extractStreamUrl($: cheerio.CheerioAPI): string | undefined {
   }
 
   if (streamUrl) {
-    // Mirror the Kotlin punycode workaround.
     streamUrl = streamUrl.replace(
       'xn--d1ma04s8hp12.cloudfront.lat',
       'd1ma04s8hp12.cloudfront.lat',

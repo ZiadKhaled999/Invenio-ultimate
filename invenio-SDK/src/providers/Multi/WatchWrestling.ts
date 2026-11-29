@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/WatchWrestling.kt
-// (class WatchWrestling, display name "WatchWrestling").
 //
 // Faithfully ported: getMainPage (div.loop-content div.item cards),
 // search (?s= query), load (h1.entry-title + og poster), loadLinks
@@ -8,10 +6,6 @@
 // fastvid iframe => embed iframe => extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin launch{}/joinAll() (concurrent map) => TS sequential for-loop
-//   with try/catch.
 // - Per-link display names ("$hostTitle - $partLabel"): StreamResult has
 //   no label field, dropped.
 // - Tags/recommendations from load(): LoadResult has no such fields,

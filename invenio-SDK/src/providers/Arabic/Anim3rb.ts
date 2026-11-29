@@ -1,10 +1,7 @@
-// Port of kotlin-source/Arabic/Anim3rb/anim3rbProvider.kt
-// (class Anime3rb, display name "Anime3rb", language "ar").
 //
 // CF provider: requiresCloudflare: true, all GETs go through
 // src/cloudflare/cfFetch(). Search POSTs to /livewire/update go through
 // plain axios.post (cfFetch is GET-only); a failed search POST returns []
-// (mirrors Kotlin's non-200 => emptyList()).
 //
 // Faithfully ported: getMainPage (pinned "الأنميات المثبتة" + #videos
 // latest + "آخر الأنميات المضافة" glide video-cards, flattened), search
@@ -16,32 +13,6 @@
 // quality).
 //
 // Port-arounds:
-// - kotlin-source/Arabic/Anim3rb/CloudflareSolver.kt (Android WebView +
-//   CookieManager cookie hunter) is Android-specific and NOT ported; TS
-//   uses the shared cfFetch() layer (camoufox-js solve once on 403/503/429,
-//   cf_clearance cookie cached + retried).
-// - Kotlin savedCookies (set-cookie harvested on the landing GET, replayed
-//   on the Livewire POST) => TS harvests set-cookie from the cfFetch
-//   landing-page response and forwards name=value pairs as the POST Cookie
-//   header.
-// - Kotlin's third player-URL unescape (.replace("\\u0026", "&") applied
-//   AFTER backslash stripping) is a no-op since the backslashes are already
-//   gone, so it is dropped; backslash + &amp; unescapes are kept.
-// - Kotlin wire:snapshot entity-unescape (Jsoup Parser.unescapeEntities) is
-//   unneeded: cheerio already decodes entities in attribute values. The
-//   wire:id/wire:snapshot attributes are read via .attr() (exact-name
-//   lookup) instead of CSS selectors to avoid colon-escaping issues.
-// - Kotlin TvType set {Anime, AnimeMovie, OVA} => types: ['Anime']
-//   (OVA/AnimeMovie -> Anime per repo mapping; Torrent n/a). Per-search-card
-//   movie signals (badge contains Movie/Film, "فيلم" in title) map to
-//   MediaResult type 'Movie', else 'Anime'.
-// - Kotlin newAnimeSearchResponse addDubStatus(episodeCount) has no TS
-//   equivalent; the episode count is dropped.
-// - Kotlin load() always returns a TvSeries response even with zero
-//   episodes; TS returns type 'Movie' when no .video-list anchors exist
-//   (episodes[] is required for series) and type 'Anime' otherwise.
-// - Kotlin newEpisode(episode = null) => TS Episode.episode is a required
-//   number, so unparseable counts fall back to the card's position.
 // - vid3rb.com has no TS host extractor: the player URL is still offered to
 //   extractStream() first (warn + skip on UnsupportedHostError), and the
 //   ported inline video_sources JSON parse remains the primary path.
@@ -298,7 +269,6 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
   const streams: StreamResult[] = [];
   const seen = new Set<string>();
 
-  // 1. vid3rb player URL (ported Kotlin playerPattern).
   const playerMatch = PLAYER_RE.exec(html);
   const playerUrl = playerMatch ? playerMatch[0].replace(/\\/g, '').replace(/&amp;/g, '&') : null;
   if (playerUrl) {

@@ -29,7 +29,6 @@
 - Routing is by registry id: `searchOne`/`getDetails`/`getStreams` throw `Unknown provider` unless the id is in `SCRAPER_REGISTRY`. Keep `MediaResult.provider` / `StreamResult.provider` equal to the scraper `id`.
 - `src/types/index.ts` is the contract: `ProviderScraper { id, name, language, types, search, load, loadLinks(data, season?, episode?) }`. Series `load()` must return `episodes[]` (`{ season, episode }`); `getStreams` passes `season`/`episode` through to `loadLinks`.
 - `src/extractors/` implements `HostExtractor { name, domains, matchesUrl, extract }`, routed by `findExtractor`/`extractStream`. Unknown hosts must throw `UnsupportedHostError`, never return empty silently.
-- `kotlin-source/` is read-only Kotlin reference — never import from `src/` at runtime.
 - `getTrending` only queries scrapers defining optional `getMainPage`; others are skipped silently.
 - `src/debug/` (logger, observer, probe, doctor) is opt-in diagnostics: `new Invenio({ debug: true })` attaches a `DebugObserver`. `searchAll`'s `allSettled` default silent-drop behavior is unchanged without it. Infra work must not touch provider files.
 - `src/cli/` is a zero-dependency CLI (`bin.invenio` → `dist/cli/index.js`): `search`, `details`, `streams`, `play`, `doctor`, `providers`. Build with `npm run build`, run `node dist/cli/index.js ...`. Pure helpers (`parseArgs`, `buildMpvCommand`) are exported for unit tests — don't spawn `dist/` from vitest.

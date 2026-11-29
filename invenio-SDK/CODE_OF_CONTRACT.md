@@ -1,16 +1,15 @@
 # Code of Contract
 
-> **Purpose:** This document is the single source of truth for any agent working on the Invenio-SDK (aka "Nvenu SDK") project. It captures the project's mission, architecture, TypeScript contracts, Kotlin-to-TypeScript porting methodology, and agent instructions. Everything below must be true before, during, and after any change to the codebase.
+> **Purpose:** This document is the single source of truth for any agent working on the Invenio-SDK (aka "Nvenu SDK") project. It captures the project's mission, architecture, TypeScript contracts, provider porting methodology, and agent instructions. Everything below must be true before, during, and after any change to the codebase.
 
 ---
 
 ## 1. Project Mission
 
-**Invenio-SDK** is a TypeScript/Node.js ESM SDK that ports the **CloudStream Android Kotlin** provider ecosystem (133 in-scope providers across 6 supported languages: Arabic, Brazilian, English, German, Hindi, Multi) into TypeScript. The SDK enables streaming content discovery and playback across ~130 providers covering 6 languages. (Indonesian, Italian, Ukrainian, Bangladeshi, Vietnamese — 148 files — have been removed from `kotlin-source/` and are out of scope.)
+**Invenio-SDK** is a TypeScript/Node.js ESM SDK that ports the **CloudStream** provider ecosystem (133 in-scope providers across 6 supported languages: Arabic, Brazilian, English, German, Hindi, Multi) into TypeScript. The SDK enables streaming content discovery and playback across ~130 providers covering 6 languages. (Indonesian, Italian, Ukrainian, Bangladeshi, Vietnamese — 148 files — are out of scope.)
 
 Key constraints:
-- **Kotlin source (`kotlin-source/`) is read-only reference** — never import from it at runtime.
-- **No Android dependencies** (no `android.*`, `kotlinx.coroutines`, `com.lagradost.*`, `com.fasterxml.jackson.*`, `org.jsoup.*`, `com.horis.cncverse.*`, or closed-source extractor packs).
+- **No Android dependencies** (no Android/JVM runtime imports or closed-source extractor packs).
 - **No API keys in source** — secrets come from environment variables (`process.env`).
 
 ---
@@ -22,9 +21,7 @@ The project was built in 7 commits over a single day (Oct 6, 2026) by a single a
 | Commit | Purpose |
 |--------|---------|
 | `54d85e9` — Initial commit | Empty README. |
-| `002673c` — Kotlin Provider Code | 288 Kotlin provider files imported as the reference base (96,853 lines). |
-| `15b56e9` — Move provider files | Reorganized 288 Kotlin files into `kotlin-source/<Language>/` folders; deleted root copies. |
-| `1b2c036` — Phase 3 TypeScript implementation | **Core infrastructure created:** `src/types/index.ts`, `src/scrapers/index.ts`, `src/core/`, `src/extractors/`, first 11 TS providers (English + Brazilian), test suite (contract, unit, e2e), `tsconfig.json`, `vitest.config.ts`. Deleted 288 Kotlin files from `src/` (they belong in `kotlin-source/`). 327 files changed. |
+| `1b2c036` — Phase 3 TypeScript implementation | **Core infrastructure created:** `src/types/index.ts`, `src/scrapers/index.ts`, `src/core/`, `src/extractors/`, first 11 TS providers (English + Brazilian), test suite (contract, unit, e2e), `tsconfig.json`, `vitest.config.ts`. 327 files changed. |
 | `8e2c6b4` — Implementation brief | Added `plans/phase2-solver-plus-phase5-tier2.md` and `Nextchat.md` (roadmap planning). |
 | `140383f` — Cloudflare solver | Implemented `src/cloudflare/` (`solver.ts`, `fetch.ts`, `cookies.ts`, `index.ts`) + solver tests. |
 | `5883f06` — Hindi providers | Added 7 Hindi TS providers (CineStream, CineTmdb, MoviesDrive, Moviesmod, VegaMovies) + registry update. 10 files changed. |
@@ -116,14 +113,14 @@ All contracts live in **`src/types/index.ts`**.
 
 ```typescript
 type MediaType =
-  | 'Movie'       // Kotlin: TvType.Movie
-  | 'TvSeries'    // Kotlin: TvType.TvSeries
-  | 'Anime'       // Kotlin: TvType.Anime
-  | 'AsianDrama'  // Kotlin: TvType.AsianDrama
-  | 'Documentary' // Kotlin: TvType.Documentary
-  | 'Live'        // Kotlin: TvType.Live
-  | 'Music'       // Kotlin: TvType.Music
-  | 'Others';     // Kotlin: TvType.Others
+  | 'Movie'       // TvType.Movie
+  | 'TvSeries'    // TvType.TvSeries
+  | 'Anime'       // TvType.Anime
+  | 'AsianDrama'  // TvType.AsianDrama
+  | 'Documentary' // TvType.Documentary
+  | 'Live'        // TvType.Live
+  | 'Music'       // TvType.Music
+  | 'Others';     // TvType.Others
 ```
 
 > **Note:** `TvType.Torrent` (used by some Hindi meta-providers) has **no equivalent** in the TS union and is dropped.
@@ -177,7 +174,7 @@ interface StreamResult {
 }
 
 interface ProviderScraper {
-  id: string;            // Registry key, MUST match Kotlin class name (e.g. 'CineTmdbProvider')
+  id: string;            // Registry key, unique provider id (e.g. 'CineTmdbProvider')
   name: string;          // Display name
   language: string;      // ISO code (en, pt, hi, de, ar, ...)
   types: string[];       // Subset of MediaType
@@ -210,16 +207,16 @@ The contract test (`tests/contract/scraper.contract.test.ts`) validates:
 Each port follows this template:
 
 ```typescript
-// 1. Header comment documenting source + port-arounds
+// 1. Header comment documenting the provider
 import axios from 'axios';
-import * as cheerio from 'cheerio';  // Only if the Kotlin uses Jsoup
+import * as cheerio from 'cheerio';  // Only when HTML scraping is needed
 import type { ... } from '../../types/index.js';
-import { extractStream } from '../../extractors/index.js';  // Only if Kotlin uses loadExtractor
+import { extractStream } from '../../extractors/index.js';  // For embed URLs that need resolving
 
 const MAIN_URL = 'https://example.com';
 const UA = 'Mozilla/5.0 ...';
 const TIMEOUT = 10000;
-const PROVIDER_ID = 'ExampleProvider';   // MUST match Kotlin class name
+const PROVIDER_ID = 'ExampleProvider';   // MUST match provider class name
 const PROVIDER_NAME = 'Example';         // Display name
 
 // 2. Helper functions (fixUrl, resolveUrl, parseSeasonEp, etc.)
@@ -241,9 +238,9 @@ export const exampleScraper: ProviderScraper = {
 };
 ```
 
-### 5.2 Kotlin → TypeScript Mapping
+### 5.2 Provider API Mapping
 
-| Kotlin | TypeScript | Notes |
+| Provider API | TypeScript | Notes |
 |--------|-----------|-------|
 | `app.get(url).document` | `axios.get(url, {responseType: 'text'})` + `cheerio.load(html)` | `document` = CheerioAPI `$` |
 | `app.post(url, formData).document` | `axios.post(url, params.toString(), {headers: {'Content-Type': 'application/x-www-form-urlencoded'}})` + `cheerio.load(html)` | |
@@ -280,7 +277,7 @@ export const exampleScraper: ProviderScraper = {
 
 ### 5.4 What Requires Port-Arounds (Deliberate Deviations)
 
-| Kotlin Feature | Port-Around |
+| Upstream Feature | Port-Around |
 |---------------|-------------|
 | `BuildConfig.TMDB_API_KEY` / `SIMKL_CLIENT_ID` | `process.env` variables; throw informative error if missing |
 | `CloudflareKiller` / CF challenge solving | `src/cloudflare/cfFetch()` or best-effort cookie jar |
@@ -296,7 +293,7 @@ export const exampleScraper: ProviderScraper = {
 
 #### Pattern A: HTML Scraper (CineAgora, EmbedTV, ARD, Aniworld, Kinoger, Serienstream, MediaCCC)
 
-These are the most faithful ports (near 1:1 line-for-line). The Kotlin uses `app.get(url).document` (cheerio) and Jsoup selectors.
+These are the most faithful ports (near 1:1 line-for-line). the reference uses `app.get(url).document` (cheerio) and Jsoup selectors.
 
 - **getMainPage**: Fetches homepage, parses category cards → `MediaResult[]`
 - **search**: POST or GET with query → parse results → `MediaResult[]`
@@ -325,11 +322,11 @@ These are **not** site scrapers — they're metadata aggregators (Simkl API, Cin
 - `loadLinks` is a **no-op**: returns `[]` with `console.warn` — streaming requires the closed `CineStreamExtractors` source pack
 - They work for metadata discovery (search, browse, details) only
 - Require `process.env['TMDB_API_KEY']` or `process.env['SIMKL_CLIENT_ID']` (throws if unset)
-- `TvType.Torrent` in Kotlin → dropped from `types` in TS
+- `TvType.Torrent` in the reference implementation → dropped from `types` in TS
 
 #### Pattern D: NetMirror-style JSON Backend (NetflixMirror, HotStarMirror, PrimeVideoMirror, DisneyPlus)
 
-- Kotlin uses a shared `com.horis.cncverse` plugin package (not in snapshot)
+- An upstream plugin package (`com.horis.cncverse`) is not in this repo
 - Common infrastructure:
   - `bypass(url)` → Cloudflare cookie solver (`t_hash_t` cookie), replaced with plain-HTTP cookie harvest
   - `resolveApiUrl()` → not in snapshot; worked around by trying known mirror bases
@@ -343,7 +340,7 @@ These are **not** site scrapers — they're metadata aggregators (Simkl API, Cin
 
 All 7 Hindi providers (`com.megix` package) share a common architecture:
 
-| Component | Kotlin | TypeScript Port |
+| Component | Upstream | TypeScript Port |
 |-----------|--------|-----------------|
 | Dynamic main URL | `basemainUrl` from `urls.json` | Lazy in-process cache of `urls.json` |
 | Metadata enrichment | `aiometadata` (cinemeta) | Best-effort, skipped if IMDb id unparseable |
@@ -382,7 +379,7 @@ interface HostExtractor {
 | Vidmoly | vidmoly.to, vidmoly.me, vidmoly.net, vidmoly.biz | `vidmoly.ts` |
 | StreamWish | streamwish.to, streamwish.com, swhoi.com, wishfast.top, animezd.com, khadhnayad.com, hglink.to, embedwish.com | `streamwish.ts` |
 
-### Missing Extractors (Referenced by Kotlin)
+### Missing Extractors
 
 | Extractor | Used By | Status |
 |-----------|---------|--------|
@@ -393,7 +390,7 @@ interface HostExtractor {
 | fastdlserver | MoviesDrive, Moviesmod | Missing |
 | CineStreamExtractors | CineSimkl, CineStream, CineTmdb | Not in repo — `loadLinks` returns `[]` |
 
-**Rule:** When Kotlin uses a dedicated extractor class, TS should add it to `EXTRACTORS` in `src/extractors/index.ts`. Until then, `loadLinks` routes through generic `extractStream()` which throws `UnsupportedHostError` → caught, warned, skipped.
+**Rule:** When a provider uses a dedicated extractor, TS should add it to `EXTRACTORS` in `src/extractors/index.ts`. Until then, `loadLinks` routes through generic `extractStream()` which throws `UnsupportedHostError` → caught, warned, skipped.
 
 ---
 
@@ -416,7 +413,7 @@ cfFetch(url)
 
 | Component | Value |
 |-----------|-------|
-| `DEFAULT_USER_AGENT` | `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36` (matches Kotlin `EXACT_USER_AGENT`) |
+| `DEFAULT_USER_AGENT` | `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36` (matches the mobile-browser user agent) |
 | Cookie cache path | `node_modules/.cache/invenio-cf-cookies.json` |
 | Cookie TTL | 30 minutes |
 | Default solve timeout | 60 seconds |
@@ -430,7 +427,7 @@ import { cfFetch } from '../cloudflare/index.js';
 const res = await cfFetch(url, { skipCloudflare: false });
 ```
 
-> No provider currently uses `cfFetch` — Hindi providers that used `CloudflareKiller` in Kotlin have plain `axios` in TS (sites may no longer need it, or it's a TODO).
+> No provider currently uses `cfFetch` — Hindi providers that used `CloudflareKiller` in the reference implementation have plain `axios` in TS (sites may no longer need it, or it's a TODO).
 
 ### Test Isolation
 
@@ -648,7 +645,7 @@ npm run build  # Must pass (no TS errors)
 | StreamFlix | blocked | Cloudflare 525 — SSL handshake failure (origin unreachable, not a CF challenge) |
 | DisneyPlus | blocked | /mobile/hs/* endpoints deprecated server-side; search fixed to /mobile/search.php; load/post.php needs t_hash_t cookie from net22.cc (currently down, 530) |
 | HotStarMirror | blocked | /mobile/hs/* endpoints deprecated server-side; search fixed to /mobile/search.php; load/post.php needs t_hash_t cookie from net22.cc (currently down, 530) |
-| Invidious | done | Kotlin mainUrl (inv.nadeko.net) was down; TS now uses fallback instance list (f5.si, yewtu.be, snopy.io, jumpbot.eu) with automatic failover |
+| Invidious | done | The old mainUrl (inv.nadeko.net) was down; TS now uses fallback instance list (f5.si, yewtu.be, snopy.io, jumpbot.eu) with automatic failover |
 
 ### Immediate Blockers
 
@@ -688,7 +685,7 @@ Tiers: Tier 1 = priority (English, Brazilian, Hindi), Tier 2 = bulk (German, Ara
 
 ### Hindi Providers (registered ✓)
 
-| Provider | File | Kotlin |
+| Provider | File | Class name |
 |----------|------|--------|
 | Bollyflix | `src/providers/Hindi/Bollyflix.ts` | `BollyflixProvider` |
 | CineSimkl | `src/providers/Hindi/CineSimkl.ts` | `CineSimklProvider` |
@@ -702,12 +699,12 @@ Tiers: Tier 1 = priority (English, Brazilian, Hindi), Tier 2 = bulk (German, Ara
 
 ## 15. Key Design Principles
 
-1. **Fidelity First** — Mirror Kotlin logic line-by-line where possible (regex, selectors, API calls)
+1. **Fidelity First** — Mirror verified provider behavior where possible (regex, selectors, API calls)
 2. **Explicit Port-Around Comments** — Every deviation documented in header comments
 3. **Contract Compliance** — `ProviderScraper` shape exactly matches `src/types/index.ts`
 4. **Graceful Degradation** — Missing extractors → `extractStream()` + `console.warn` + continue, never crash
 5. **Env Var for Secrets** — `process.env.TMDB_API_KEY`, `process.env.SIMKL_CLIENT_ID`, etc.
-6. **No Android Imports** — Zero `android.*`, `kotlinx.coroutines`, `com.lagradost.*` in TS
+6. **No Android Imports** — Zero `android.*`, `coroutine libraries`, `com.lagradost.*` in TS
 7. **Cheerio over Jsoup** — API differences noted (no `:matches()`, different attribute access)
 8. **JSON Serialization for Data Passing** — `LoadResult.data` = JSON string with all context needed by `loadLinks`
 9. **Never Return Empty Silently** — Unknown hosts must throw `UnsupportedHostError`

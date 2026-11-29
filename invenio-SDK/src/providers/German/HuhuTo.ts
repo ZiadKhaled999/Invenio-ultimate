@@ -1,5 +1,3 @@
-// Port of kotlin-source/German/HuhuTo.kt
-// (class HuhuTo, display name "Huhu").
 //
 // Faithfully ported: getMainPage (trending API by section), search (movies +
 // series API search merged alternating), load (info API: movie vs series with
@@ -7,12 +5,8 @@
 // extractStream().
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) -> TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
 // - addTMDbId() from load(): LoadResult has no such field, dropped.
 // - addTrailer() / video trailers: LoadResult has no trailer field, dropped.
-// - Kotlin mergeListsAlternating() with max(a,b): ported as sequential
-//   interleaving loop.
 
 import axios from 'axios';
 import type { Episode, LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';
@@ -27,7 +21,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// mainPageOf sections from the Kotlin source.
 const MAIN_PAGE_SECTIONS = ['movie', 'series'];
 
 const HUHU_HEADERS = {

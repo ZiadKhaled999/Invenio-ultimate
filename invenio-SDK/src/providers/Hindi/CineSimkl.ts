@@ -1,5 +1,3 @@
-// Port of kotlin-source/Hindi/CineSimklProvider.kt (class CineSimklProvider,
-// display name "CineSimkl").
 //
 // Faithfully ported (best-effort): search (movie + tv + anime endpoints,
 // interleaved), getMainPage (default "Trending Movies Today" section), and
@@ -18,11 +16,6 @@
 //   (best-effort, failures fall back to Simkl fields).
 // - TvType.Torrent has no equivalent in the TS MediaType union, so it is
 //   dropped from `types`.
-// - loadLinks(): the Kotlin implementation fans out to
-//   CineStreamExtractors.invokeAllSources/invokeAllAnimeSources, a source pack
-//   that is NOT part of this repo snapshot, and never calls loadExtractor() on
-//   a concrete URL — so there is nothing to route through extractStream().
-//   loadLinks() therefore returns [] (with a console.warn).
 
 import axios from 'axios';
 import type {
@@ -51,7 +44,7 @@ function clientId(): string {
   const key = process.env['SIMKL_CLIENT_ID'] ?? '';
   if (!key) {
     throw new Error(
-      `[${PROVIDER_NAME}] missing Simkl API key: set SIMKL_CLIENT_ID (Kotlin: BuildConfig.SIMKL_CLIENT_ID)`,
+      `[${PROVIDER_NAME}] missing Simkl API key: set SIMKL_CLIENT_ID`,
     );
   }
   return key;
@@ -65,7 +58,7 @@ function requireDetailKey(): string {
   const key = detailKey();
   if (!key) {
     throw new Error(
-      `[${PROVIDER_NAME}] missing Simkl API key: set SIMKL_API or SIMKL_CLIENT_ID (Kotlin: BuildConfig.SIMKL_API)`,
+      `[${PROVIDER_NAME}] missing Simkl API key: set SIMKL_API or SIMKL_CLIENT_ID`,
     );
   }
   return key;
@@ -322,7 +315,6 @@ async function load(url: string): Promise<LoadResult> {
   if (!simklId) throw new Error(`[${PROVIDER_NAME}] invalid url: no numeric Simkl id in ${url}`);
   const key = requireDetailKey();
   const headers = { 'Content-Type': 'application/json', 'User-Agent': UA };
-  // Kotlin uses allowRedirects = false and follows the Location header
   // manually, appending extended=full when the redirect target lacks it.
   let res = await axios.get<SimklResponse>(
     `${API_URL}/${simklType}/${simklId}?client_id=${key}&extended=full`,
@@ -487,7 +479,6 @@ async function loadLinks(
   _season?: number,
   _episode?: number,
 ): Promise<StreamResult[]> {
-  // The Kotlin loadLinks() delegates to the CineStreamExtractors source pack
   // (invokeAllSources / invokeAllAnimeSources), which is not part of this repo
   // snapshot, and never resolves a concrete host URL — so there is nothing to
   // pass to extractStream(). Best-effort: resolve no streams.

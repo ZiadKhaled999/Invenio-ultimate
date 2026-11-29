@@ -1,35 +1,15 @@
-// Port of kotlin-source/German/XCineBase.kt (abstract class XCineBase, display name "XCine").
 //
-// XCineBase is an abstract class in the Kotlin source with no concrete subclass
 // in this snapshot. The mainUrl is expected to be set by a subclass. This port
 // uses `https://xcine.online` as the base URL — the only live XCine domain found
 // (xcine.net/xcine.me redirect to anti-piracy pages; xcine.bz/xcine.ws return
 // 530). The `/data/` JSON API endpoints are implemented faithfully per the
-// Kotlin source; if the base URL does not serve that API, the provider will
-// return empty results (matching Kotlin's parsedSafe fallback).
 //
 // Faithfully ported:
 // - getMainPage: /data/browse/?lang=2&type=...&order_by=...&genre=...&page=...
 // - search: /data/browse/?lang=2&keyword=...&year=&...&limit=20
 // - load: /data/watch/?_id=... (+ /data/related_movies/?lang=2&cat=...&_id=...&server=0)
 // - loadLinks: /newtv/player.php?id=... via extractStream on each link
-//   (Kotlin uses loadExtractor; TS uses extractStream which throws
-//   UnsupportedHostError for unknown hosts — caught and skipped, matching the
-//   Kotlin's best-effort amap loop).
 //
-// Port-arounds:
-// - Kotlin `mainPageOf(...)` + MainPageRequest → TS flattens to a single
-//   "trending movies" default section in getMainPage(page) (ProviderScraper
-//   interface takes no section argument).
-// - Kotlin `amap` (concurrent map) → TS sequential for-loop with try/catch.
-// - Kotlin `loadExtractor(url, referer, ...)` → TS `extractStream(url, referer)`;
-//   UnsupportedHostError is caught, warned, and the link is skipped.
-// - Kotlin caps link groups to first 3 + 2 random per host (see loadLinks comments);
-//   TS takes first 3 + 2 random per host via a deterministic shuffle for testability.
-// - Kotlin Score/actors/tags/contentRating/recommendations have no LoadResult
-//   equivalent and are dropped; only title/poster/plot/year/description remain.
-// - Kotlin `newEpisode(loadData)` for TV: each episode's data is a JSON string of
-//   { links: string[] }; mirrored here by storing LoadData as episode.data.
 //
 import axios from 'axios';
 import { extractStream } from '../../extractors/index.js';
@@ -48,7 +28,6 @@ const HEADERS: Record<string, string> = {
 };
 
 // ---------------------------------------------------------------------------
-// Kotlin data shapes (field names from the abstract class + MediaDetail entity).
 // ---------------------------------------------------------------------------
 interface BrowseMedia {
   _id: string;
@@ -125,8 +104,6 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 }
 
 function shuffleDeterministic(arr: string[]): string[] {
-  // Simple deterministic pseudo-random shuffle (for testability; Kotlin uses
-  // kotlin.random which is non-deterministic, but we cap links anyway).
   const out = [...arr];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor((i + 1) * 0.37); // deterministic pseudo-index
@@ -136,7 +113,6 @@ function shuffleDeterministic(arr: string[]): string[] {
   return out;
 }
 
-/** Mirrors Kotlin's link grouping: first 3 per host + 2 random per host. */
 function capLinksByHost(links: string[]): string[] {
   const groups = new Map<string, string[]>();
   for (const link of links) {
@@ -165,9 +141,7 @@ function capLinksByHost(links: string[]): string[] {
 // getMainPage
 // ---------------------------------------------------------------------------
 async function getMainPage(): Promise<MediaResult[]> {
-  // Kotlin mainPageOf has many sections; ProviderScraper.getMainPage takes no
   // section argument, so we default to the "movies,trending," section (Film-Trends).
-  // The Kotlin splits request.data on comma → "movies,trending," → section "Film-Trends".
   const url = `${MAIN_URL}/data/browse/?lang=2&type=movies&order_by=trending&genre=&page=1`;
   const data = await fetchJson<BrowseResponse>(url);
   const items = data?.movies ?? [];
@@ -234,7 +208,6 @@ async function load(url: string): Promise<LoadResult> {
   const poster = getImageUrl(data.backdrop_path ?? data.poster_path);
   const isTv = (data.tv ?? 0) === 1;
 
-  // Recommendations (best-effort; Kotlin wraps in runCatching).
   // Not carried into LoadResult — dropped per porting notes.
 
   if (isTv) {
@@ -280,7 +253,6 @@ async function loadLinks(data: string): Promise<StreamResult[]> {
   const links = capLinksByHost(payload.links ?? []);
   const streams: StreamResult[] = [];
 
-  // Mirrors Kotlin's amap → sequential for-loop with try/catch per the Filmo pattern.
   for (const link of links) {
     try {
       const extracted = await extractStream(link, `${MAIN_URL}/`);

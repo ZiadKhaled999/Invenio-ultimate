@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Animejara.kt
-// (class Animejara, display name "Animejara").
 //
 // Faithfully ported: getMainPage (/inicio episode cards + /catalogo cards),
 // search (/catalogo/?q=), load (/episode/ URL normalisation,
@@ -8,9 +6,6 @@
 // onclick entries via extractStream).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - Score/ShowStatus from load(): LoadResult has no such fields, dropped.
 // - OVA maps to TS type 'Anime' (no OVA in the TS MediaType union).
 // - TS getMainPage(page?) flattens the "Episodios nuevos" (/inicio)

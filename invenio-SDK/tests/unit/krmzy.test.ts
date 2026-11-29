@@ -57,7 +57,7 @@ afterAll(() => {
 });
 
 describe('krmzyScraper', () => {
-  it('has the Kotlin class id, ar language and TvSeries type', () => {
+  it('has the expected class id, ar language and TvSeries type', () => {
     expect(krmzyScraper.id).toBe('Krmzy');
     expect(krmzyScraper.language).toBe('ar');
     expect(krmzyScraper.types).toEqual(['TvSeries']);

@@ -1,14 +1,9 @@
-// Port of kotlin-source/German/FilmpalastProvider.kt
-// (class FilmpalastProvider, display name "Filmpalast").
 //
 // Faithfully ported: getMainPage (news-list articles), search (title search),
 // load (detail page with iframe stream links serialized as JSON data), and
 // loadLinks which routes each iframe URL through extractStream().
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin fixUrlNull => TS resolveUrlNull.
 // - tags/actors/score from load(): LoadResult has no such fields, dropped.
 
 import axios from 'axios';
@@ -96,7 +91,6 @@ async function load(url: string): Promise<LoadResult> {
   const yearStr = details.split('Veröffentlicht:')[1]?.trim();
   const year = yearStr ? parseInt(yearStr.match(/\d/)?.[0] ?? '0', 10) : undefined;
 
-  // Kotlin load() serializes iframe links as JSON; we store the URL itself
   // and fetch links in loadLinks.
   const loadLinksData: LoadData = { links: [] };
 

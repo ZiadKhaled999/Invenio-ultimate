@@ -1,9 +1,6 @@
 // StreamFlix — Brazilian Portuguese Xtream-Codes based provider (streamflix.live).
-// Ported from kotlin-source/Brazilian/StreamFlix.kt (MainAPI class StreamFlix).
 //
 // Notes / deliberate deviations:
-// - No HTML scraping is involved: the Kotlin provider talks to a JSON
-//   Xtream-style backend through api_proxy.php, so cheerio is not needed.
 // - TMDB enrichment (searchMovieOnTMDB / searchSeriesOnTMDB / per-season and
 //   per-episode lookups) requires API credentials baked into the Android
 //   BuildConfig (TMDB_API_KEY / TMDB_ACCESS_TOKEN), which are unavailable
@@ -11,9 +8,6 @@
 //   from the Xtream get_vod_info / get_series_info responses.
 // - loadLinks() resolution sniffing (tkhd-box scan over a Range request) is
 //   ported with axios + arraybuffer instead of response.body.bytes().
-// - Kotlin-only concepts (DubStatus, SearchQuality, Score, actors, trailers,
-//   withContext/Dispatchers) have no equivalent in the TS types and are
-//   dropped; only the cleaned display title is kept.
 
 import axios from 'axios';
 import type { Episode, LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';
@@ -137,9 +131,6 @@ function isAdultContent(title: string): boolean {
   return adultKeywords.some((kw) => upper.includes(kw));
 }
 
-/** Mirrors Kotlin processTitle + cleanTitle: strips the [L] (legendado) marker
- *  and quality/container tags, keeping only the display title. DubStatus and
- *  SearchQuality metadata have no TS equivalent and are dropped. */
 function cleanDisplayTitle(rawTitle: string): string {
   let cleaned = rawTitle.trim();
   cleaned = cleaned.replace(/\s*\[L\]\s*/gi, ' ');
@@ -441,8 +432,6 @@ async function load(url: string): Promise<LoadResult> {
   throw new Error(`Unsupported StreamFlix URL: ${url}`);
 }
 
-/** Ports the Kotlin tkhd-box scan: fetches the first bytes of the file and
- *  reads the fixed-point width/height to derive a quality label. */
 async function sniffQuality(streamUrl: string): Promise<string> {
   try {
     const res = await axios.get<ArrayBuffer>(streamUrl, {

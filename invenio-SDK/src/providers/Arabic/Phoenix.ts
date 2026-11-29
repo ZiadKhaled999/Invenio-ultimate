@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/Phoenix.kt
-// (class AnimePhoenixProvider, display name "anime-phoenix").
 //
 // Faithfully ported: getMainPage (latest + home-cols + movies sections),
 // search (phoenix_search AJAX POST with nonce + HTML fallback), load
@@ -8,7 +6,6 @@
 // iframe unwrap, GDrive direct, type=direct passthrough).
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) => TS sequential for-loop with try/catch.
 // - android.util.Base64 => Buffer.from(..., 'base64'); URLDecoder =>
 //   decodeURIComponent.
 // - loadExtractor => extractStream with warn+skip on UnsupportedHostError.

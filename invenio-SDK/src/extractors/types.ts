@@ -1,7 +1,6 @@
 import type { StreamResult } from '../types/index.js';
 
 /**
- * Per-host stream extractor. Replaces Kotlin's built-in loadExtractor().
  * Each extractor resolves an embed page URL into direct stream links.
  */
 export interface HostExtractor {

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/animerift.kt
-// (class AnimeRift, display name "AnimeRift").
 //
 // Faithfully ported: Firebase-installation + RemoteConfig gateway
 // discovery, device registration session, JWT-scoped apiCall chain,
@@ -12,8 +10,6 @@
 //   as Yacin Batch B); embedded, no secrets manager.
 // - java.io.tmpdir session file => in-memory session (edge-safe, no
 //   node:fs in providers).
-// - Kotlin delay/coroutine retries => sequential await with one
-//   force-refresh retry on 401/403.
 // - Score/recommendations/genre/status from load(): LoadResult has no
 //   such fields, dropped (year/plot/poster kept).
 

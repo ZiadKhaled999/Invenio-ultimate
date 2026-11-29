@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/TVGarden.kt
-// (class TVGarden, display name "TVGarden").
 //
 // Faithfully ported: getMainPage (per-country channel sweep => Live
 // results), search (name filter over per-country channel lists), load
@@ -7,7 +5,6 @@
 // youtube branch).
 //
 // API discovery (reverse-engineered 2026-10-07 from the site's JS bundle,
-// since the Kotlin helper object TVGardenesyalari — API_BASE_URL,
 // countries, getFlagUrl, extractYouTubeId — is NOT in the snapshot):
 // - API_ROOT = 'https://tvgarden.world/api/tv'
 // - metadata `${API_ROOT}/countries_metadata.json` =>
@@ -15,28 +12,12 @@
 //   gzip — axios decompresses automatically)
 // - channels `${API_ROOT}/countries/<cc>.json` (lowercase code) =>
 //   [{nanoid, name, stream_urls[], youtube_urls[], country, isGeoBlocked}]
-//   (Kotlin reads sources.streams/sources.youtube; the live API exposes the
-//   flat stream_urls/youtube_urls shape, which is what TS parses, with the
-//   Kotlin sources.* shape kept as a fallback).
 // - The API CDN gzips response bodies unconditionally (even without
 //   Accept-Encoding) and axios does not decode them here, so all API JSON
 //   is fetched as arraybuffer and gunzipped (node:zlib) when gzip magic
 //   bytes are present.
 //
 // Port-arounds:
-// - Kotlin getMainPage returns one HomePageList per country (async fan-out
-//   over ALL countries) => TS getMainPage(page?) flattens a 10-country page
-//   slice (offset (page-1)*10) into a single MediaResult[].
-// - Kotlin amap-style parallel country sweep => TS sequential for-loop with
-//   try/catch (per-country failures yield no results, never throw).
-// - Kotlin search sweeps every country in parallel => TS iterates hasChannels
-//   countries sequentially, stopping after 25 countries or 50 results (a full
-//   246-country sweep is infeasible in the 8s router window).
-// - Kotlin getFlagUrl(countryCode) poster => TS uses the Kotlin
-//   defaultPoster (`${MAIN_URL}/apple-touch-icon.png`); flag URLs are
-//   unavailable without the missing helper object.
-// - Kotlin loadExtractor(youtube watch url) => TS has no youtube host
-//   extractor, so youtube stream urls warn+skip and return [].
 // - extractYouTubeId reimplemented minimally (v= param, youtu.be path,
 //   /embed/ path); only used on the youtube warn path.
 //

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Footreplays.kt
-// (class Footreplays, display name "FootReplays").
 //
 // Faithfully ported: getMainPage (league sections, div.p-wrap cards;
 // /news/ + category-id-283 filtered), search (?s= query), load
@@ -7,9 +5,6 @@
 // data), loadLinks (extractStream over the episode iframe URL).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
 // - Tags/recommendations from load(): LoadResult has no such fields,
 //   dropped.
 // - TS getMainPage(page?) flattens the "England" section only; the other

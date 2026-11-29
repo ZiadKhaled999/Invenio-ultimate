@@ -1,15 +1,9 @@
-// Port of kotlin-source/German/FlixiTV.kt
-// (class FlixiTV, display name "FlixiTV").
 //
 // Faithfully ported: getMainPage (section-based home page), search
 // (POST search form), load (movie vs series via URL path), and loadLinks
 // which follows the iframe and routes through extractStream().
 //
 // Port-arounds:
-// - Kotlin amapIndexed / concurrent map => TS sequential for-loop.
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin UUID.randomUUID() session cookies => TS in-memory cookie header.
 // - tags/actors/score from load(): LoadResult has no such fields, dropped.
 
 import axios from 'axios';
@@ -51,7 +45,6 @@ async function fetchHtml(url: string, cookie?: string, referer?: string): Promis
 }
 
 function sessionIdCookie(): string {
-  // Kotlin generates UUID.randomUUID() per session to avoid rate-limiting.
   return `PHPSESSID=${Math.random().toString(36).substring(2, 15)}-${Date.now().toString(36)}}`;
 }
 

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Yablom.kt
-// (class Yablom, display name "Yablom").
 //
 // Faithfully ported: getMainPage (category sections via api_category.php
 // with catid/offset/limit), search (api_search.php with X-Requested-With),
@@ -10,12 +8,6 @@
 // Port-arounds:
 // - Static `defaultHeaders` (Cookie "g=true" auth token, UA, Accept) are
 //   carried over as constants; the `user_hash`-style token is static in
-//   Kotlin too, so no secret handling is needed.
-// - Kotlin's `load()` preload guard (`requestCounter <= 2 => return null`,
-//   an anti-preload trick with an Android Log side effect) has no TS
-//   equivalent and would break getDetails; dropped — every load() fetches.
-// - Kotlin amap()/loadExtractor(...) => TS sequential for-loop +
-//   extractStream(...); unsupported hosts are caught, warned, and skipped.
 // - Tags/recommendations/Scores from load(): LoadResult has no such fields,
 //   dropped.
 
@@ -37,7 +29,6 @@ const HEADERS = {
   Accept: '*/*',
 };
 
-// Mirrors Kotlin `mainPageOf(...)`: path suffix => section name.
 const SECTIONS: Array<{ path: string; name: string }> = [
   { path: '/euvcw7/c/yablom/29/0', name: "À l'affiche" },
   { path: '/euvcw7/c/yablom/2/0', name: 'Animation' },

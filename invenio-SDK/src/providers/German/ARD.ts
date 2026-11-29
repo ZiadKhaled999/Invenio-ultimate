@@ -1,9 +1,6 @@
-// Port of kotlin-source/German/ARD.kt
-// (class ARD, display name "ARD").
 //
 // Faithfully ported: getMainPage (every mainPageOf category is fetched in
 // parallel and flattened — the TS getMainPage signature cannot pass a
-// MainPageRequest, so the per-category selection of the Kotlin app is
 // lost), search (shows + vods), load (series grouping / episode item /
 // live stream), and loadLinks (embedded streams + subtitles, live HLS,
 // or ItemInfo -> episode info fetch).
@@ -14,8 +11,6 @@
 // - addTrailer(): LoadResult has no trailer field; dropped.
 // - tags/runTime/duration/contentRating/comingSoon: LoadResult has no
 //   such fields; dropped (only title/description/poster/year are mapped).
-// - The Kotlin never calls loadExtractor — all links are direct
-//   .m3u8/.mp4 URLs — so extractStream is intentionally not used here.
 
 import axios from 'axios';
 import type {
@@ -44,7 +39,6 @@ const THUMBNAIL_QUALITY = 480;
 const MAX_PAGE_SIZE = 200;
 const MAX_SERIES_EPISODE_COUNT = 500;
 
-// mainPageOf categories from the Kotlin source.
 const MAIN_PAGE_CATEGORIES = [
   'home',
   'editorial/filme',
@@ -55,7 +49,6 @@ const MAIN_PAGE_CATEGORIES = [
 ];
 
 // Extra live channels appended to the "Jetzt Live" list (ZDF family),
-// hardcoded in the Kotlin source.
 const EXTRA_LIVE_LINKS: LiveStream[] = [
   {
     name: 'ZDF',
@@ -75,7 +68,6 @@ const EXTRA_LIVE_LINKS: LiveStream[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Backend JSON shapes (field names exactly those touched by the Kotlin
 // provider; @JsonProperty names are primary, @JsonAlias handled in code).
 // ---------------------------------------------------------------------------
 
@@ -254,7 +246,6 @@ interface ProgramChannel {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Mirrors Kotlin's getImageUrl(): swap the {width} placeholder. */
 function getImageUrl(url: string | null | undefined, highQuality: boolean): string | undefined {
   if (!url) return undefined;
   const quality = highQuality ? IMAGE_QUALITY : THUMBNAIL_QUALITY;
@@ -283,7 +274,6 @@ function streamTypeForUrl(url: string): 'hls' | 'mp4' {
   return url.includes('.m3u8') ? 'hls' : 'mp4';
 }
 
-/** Mirrors Kotlin's `broadcastedOn?.take(4)?.toIntOrNull()`. */
 function yearOf(value: string | null | undefined): number | undefined {
   const raw = value?.slice(0, 4) ?? '';
   const year = Number(raw);

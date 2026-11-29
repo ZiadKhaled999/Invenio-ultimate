@@ -1,19 +1,5 @@
-// Port of kotlin-source/Hindi/MoviesmodProvider.kt (class MoviesmodProvider).
 //
 // Notes / deliberate deviations:
-// - The Kotlin source resolves mainUrl dynamically from a GitHub urls.json at
-//   init (runBlocking); here MAIN_URL is the static default from the source.
-// - Kotlin getMainPage() supports 4 sections via MainPageRequest; the TS
-//   ProviderScraper.getMainPage(page?) takes no section argument, so only the
-//   default "Home" section (/page/) is ported.
-// - Kotlin language is "en" in the source; kept as-is even though the file
-//   lives under kotlin-source/Hindi.
-// - Kotlin loadLinks() calls bypass() for "unblocked" links, but no bypass()
-//   is defined in the Kotlin file; here it is best-effort implemented as
-//   following redirects / first anchor href, falling back to the original URL.
-// - Driveleech extractor used by Kotlin loadLinks has no TS equivalent in
-//   src/extractors, so every source is routed best-effort through
-//   extractStream(); direct .mp4/.m3u8 URLs resolve inline.
 // - Cinemeta enrichment is plain HTTPS and is kept, but any failure falls
 //   back to site HTML values.
 
@@ -142,7 +128,6 @@ async function fetchCinemeta(tvtype: string, imdbId: string): Promise<CinemetaMe
   }
 }
 
-// Best-effort port of the undefined-in-source Kotlin bypass() for "unblocked"
 // links: follow the URL and use the final redirect target (or first anchor).
 async function bypassUnblocked(source: string, referer: string): Promise<string> {
   try {
@@ -235,7 +220,6 @@ async function load(url: string): Promise<LoadResult> {
             e++;
           });
         } catch {
-          // Skip failing episode button, mirrors Kotlin runCatching.
         }
       }),
     );

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/OnShort.kt
-// (class OnShort, display name "OnShort").
 //
 // Faithfully ported: getMainPage (article.series-card cards from
 // /platform/<slug>/ sections, page>1 appends page/<n>/), search
@@ -13,14 +11,6 @@
 // with akamai-static.shorttv.live referer/headers, subtitles collected).
 //
 // Port-arounds:
-// - Kotlin newExtractorLink(name, name, streamUrl, M3U8) with headers =>
-//   TS StreamResult { url, quality, type: 'hls', headers, subtitles: [],
-//   provider } built inline (direct URLs, no extractor hosts involved).
-// - Kotlin subtitleCallback(newSubtitleFile(...)) => TS subtitles are
-//   attached per-stream (LoadResult/StreamResult shape); subtitle lang
-//   falls back to label then "und".
-// - Kotlin getQualityFromName(qual)/quality.toIntOrNull() => TS parses
-//   a leading integer (e.g. "720p" -> 720) else keeps the raw label.
 // - Tags/recommendations from load(): LoadResult has no such fields,
 //   dropped.
 // - Series load() data is a JSON string { pageUrl, episodes }; loadLinks

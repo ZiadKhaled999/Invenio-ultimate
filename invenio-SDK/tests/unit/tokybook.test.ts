@@ -50,7 +50,7 @@ afterAll(() => {
 });
 
 describe('tokybookScraper', () => {
-  it('has the Kotlin class id, en language and Others type', () => {
+  it('has the expected class id, en language and Others type', () => {
     expect(tokybookScraper.id).toBe('Tokybook');
     expect(tokybookScraper.language).toBe('en');
     expect(tokybookScraper.types).toEqual(['Others']);

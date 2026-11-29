@@ -1,15 +1,9 @@
-// Port of kotlin-source/German/EinschaltenInProvider.kt
-// (class EinschaltenInProvider, display name "EinschaltenIn").
 //
 // Faithfully ported: getMainPage (API movie listing by order), search (API
 // search endpoint returning movies), load (single movie detail), and
 // loadLinks which routes the stream URL through extractStream().
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, referer, ...) -> TS extractStream(url, referer);
-//   when the host is not recognised, UnsupportedHostError is caught, warned,
-//   and the stream is returned as a direct StreamResult so playback still
-//   works for direct .mp4/.m3u8 links.
 // - addScore / score from load(): LoadResult has no score field, dropped.
 
 import axios from 'axios';
@@ -24,7 +18,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// mainPageOf sections from the Kotlin source.
 const MAIN_PAGE_SECTIONS: { id: string; name: string }[] = [
   { id: 'new', name: 'Neue Filme' },
   { id: 'added', name: 'Zuletzt hinzugefügte Filme' },

@@ -78,7 +78,7 @@ afterAll(() => {
 });
 
 describe('flixlatamScraper', () => {
-  it('has the Kotlin class id, mx language and four types', () => {
+  it('has the expected class id, mx language and four types', () => {
     expect(flixlatamScraper.id).toBe('Flixlatam');
     expect(flixlatamScraper.language).toBe('mx');
     expect(flixlatamScraper.types).toEqual(['Movie', 'TvSeries', 'AsianDrama', 'Anime']);

@@ -50,7 +50,7 @@ afterAll(() => {
 });
 
 describe('footballiaScraper', () => {
-  it('has the Kotlin class id and Live type', () => {
+  it('has the expected class id and Live type', () => {
     expect(footballiaScraper.id).toBe('Footballia');
     expect(footballiaScraper.language).toBe('en');
     expect(footballiaScraper.types).toEqual(['Live']);

@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/animewitcher.kt
-// (class AnimeWitcherProvider, display name "AnimeWitcher").
 //
 // Faithfully ported: Algolia recent/series search indexes (with
 // Firestore constants refresh on failure), load (series detail hit +
@@ -12,7 +10,6 @@
 //   as Yacin Batch B); embedded, no secrets manager.
 // - MF/ST/MG/BU pass-through, AR/WC redirect-chase via axios
 //   maxRedirects/responseUrl; VT two-step scrape kept.
-// - Kotlin amap() fan-out => TS sequential for-loop with try/catch.
 // - Rating/dubbed/details-state kept only as Completed/Ongoing
 //   inference is dropped (LoadResult has no status field); year kept.
 

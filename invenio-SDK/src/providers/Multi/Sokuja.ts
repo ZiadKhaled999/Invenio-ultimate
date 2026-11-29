@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Sokuja.kt
-// (class Sokuja, display name "Sokuja").
 //
 // Faithfully ported: getMainPage (div.grid a.group cards from /anime/
 // sections), search (/?s=&page= with same card selector), load (h1
@@ -12,12 +10,6 @@
 // with quality from mirror.quality).
 //
 // Port-arounds:
-// - Kotlin newExtractorLink(..., INFER_TYPE) with direct embed URLs =>
-//   TS StreamResult built inline (.m3u8 => 'hls', else 'mp4'); no
-//   extractor hosts are involved so extractStream is not used.
-// - Kotlin JSONArray("[$rawEpisodesStr]") => TS JSON.parse of the same
-//   wrapped array string.
-// - Kotlin episode has no season => TS Episode.season defaults to 1.
 // - TvType.AnimeMovie => 'Anime' (no TS equivalent).
 // - Actors/score/duration/tags/episode dates/recommendations from load():
 //   LoadResult/Episode have no such fields, dropped.

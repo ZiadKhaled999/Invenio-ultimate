@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Tokybook.kt
-// (class Tokybook, display name "Tokybook").
 //
 // Faithfully ported: getMainPage (search/audiobooks POST with keyword/limit/
 // offset, {content} vs [] body shapes), search (search/instant POST),
@@ -8,18 +6,6 @@
 // otherwise extractStream).
 //
 // Port-arounds:
-// - Kotlin TvType.AudioBook + TvType.Others collapse to the single TS
-//   'Others' MediaType for search/main-page results; series-style load
-//   keeps 'TvSeries' (audiobook parts as episodes), as in Kotlin.
-// - Kotlin mainPage (All Audiobooks + New Books Monthly sections) => TS
-//   getMainPage(page?) flattens the default "All Audiobooks"
-//   (search/audiobooks) section only (getMainPage takes no section); the
-//   monthly GET branch returns [] for page>1, as in Kotlin.
-// - Kotlin uses okhttp requestBody/json helpers => TS posts JSON-stringified
-//   bodies with application/json + Origin/Referer/X-Requested-With headers.
-// - Kotlin loadExtractor(data) on the pipe payload => TS splits '|' and
-//   takes the last part (bare src also accepted), returns direct
-//   .m3u8/.mp4/.mp3 streams inline, else extractStream() warn+skip.
 // - authors/narrators actors from load(): LoadResult has no such field,
 //   dropped.
 //

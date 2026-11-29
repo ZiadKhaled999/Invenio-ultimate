@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/tu.kt
-// (class tunProvider, display name "TUNFLIX BLOG").
 //
 // Faithfully ported: Blogger JSON feeds for getMainPage/search
 // (series heuristic: مسلسل/Season/Saison), load (player-page /p/ link,
@@ -7,11 +5,6 @@
 // loadLinks (wixstatic quality ladder, direct fallback with guessed
 // quality).
 //
-// Port-arounds:
-// - Kotlin java.net.URLEncoder => encodeURIComponent.
-// - Kotlin newEpisode season unset => TS season fixed to 1 (TS Episode
-//   requires a season number).
-// - Referer "" in Kotlin => empty headers object in TS.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

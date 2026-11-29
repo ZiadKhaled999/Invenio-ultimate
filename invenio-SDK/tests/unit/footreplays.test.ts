@@ -37,7 +37,7 @@ afterAll(() => {
 });
 
 describe('footreplaysScraper', () => {
-  it('has the Kotlin class id and Others type', () => {
+  it('has the expected class id and Others type', () => {
     expect(footreplaysScraper.id).toBe('Footreplays');
     expect(footreplaysScraper.language).toBe('en');
     expect(footreplaysScraper.types).toEqual(['Others']);

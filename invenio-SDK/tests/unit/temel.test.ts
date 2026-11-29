@@ -16,7 +16,7 @@ afterAll(() => {
 });
 
 describe('temelScraper', () => {
-  it('has the Kotlin class id, tr language and Movie type', () => {
+  it('has the expected class id, tr language and Movie type', () => {
     expect(temelScraper.id).toBe('Temel');
     expect(temelScraper.language).toBe('tr');
     expect(temelScraper.types).toEqual(['Movie']);

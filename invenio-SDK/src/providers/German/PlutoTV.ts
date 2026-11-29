@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/PlutoTV.kt
 // (open class PlutoTV, display name "PlutoTV").
 //
 // Faithfully ported: getMainPage (boot session -> live channels + VOD
@@ -6,14 +5,6 @@
 // item -> live stream or movie/series), and loadLinks which constructs the
 // HLS/DASH stream URL from the Stitched playlist data.
 //
-// Port-arounds:
-// - Kotlin newExtractorLink with ExtractorLinkType => TS StreamResult type.
-// - Kotlin UUID.randomUUID() => TS crypto.randomUUID().
-// - Kotlin INFER_TYPE => TS 'mp4' (direct file) / 'hls' (.m3u8).
-// - Kotlin addTrailer / addActors / addImdbId: LoadResult has no such
-//   fields, dropped.
-// - Note: Kotlin sets lang = "en"; kept as 'de' to match the provider's
-//   location in the German folder.
 
 import axios from 'axios';
 import type { Episode, LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';
@@ -27,7 +18,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// In-memory session cache (mirrors Kotlin's `sessionData` lateinit).
 let sessionData: { jwt: string; servers: Servers } | null = null;
 
 interface BootResponse {

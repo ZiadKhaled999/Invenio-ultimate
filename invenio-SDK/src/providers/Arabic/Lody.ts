@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/lody.kt
-// (class LodyNet, display name "LodyNet").
 //
 // Faithfully ported: getMainPage (IndexNewlyField sections + pinned),
 // search (RequestSearch.php JSON + per-result poster harvest), load
@@ -10,8 +8,6 @@
 // Port-arounds:
 // - tags/recommendations from load(): LoadResult has no such fields,
 //   dropped (categories merged out).
-// - Kotlin amap() fan-out => sequential for-loops (search poster harvest
-//   and server processing).
 // - SmartPlayer AES-CBC decrypt (javax.crypto, custom IV candidates over
 //   api/v1/video) is Android-crypto-specific and NOT ported; those embeds
 //   fall through to extractStream with warn+skip instead of emitting

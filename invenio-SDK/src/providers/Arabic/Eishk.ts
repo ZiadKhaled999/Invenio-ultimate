@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/eishk.kt
-// (class eishk, display name "قصة عشق").
 //
 // Faithfully ported: base64 data-clse link decoding, getMainPage home
 // sections, search, load (episode-page -> series redirect, season blocks),
@@ -9,7 +7,6 @@
 //
 // Port-arounds:
 // - android.util.Base64 => Buffer.from (standard + url-safe alphabets).
-// - Kotlin Log.d/e/w lines, dropped.
 // - ExtractorLinkType.M3U8 for every link => TS type by extension
 //   (.m3u8 => hls else mp4).
 

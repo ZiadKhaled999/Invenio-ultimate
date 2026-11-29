@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/topcinemaProvider.kt
-// (class TopCinemaProvider, display name "Top Cinema").
 //
 // Faithfully ported: redirect-aware dynamic headers, getMainPage
 // (slider + Two--Items sections), search (/search/?query=&type=all),
@@ -13,7 +11,6 @@
 // - The Dean Edwards packer unpack (unpackJs base<=62 + jsUnescape) =>
 //   direct file:/label: regex only; packed vidtube pages without a
 //   direct pair fall through to extractStream.
-// - Kotlin amap()/ConcurrentHashMap fan-out => TS sequential for-loop.
 // - Rating/actors/tags from load(): LoadResult has no such fields,
 //   dropped (year kept).
 

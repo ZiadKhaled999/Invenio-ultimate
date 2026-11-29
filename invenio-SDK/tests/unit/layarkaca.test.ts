@@ -52,7 +52,7 @@ afterAll(() => {
 });
 
 describe('layarKacaScraper', () => {
-  it('has the Kotlin class id, id language and Movie/TvSeries types', () => {
+  it('has the expected class id, id language and Movie/TvSeries types', () => {
     expect(layarKacaScraper.id).toBe('LayarKaca');
     expect(layarKacaScraper.language).toBe('id');
     expect(layarKacaScraper.types).toEqual(['Movie', 'TvSeries']);

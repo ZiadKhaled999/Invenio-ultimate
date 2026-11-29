@@ -1,14 +1,9 @@
-// Port of kotlin-source/German/Filmo.kt
-// (class Filmo, display name "Filmo").
 //
 // Faithfully ported: getMainPage (popular-spotlight + video-row sections),
 // search (search results grid), load (details-group metadata + iframe link),
 // and loadLinks which routes each iframe source through extractStream().
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) => TS sequential for-loop with try/catch.
-// - Kotlin loadExtractor(url, referer, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
 // - addScore/addActors/tags from load(): LoadResult has no such fields,
 //   dropped.
 

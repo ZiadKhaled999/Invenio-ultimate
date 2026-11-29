@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/DoramasLatinoX.kt
-// (class DoramasLatinoX, display name "DoramasLatinoX").
 //
 // Faithfully ported: getMainPage (/page/N/ pagination, article.item
 // cards), search (/?s= vs /page/N/?s=, div.result-item article cards),
@@ -12,15 +10,6 @@
 // Port-arounds:
 // - TS getMainPage(page?) flattens the FIRST mainPage section
 //   (/movies/) only; the 15-section list has no TS equivalent.
-// - Kotlin supportedTypes is {AsianDrama} but per-item card responses
-//   use TvType.Movie/TvSeries by CSS class; TS MediaResult.type is
-//   'AsianDrama' for all cards, while LoadResult.type is honest
-//   ('TvSeries' with episodes[] or 'Movie').
-// - Kotlin newEpisode season/episode default to 0-ish parsing => TS
-//   defaults S-E to 1-1 on parse failure.
-// - Kotlin loadExtractor(...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped (sequential
-//   for-loop instead of forEach).
 // - actors/trailer/ratings/duration/recommendations/tags from load(),
 //   and per-episode thumbnails (Episode has no poster field): dropped.
 

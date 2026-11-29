@@ -41,7 +41,7 @@ afterAll(() => {
 });
 
 describe('f1FullracesScraper', () => {
-  it('has the Kotlin class id', () => {
+  it('has the expected class id', () => {
     expect(f1FullracesScraper.id).toBe('F1Fullraces');
     expect(f1FullracesScraper.language).toBe('en');
   });

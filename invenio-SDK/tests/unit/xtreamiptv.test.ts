@@ -16,7 +16,7 @@ afterAll(() => {
 });
 
 describe('xtreamIPTVScraper', () => {
-  it('has the Kotlin class id, en language and Live type', () => {
+  it('has the expected class id, en language and Live type', () => {
     expect(xtreamIPTVScraper.id).toBe('XtreamIPTV');
     expect(xtreamIPTVScraper.language).toBe('en');
     expect(xtreamIPTVScraper.types).toEqual(['Live']);

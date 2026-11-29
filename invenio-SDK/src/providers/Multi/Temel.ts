@@ -1,7 +1,4 @@
-// Port of kotlin-source/Multi/Temel.kt
-// (class Temel, display name "Temel").
 //
-// BLOCKED (PRE-BLOCKED stub in Kotlin source): the Kotlin file is an
 // unfilled provider template — `mainUrl = "https://"` (no real site),
 // and `loadLinks()` is a `// TODO` that fetches the page and returns true
 // without extracting anything. There is no selectable site to port against.
@@ -23,7 +20,6 @@ import type { LoadResult, MediaResult, ProviderScraper, StreamResult } from '../
 const PROVIDER_ID = 'Temel';
 const PROVIDER_NAME = 'Temel';
 
-// Faithful to Kotlin: the template never filled in a real domain.
 const MAIN_URL = 'https://';
 const TIMEOUT = 10000;
 
@@ -34,7 +30,6 @@ async function getMainPage(): Promise<MediaResult[]> {
   return [];
 }
 
-// NOTE: the Kotlin template's search() hits `${mainUrl}/?s=` but mainUrl is
 // "https://", so no request can succeed. Mirrored here: search returns [].
 async function search(_query: string): Promise<MediaResult[]> {
   return [];

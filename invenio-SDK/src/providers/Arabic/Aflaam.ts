@@ -1,12 +1,9 @@
-// Port of kotlin-source/Arabic/aflaam.kt
-// (class Aflaam, display name "Aflaam").
 //
 // Faithfully ported: getMainPage (4 search/series sections), search
 // (/search?q=), load (movie vs /series/ episode grid), loadLinks
 // (div.qualities watch links -> video#player source direct URLs).
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) => TS sequential for-loop with try/catch.
 // - addActors/addTrailer/score/tags from load(): LoadResult has no such
 //   fields, dropped (year/plot/poster kept).
 // - getMainPage(request) section model has no TS equivalent; all 4 sections

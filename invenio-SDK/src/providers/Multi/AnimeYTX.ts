@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/AnimeYTX.kt
-// (class AnimeYTX, display name "AnimeYTX").
 //
 // Faithfully ported: getMainPage (episode cards on / + anime cards on
 // /tv/ sections), load (series-link redirect, title/poster/plot/year
@@ -9,15 +7,6 @@
 // data-player-url buttons + download anchors, direct files inline).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(...) => TS extractStream(...); unsupported hosts
-//   are caught, warned, and skipped.
-// - Kotlin amap(...) => TS sequential for-loop with try/catch.
-// - Kotlin search() is commented out (base-class no-op): TS search
-//   returns [] and documents why; quickSearch-style lookup is unavailable.
-// - The hardcoded `cf_clearance` Cookie from Kotlin load() is NOT carried
-//   over (expiring credential; Cloudflare solving is out of scope —
-//   CODE_OF_CONTRACT.md). Plain requests currently answer HTTP 403, so this
-//   provider is registered but BLOCKED ("needs CF solver").
 // - Actors/dates/recommendations/ShowStatus from load(): LoadResult has no
 //   such fields, dropped. AnimeMovie maps to TS type 'Anime' (no AnimeMovie
 //   in the TS MediaType union).
@@ -86,7 +75,6 @@ async function getMainPage(page = 1): Promise<MediaResult[]> {
   return results;
 }
 
-// NOTE: the Kotlin source has its search() override commented out, so the
 // base-class no-op applies. Mirrored here: search returns [].
 async function search(_query: string): Promise<MediaResult[]> {
   return [];

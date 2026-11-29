@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/eseek.kt
-// (class GessehProvider, display name "عشق 2").
 //
 // Faithfully ported: getMainPage (3 paged sections), search (?s=),
 // load (?url=/?post= redirect resolution, movie vs episode-grid series),
@@ -13,7 +11,6 @@
 // - The custom Dailymotion metadata extractor (player/metadata API) and
 //   the eval-packer deobfuscator => routed through extractStream/direct
 //   fallback (no dedicated Dailymotion extractor exists in TS).
-// - Kotlin coroutineScope/async server fan-out => sequential for-loop.
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

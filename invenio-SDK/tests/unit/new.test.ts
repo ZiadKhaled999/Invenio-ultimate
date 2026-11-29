@@ -16,7 +16,7 @@ afterAll(() => {
 });
 
 describe('newScraper', () => {
-  it('has the Kotlin class id, en language and Movie type', () => {
+  it('has the expected class id, en language and Movie type', () => {
     expect(newScraper.id).toBe('New');
     expect(newScraper.language).toBe('en');
     expect(newScraper.types).toEqual(['Movie']);

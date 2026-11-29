@@ -1,8 +1,5 @@
-// Port of kotlin-source/Multi/XtreamIPTV.kt
-// (class XtreamIPTV, display name "Xtream IPTV (Live)").
 //
 // BLOCKED (PRE-BLOCKED stub — user-configured server required, evidence
-// date 2026-10-07): the Kotlin provider is an Xtream-Codes API client BY
 // DESIGN. It requires a user-supplied server URL + username + password
 // (`mainUrl = "server,user,pass"` triple, split on "," in getMainPage) and
 // has NO static site default in-file. Porting against a guessed domain is

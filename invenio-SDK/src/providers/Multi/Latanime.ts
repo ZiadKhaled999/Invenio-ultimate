@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Latanime.kt
-// (class Latanime, display name "Latanime").
 //
 // Faithfully ported: getMainPage (homepage + /animes + genre sections,
 // col/item card grids), search (/buscar?q= with &p= pagination),
@@ -12,16 +10,10 @@
 // plus div.descarga2 download anchors).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, ...) => TS extractStream(url, referer);
-//   unsupported hosts are caught, warned, and skipped.
-// - Kotlin amap() => TS sequential for-loop with try/catch.
 // - Pelicula-vs-series response type + DubStatus/ShowStatus/score/tags from
 //   load(): TS MediaResult.type is 'Anime' for all cards and LoadResult has
-//   no such fields; dropped (supportedTypes is Anime-only in Kotlin).
-// - Kotlin base64Decode => TS Buffer.from(s, 'base64') with URL-safe fallback.
 // - TS getMainPage(page?) flattens the homepage (recently added) section
 //   only; genre sections have no TS equivalent.
-// - Series episodes default to season 1 (Kotlin newEpisode sets episode only).
 
 // CF-protected site (confirmed Cloudflare JS challenge 2026-10-07):
 // requiresCloudflare: true, all GETs go through cfFetch from

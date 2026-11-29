@@ -1,4 +1,3 @@
-// Port of kotlin-source/German/Arte.kt
 // (open class Arte, display name "Arte").
 //
 // Faithfully ported: getMainPage (page-gateway zone API with collection
@@ -7,9 +6,6 @@
 // emits each stream URL as a StreamResult.
 //
 // Port-arounds:
-// - Kotlin newExtractorLink with quality from stream.mainQuality.label => TS
-//   StreamResult with quality parsed from the label digits.
-// - Kotlin runCatching / parsedSafe => TS try/catch + null guards.
 // - addScore / Score from load(): LoadResult has no score field, dropped.
 // - Duration / runTime: LoadResult has no such field, dropped.
 
@@ -34,7 +30,6 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36';
 const TIMEOUT = 10000;
 
-// mainPageOf categories from the Kotlin source.
 const MAIN_PAGE_CATEGORIES = [
   'AVN',
   'CIN',

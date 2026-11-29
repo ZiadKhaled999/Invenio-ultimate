@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/Krmzy.kt
-// (class Krmzy, display name "Krmzy").
 //
 // Faithfully ported: getMainPage (article.postEp/article.post block-post
 // cards, /page/N pagination), search (/search/<query>/), load (h1 title,
@@ -11,15 +9,9 @@
 // with qesen.net referer, arabveturk fallback, plus iframe fallback).
 //
 // Port-arounds:
-// - Kotlin loadExtractor(url, ...) => TS extractStream(url, referer);
-//   unsupported hosts (e.g. ok.ru) are caught, warned, and skipped.
-// - Kotlin forEach => TS sequential for-loop with try/catch.
 // - Score/actors/tags from load(): LoadResult has no such fields, dropped.
-// - Series episodes set season 1 by default (Kotlin newEpisode sets episode
-//   only); episode data mirrors the episode href.
 // - loadLinks(data, season?, episode?): when season/episode are given and
 //   data is the series page URL, the matching episode page is resolved first
-//   (Kotlin passes per-episode hrefs directly via newEpisode).
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

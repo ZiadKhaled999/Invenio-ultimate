@@ -1,7 +1,4 @@
-// Port of kotlin-source/Arabic/youtube.kt
-// (class YoutubeProvider, display name "YouTube", Arabic section).
 //
-// Reuse note: the Kotlin source is built on Android-only APIs
 // (SharedPreferences, PreferenceManager, OkHttp interceptors,
 // NewPipe-style Innertube pagination, channel/playlist caches) that
 // cannot be ported to dependency-free TypeScript. The English
@@ -12,7 +9,6 @@
 // This Arabic provider reuses that exact core and only re-labels
 // results to this registry id with language 'ar'.
 //
-// Registry-id deviation: the Kotlin class name 'YoutubeProvider' is
 // already taken by the English provider, so this scraper registers as
 // 'YoutubeAr' (MediaResult.provider / StreamResult.provider follow the
 // registry id per contract §4.3).

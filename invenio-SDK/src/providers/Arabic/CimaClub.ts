@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/CimaClubProvider.kt
-// (class CimaClub, display name "CimaClub").
 //
 // Faithfully ported: getMainPage (13 category sections with page/N
 // pagination), search (/?s= with space->+ ), load (PostTitle/poster/
@@ -8,7 +6,6 @@
 // .ServersList.Download links via extractStream).
 //
 // Port-arounds:
-// - Kotlin amap() (concurrent map) => TS sequential for-loop with try/catch.
 // - Tags/contentRating from load(): LoadResult has no such fields,
 //   dropped (year kept).
 // - Episode dataUrl "$epUrl/watch/||$epUrl/download/" is a loadLinks

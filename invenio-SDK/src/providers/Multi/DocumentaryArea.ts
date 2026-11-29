@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/DocumentaryArea.kt
-// (class DocumentaryArea, display name "DocumentaryArea").
 //
 // Faithfully ported: fetchData two-page fetch (startPage=((page-1)*2)+1,
 // home vs search URL scheme, div.col-md-8 article cards, load (h1 title,
@@ -8,14 +6,7 @@
 // Status note (verified 2026-10-07): homepage + search live 200.
 //
 // Port-arounds:
-// - Kotlin amap()/concurrency => TS sequential for-loop.
-// - Kotlin data "$url|$cookie" => TS JSON.stringify({ pageUrl, cookie });
-//   loadLinks parses the JSON form.
 // - recommendations from load(): LoadResult has no such field, dropped.
-// - Kotlin newMovieSearchResponse TvType.Movie for cards => TS type
-//   'Documentary' (matches supportedTypes).
-// - Kotlin loadExtractor callbacks => TS direct StreamResult construction
-//   (video.php/videoHD.php are site endpoints, not hosted embeds).
 
 import axios from 'axios';
 import * as cheerio from 'cheerio';

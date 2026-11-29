@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/alooy.kt
-// (class AlooyTvProvider, display name "AlooyTv").
 //
 // Faithfully ported: dynamic domain discovery (fitnur.com/alooytv landing
 // page -> alooytv*.xyz link, hardcoded fallback), getMainPage (5 genre
@@ -7,8 +5,6 @@
 // loadLinks (video source direct URLs).
 //
 // Port-arounds:
-// - Kotlin coroutineScope/async section fan-out => TS sequential for-loop.
-// - Kotlin always returns TvSeries search responses (even for movies); kept.
 // - Episodes carry only a display number; season is fixed to 1 (TS Episode
 //   requires a season number).
 

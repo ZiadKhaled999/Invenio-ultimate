@@ -1,14 +1,5 @@
-// Port of kotlin-source/Brazilian/Goyabu.kt (class Goyabu, display "Goyabu").
 //
 // Notes / deliberate deviations:
-// - Kotlin mainPageOf returns genre sections; TS getMainPage(page?) fetches the
-//   default genre grid and flattens all article/a[href*="/anime/"] cards.
-// - Kotlin GoyabuExtractor (used by loadLinks) is a closed-source extractor;
-//   loadLinks() ports around it: the episode/video page HTML is fetched and iframe
-//   embeds or inline .m3u8/.mp4 URLs are collected, embeds routed through
-//   extractStream(), UnsupportedHostError caught with console.warn + skip.
-// - Kotlin extractEpisodesFromJavaScript parses a JS `allEpisodes = {...}` block;
-//   ported with a regex + brace-balanced extraction.
 // - Score, ShowStatus, tags have no TS equivalents in LoadResult and are dropped;
 //   quality inferred from URL labels.
 

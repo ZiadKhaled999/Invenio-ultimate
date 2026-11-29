@@ -1,5 +1,3 @@
-// Port of kotlin-source/Multi/CinemaCity.kt
-// (class CinemaCity, display name "CinemaCity").
 //
 // Faithfully ported: getMainPage (movies/tv-series/animation/documentary
 // sections, paginated, div.dar-short_item cards), search (POST
@@ -27,9 +25,6 @@
 // - TMDB season/episode merge (res.seasons => per-season API calls) is
 //   dropped; site-parsed episodes are used directly (TMDB detail only fills
 //   title/poster/year/plot/tags).
-// - Kotlin amap()/loadExtractor(...) => TS sequential for-loop +
-//   extractStream(...); unsupported hosts are caught, warned, and skipped.
-//   (Direct file URLs from the player payload need no extractor.)
 // - Actors/videos/logos/backdrop/showStatus/scores/recommendations from
 //   load(): LoadResult has no such fields, dropped.
 // - TvType.Cartoon => TS type 'Others' (no Cartoon in the TS MediaType
@@ -66,13 +61,11 @@ const SEARCH_HEADERS = {
   Referer: `${MAIN_URL}/`,
   'Content-Type': 'application/x-www-form-urlencoded',
 };
-// Static form constants mirrored from Kotlin search().
 const SEARCH_SKIN = 'cinemacity';
 const SEARCH_USER_HASH = '83f28aada1ce377b5f3441e0bf022e4e119a736d';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
-// Mirrors Kotlin `mainPageOf(...)`.
 const SECTIONS: string[] = [
   `${MAIN_URL}/movies/`,
   `${MAIN_URL}/tv-series/`,
@@ -80,7 +73,6 @@ const SECTIONS: string[] = [
   `${MAIN_URL}/xfsearch/genre/documentary/`,
 ];
 
-/** Mirrors the Kotlin `Video` payload (file url + raw subtitle string). */
 interface Video {
   url: string;
   subtitles: string;

@@ -1,4 +1,3 @@
-// Port of kotlin-source/Brazilian/ReiDosEmbeds.kt (class ReiDosEmbedsProvider).
 //
 // Faithfully ported: JSON API at https://reidosembeds.com/api.
 // - getMainPage: fetches categories + channels, returns live search results.
@@ -9,8 +8,6 @@
 //   and resolves each `src` into an HLS StreamResult. No dedicated extractor exists.
 //
 // Port-arounds:
-// - Kotlin M3u8Helper.generateM3u8 generates multiple quality variants of an HLS
-//   stream list; TS returns a single HLS link per source URL.
 // - Blocked categories (Adulto) are filtered out.
 
 import axios from 'axios';

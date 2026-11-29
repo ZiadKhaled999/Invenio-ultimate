@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/yacin.kt
-// (class YacineTVProvider, display name "Yacine TV").
 //
 // Faithfully ported: Firebase-installation token + RemoteConfig dynamic
 // API URL, XOR-decrypted (baseKey + `t` header) JSON API, getMainPage
@@ -7,7 +5,6 @@
 // loadLinks (channel streams with header passthrough + elahmad fix).
 //
 // Port-arounds:
-// - Kotlin OkHttp + coroutines => axios + sequential for-loops.
 // - Firebase flow (generateFid/token/remote-config) kept: Node crypto
 //   replaces SecureRandom, Buffer replaces android.util.Base64.
 // - TvType.Live-only provider; load() returns type 'Live'.

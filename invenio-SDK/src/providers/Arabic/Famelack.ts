@@ -1,5 +1,3 @@
-// Port of kotlin-source/Arabic/tvgarden.kt
-// (class FamelackProvider, display name "TVgarden (Famelack)").
 //
 // Faithfully ported: GitHub-raw JSON channel/country feeds with
 // in-memory caching, getMainPage (10-countries-per-page grouping by
@@ -11,10 +9,7 @@
 // - Registry-id deviation: Multi already registers 'TVGarden'
 //   (tvgarden.world); this distinct provider (famelack.com) registers
 //   as 'Famelack'.
-// - Kotlin lang is "en" despite the Arabic/ folder; kept as 'en'.
-// - Kotlin amap() fan-out => TS sequential for-loop (only filtering here).
 // - load() keeps the channel name when the URL was produced by
-//   search/getMainPage (Kotlin drops it to "Live Stream").
 
 import axios from 'axios';
 import type { LoadResult, MediaResult, ProviderScraper, StreamResult } from '../../types/index.js';
