@@ -24,7 +24,7 @@ import { fetchDetails, fetchStreams } from '../lib/api.js';
 import { saveWatchProgress } from '../../utils/storage.js';
 import { episodeKeyFor, resumeKeyFor } from '../lib/playbackKeys.js';
 import { buildBingeapiFallback } from '../lib/embedFallback.js';
-import { getProfileData, saveProfileData, type ProfileData } from '../lib/profiles.js';
+import { getProfileData, saveProfileData, slimMedia, getCloudToken, type ProfileData } from '../lib/profiles.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScopedPlayer } from './ScopedPlayer.js';
 
@@ -195,19 +195,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const lastCwPostRef = useRef(0);
 
   /** Authenticated best-effort write with visible failures (no silent 401/500). */
-  const postProgress = (path: string, body: Record<string, unknown>) => {
+  const postProgress = (path: string, body: Record<string, unknown>, allowKeepalive = false) => {
     void (async () => {
       try {
-        const token = await getToken();
+        let token = await getToken();
+        if (!token) token = await getCloudToken();
         if (!token) {
           console.warn(`[progress] no Clerk token — ${path} skipped`);
           return;
         }
+        const serialized = JSON.stringify(body);
+        const useKeepalive = allowKeepalive && serialized.length <= 60_000;
         const res = await fetch(path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify(body),
-          keepalive: true,
+          body: serialized,
+          ...(useKeepalive ? { keepalive: true } : {}),
         });
         if (!res.ok) {
           const detail = await res.text().catch(() => '');
@@ -282,16 +285,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   };
 
   /** Single writer for the Home screen's Continue Watching row. */
-  const persistContinueWatching = (currentTime: number, duration: number) => {
+  const persistContinueWatching = (currentTime: number, duration: number, immediate = false) => {
     if (!profileId) return;
     try {
       const profileData: ProfileData = getProfileData(profileId);
       const continueWatching = (profileData.continueWatching || []) as ContinueWatchingItem[];
       const episodeId = activeEpisode?.id;
+      const roundedTime = Math.max(0, Math.round(currentTime));
+      const roundedDuration = Math.max(0, Math.round(duration));
+      const baseMedia = slimMedia(media);
       const cwItem: ContinueWatchingItem = {
-        ...media,
-        currentTime: Math.max(0, currentTime),
-        duration: Math.max(0, duration),
+        ...baseMedia,
+        currentTime: roundedTime,
+        duration: roundedDuration,
         episodeId,
         seasonNumber: epSeason === 0 ? 1 : epSeason,
         episodeNumber: epNum,
@@ -305,23 +311,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         continueWatching: [cwItem, ...filtered].slice(0, 20),
       });
 
-      // Write straight to the DB as well — the debounced full-state sync is
-      // not reliable enough on its own (and iframe playback never fires
-      // <video> timeupdate, so this is the only position write for embeds).
+      // Write straight to the DB as well — /api/playback/position atomically
+      // updates both playback_positions and continue_watching in one request.
       const now = Date.now();
-      if (now - lastCwPostRef.current >= 5000) {
+      if (immediate || now - lastCwPostRef.current >= 5000) {
         lastCwPostRef.current = now;
-        postProgress('/api/continue-watching', {
-          profileId,
-          mediaId: media.id,
-          episodeId: cwItem.episodeId ?? '',
-          currentTime: cwItem.currentTime,
-          duration: cwItem.duration,
-          seasonNumber: cwItem.seasonNumber,
-          episodeNumber: cwItem.episodeNumber,
-          lastWatchedAt: cwItem.lastWatchedAt,
-          media: cwItem,
-        });
         postProgress('/api/playback/position', {
           profileId,
           mediaId: media.id,
@@ -333,7 +327,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           episodeNumber: cwItem.episodeNumber,
           lastWatchedAt: cwItem.lastWatchedAt,
           media: cwItem,
-        });
+        }, immediate);
       }
     } catch (e) {
       console.warn('Failed to save continue watching to profile:', e);

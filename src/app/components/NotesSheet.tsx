@@ -98,53 +98,102 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
     [notes, activeId]
   );
 
+  const flushNoteSave = async (
+    targetProfileId: string,
+    targetMediaId: string,
+    targetNoteId: string,
+    targetDraft: string,
+    silentSelection = false
+  ) => {
+    const current = notesRef.current.find((n) => n.id === targetNoteId);
+    if (!current || current.content === targetDraft) {
+      setSaving(false);
+      return;
+    }
+
+    if (!targetDraft.trim()) {
+      if (!current.id.startsWith('local-')) void deleteNoteRemote(getToken, current.id);
+      const remaining = notesRef.current.filter((n) => n.id !== targetNoteId && n.content?.trim());
+      if (silentSelection) {
+        saveLocalNotes(targetProfileId, targetMediaId, remaining);
+        setSaving(false);
+        return;
+      }
+      let nextActive: string;
+      if (remaining.length > 0) {
+        nextActive = remaining[0].id;
+      } else {
+        const fresh = makeLocalNote(targetProfileId, targetMediaId);
+        remaining.push(fresh);
+        nextActive = fresh.id;
+      }
+      setNotes(remaining);
+      setActiveId(nextActive);
+      setDraft('');
+      saveLocalNotes(targetProfileId, targetMediaId, remaining);
+      setSaving(false);
+      return;
+    }
+
+    const saved = await saveNoteRemote(getToken, {
+      profileId: targetProfileId,
+      mediaId: targetMediaId,
+      id: current.id.startsWith('local-') ? undefined : current.id,
+      content: targetDraft,
+    });
+    const now = new Date().toISOString();
+    const updated: Note = saved ?? { ...current, content: targetDraft, updatedAt: now };
+    setNotes((prev) => {
+      const next = prev.map((n) => (n.id === targetNoteId ? updated : n));
+      saveLocalNotes(targetProfileId, targetMediaId, next);
+      return next;
+    });
+    if (!silentSelection && saved && saved.id !== targetNoteId) setActiveId(saved.id);
+    setSaving(false);
+  };
+
+  // Keep latest draft state for flush-on-close / switch / unmount
+  const pendingDraftRef = useRef<{ profileId: string; mediaId: string; activeId: string; draft: string } | null>(null);
+  useEffect(() => {
+    if (isOpen && profileId && media?.id && activeId) {
+      pendingDraftRef.current = { profileId, mediaId: media.id, activeId, draft };
+    }
+  }, [isOpen, profileId, media?.id, activeId, draft]);
+
+  const flushPendingSilent = () => {
+    const p = pendingDraftRef.current;
+    if (p) {
+      pendingDraftRef.current = null;
+      void flushNoteSave(p.profileId, p.mediaId, p.activeId, p.draft, true);
+    }
+  };
+
+  // Flush any dirty draft immediately when closing or unmounting the sheet
+  useEffect(() => {
+    if (isOpen) return;
+    flushPendingSilent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  useEffect(() => () => flushPendingSilent(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []);
+
   // Debounced autosave — content, updatedAt and (for new notes) id are persisted.
   useEffect(() => {
     if (!isOpen || !profileId || !media?.id || !activeId) return;
     const current = notesRef.current.find((n) => n.id === activeId);
     if (!current || current.content === draft) return;
     setSaving(true);
-    const timer = setTimeout(async () => {
-      // Clearing a note deletes it instead of storing an empty row.
-      if (!draft.trim()) {
-        if (!current.id.startsWith('local-')) void deleteNoteRemote(getToken, current.id);
-        const remaining = notesRef.current.filter((n) => n.id !== activeId && n.content?.trim());
-        let nextActive: string;
-        if (remaining.length > 0) {
-          nextActive = remaining[0].id;
-        } else {
-          const fresh = makeLocalNote(profileId, media.id);
-          remaining.push(fresh);
-          nextActive = fresh.id;
-        }
-        setNotes(remaining);
-        setActiveId(nextActive);
-        setDraft('');
-        saveLocalNotes(profileId, media.id, remaining);
-        setSaving(false);
-        return;
-      }
-
-      const saved = await saveNoteRemote(getToken, {
-        profileId,
-        mediaId: media.id,
-        id: current.id.startsWith('local-') ? undefined : current.id,
-        content: draft,
-      });
-      const now = new Date().toISOString();
-      const updated: Note = saved ?? { ...current, content: draft, updatedAt: now };
-      setNotes((prev) => {
-        const next = prev.map((n) => (n.id === activeId ? updated : n));
-        saveLocalNotes(profileId, media.id, next);
-        return next;
-      });
-      if (saved && saved.id !== activeId) setActiveId(saved.id);
-      setSaving(false);
+    const timer = setTimeout(() => {
+      void flushNoteSave(profileId, media.id, activeId, draft);
     }, 800);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, activeId, isOpen, profileId, media?.id, getToken]);
 
   const selectNote = (note: Note) => {
+    if (note.id !== activeId) flushPendingSilent();
     setActiveId(note.id);
     setDraft(note.content);
     setEditing(false);
@@ -152,6 +201,7 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
 
   const createNote = () => {
     if (!profileId || !media?.id) return;
+    flushPendingSilent();
     const fresh = makeLocalNote(profileId, media.id);
     setNotes((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);

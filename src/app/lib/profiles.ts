@@ -24,6 +24,8 @@ export interface Profile {
   pinHash?: string;
   /** DiceBear style + options, so the mascot can be rebuilt at any size. */
   avatarConfig?: AvatarConfig;
+  /** Onboarding taste picks associated with this profile. */
+  tasteFavorites?: string[];
 }
 
 export interface ProfileSettings {
@@ -104,7 +106,65 @@ function writeJSON(key: string, value: unknown): void {
   }
 }
 
+/**
+ * Strip heavy MediaDetails arrays (`episodes`, `castMembers`, `crewMembers`,
+ * `videos`, `posters`, `backdrops`, `reviews`, `recommendations`) so synced
+ * payloads stay small and never exceed browser or server size caps.
+ */
+export function slimMedia<T extends MediaItem>(m: T): T {
+  if (!m || typeof m !== 'object') return m;
+  const src = m as unknown as Record<string, unknown>;
+  const slim: Record<string, unknown> = {
+    id: String(src.id ?? ''),
+    provider: String(src.provider ?? 'tmdb'),
+    title: String(src.title ?? ''),
+    type: src.type === 'series' ? 'series' : 'movie',
+  };
+  if (src.poster !== undefined) slim.poster = src.poster;
+  if (src.banner !== undefined) slim.banner = src.banner;
+  if (src.backdrop !== undefined) slim.backdrop = src.backdrop;
+  if (src.logo !== undefined) slim.logo = src.logo;
+  if (typeof src.overview === 'string' && src.overview.length > 0) {
+    slim.overview = src.overview.length > 600 ? src.overview.slice(0, 600) : src.overview;
+  }
+  if (src.year !== undefined) slim.year = src.year;
+  if (src.rating !== undefined) slim.rating = src.rating;
+  if (Array.isArray(src.genre)) slim.genre = src.genre;
+  if (Array.isArray(src.genreIds)) slim.genreIds = src.genreIds;
+  if (src.imdbId !== undefined) slim.imdbId = src.imdbId;
+  if (src.seasonsCount !== undefined) slim.seasonsCount = src.seasonsCount;
+  if (src.episodesCount !== undefined) slim.episodesCount = src.episodesCount;
+  if (src.trailerKey !== undefined) slim.trailerKey = src.trailerKey;
+  if (src.trailerUrl !== undefined) slim.trailerUrl = src.trailerUrl;
+  if (src.adult !== undefined) slim.adult = Boolean(src.adult);
+  if (src.certification !== undefined) slim.certification = src.certification;
+  if (src.releaseDate !== undefined) slim.releaseDate = src.releaseDate;
+  if (src.originalLanguage !== undefined) slim.originalLanguage = src.originalLanguage;
+  if (src.originCountry !== undefined) slim.originCountry = src.originCountry;
+  if (src.runtime !== undefined) slim.runtime = src.runtime;
+  // ContinueWatching progress fields if present
+  if (typeof src.currentTime === 'number' && Number.isFinite(src.currentTime)) {
+    slim.currentTime = Math.max(0, Math.round(src.currentTime));
+  }
+  if (typeof src.duration === 'number' && Number.isFinite(src.duration)) {
+    slim.duration = Math.max(0, Math.round(src.duration));
+  }
+  if (src.episodeId !== undefined) slim.episodeId = String(src.episodeId);
+  if (typeof src.seasonNumber === 'number' && Number.isFinite(src.seasonNumber)) {
+    slim.seasonNumber = Math.round(src.seasonNumber);
+  }
+  if (typeof src.episodeNumber === 'number' && Number.isFinite(src.episodeNumber)) {
+    slim.episodeNumber = Math.round(src.episodeNumber);
+  }
+  if (typeof src.lastWatchedAt === 'number' && Number.isFinite(src.lastWatchedAt)) {
+    slim.lastWatchedAt = Math.round(src.lastWatchedAt);
+  }
+  return slim as unknown as T;
+}
+
 let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let cloudSyncRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let cloudSyncRetryCount = 0;
 
 /** Clerk token source injected by App so cloud sync never depends on the
  * global `window.Clerk` script object being present/initialised. */
@@ -113,9 +173,12 @@ export function setCloudTokenProvider(provider: (() => Promise<string | null>) |
   cloudTokenProvider = provider;
 }
 
-async function getCloudToken(): Promise<string | null> {
+export async function getCloudToken(): Promise<string | null> {
   if (cloudTokenProvider) {
-    try { return await cloudTokenProvider(); } catch { return null; }
+    try {
+      const t = await cloudTokenProvider();
+      if (t) return t;
+    } catch { /* fall through to window.Clerk */ }
   }
   try {
     const clerk = (window as any).Clerk;
@@ -125,32 +188,98 @@ async function getCloudToken(): Promise<string | null> {
   }
 }
 
-function sendCloudSync(): void {
-  void getCloudToken().then((token) => {
-    if (!token) return;
-    const profiles = getProfiles();
-    const profileData = Object.fromEntries(profiles.map((p) => [p.id, getProfileData(p.id)]));
-    const payload = {
-      profiles,
-      activeProfileId: getActiveProfile()?.id ?? null,
-      profileData,
-      platformSettings: null,
-      onboarding: readOnboarding(),
+function buildSyncPayload(): Record<string, unknown> {
+  const rawProfiles = getProfiles();
+  const profiles = rawProfiles.map((p) => {
+    const localTaste = readJSON<string[] | null>(`invenio_profile_taste:${p.id}`, null);
+    return {
+      ...p,
+      pin: undefined,
+      ...(Array.isArray(localTaste) && localTaste.length > 0 ? { tasteFavorites: localTaste } : {}),
     };
-    fetch('/api/account/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(payload),
-      keepalive: true,
+  });
+  const profileData = Object.fromEntries(
+    profiles.map((p) => {
+      const d = getProfileData(p.id);
+      return [
+        p.id,
+        {
+          ...d,
+          watchlist: (d.watchlist ?? []).map((m) => slimMedia(m)),
+          continueWatching: (d.continueWatching ?? []).map((m) => slimMedia(m)),
+          lists: (d.lists ?? []).map((l) => ({
+            ...l,
+            items: (l.items ?? []).map((m) => slimMedia(m)),
+          })),
+        },
+      ];
     })
-      .then((res) => {
-        if (!res.ok) console.warn(`Cloud sync failed (${res.status})`);
-      })
-      .catch(() => {});
-  }).catch(() => {});
+  );
+  const onboarding = readOnboarding();
+  const activeProfileId = getActiveProfile()?.id ?? null;
+  return {
+    profiles,
+    ...(activeProfileId ? { activeProfileId } : {}),
+    profileData,
+    ...(onboarding ? { onboarding } : {}),
+  };
 }
 
-function scheduleCloudSync(): void {
+export async function syncCloudNow(opts: { keepaliveIfSmall?: boolean; isRetry?: boolean } = {}): Promise<boolean> {
+  const token = await getCloudToken();
+  if (!token) {
+    // If Clerk session just activated, token may become ready a moment later — retry once.
+    if (!opts.isRetry && !cloudSyncRetryTimer) {
+      cloudSyncRetryTimer = setTimeout(() => {
+        cloudSyncRetryTimer = null;
+        void syncCloudNow({ isRetry: true });
+      }, 1000);
+    }
+    return false;
+  }
+
+  const body = JSON.stringify(buildSyncPayload());
+  // Browsers silently reject fetch(..., { keepalive: true }) when body > 64 KiB.
+  const useKeepalive = Boolean(opts.keepaliveIfSmall && body.length <= 60_000);
+
+  try {
+    const res = await fetch('/api/account/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body,
+      ...(useKeepalive ? { keepalive: true } : {}),
+    });
+    if (!res.ok) {
+      console.warn(`Cloud sync failed (${res.status})`);
+      if (cloudSyncRetryCount < 2 && !cloudSyncRetryTimer) {
+        cloudSyncRetryCount += 1;
+        cloudSyncRetryTimer = setTimeout(() => {
+          cloudSyncRetryTimer = null;
+          void syncCloudNow({ isRetry: true });
+        }, 3000);
+      }
+      return false;
+    }
+    cloudSyncRetryCount = 0;
+    return true;
+  } catch (err) {
+    console.warn('Cloud sync error:', err);
+    if (cloudSyncRetryCount < 2 && !cloudSyncRetryTimer) {
+      cloudSyncRetryCount += 1;
+      cloudSyncRetryTimer = setTimeout(() => {
+        cloudSyncRetryTimer = null;
+        void syncCloudNow({ isRetry: true });
+      }, 3000);
+    }
+    return false;
+  }
+}
+
+function sendCloudSync(): void {
+  void syncCloudNow();
+}
+
+export function scheduleCloudSync(): void {
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
@@ -163,7 +292,7 @@ export function flushCloudSync(): void {
   if (!cloudSyncTimer) return;
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
-  sendCloudSync();
+  void syncCloudNow({ keepaliveIfSmall: true });
 }
 
 /** Subscribers are notified so every mounted profile surface stays in sync. */
@@ -176,6 +305,11 @@ export function subscribeToProfiles(listener: () => void): () => void {
 
 function emit(): void {
   listeners.forEach((listener) => listener());
+}
+
+/** Notify mounted subscribers after external cache hydration without triggering a sync writeback. */
+export function notifyProfileSubscribers(): void {
+  emit();
 }
 
 /* ------------------------------------------------------------------ *
@@ -394,7 +528,16 @@ export function getProfileData(profileId: string | null): ProfileData {
 }
 
 export function saveProfileData(profileId: string, data: ProfileData): void {
-  writeJSON(`${DATA_PREFIX}${profileId}`, data);
+  const compact: ProfileData = {
+    ...data,
+    watchlist: (data.watchlist ?? []).map((m) => slimMedia(m)),
+    continueWatching: (data.continueWatching ?? []).map((m) => slimMedia(m)),
+    lists: (data.lists ?? []).map((l) => ({
+      ...l,
+      items: (l.items ?? []).map((m) => slimMedia(m)),
+    })),
+  };
+  writeJSON(`${DATA_PREFIX}${profileId}`, compact);
   emit();
   scheduleCloudSync();
 }

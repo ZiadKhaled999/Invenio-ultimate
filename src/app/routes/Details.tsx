@@ -15,6 +15,7 @@ import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavBut
 import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
 import { useTranslation } from '../i18n/index.js';
 import { NotesSheet } from '../components/NotesSheet.js';
+import { getCloudToken } from '../lib/profiles.js';
 import { useAuth } from '@clerk/react';
 
 const Check: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
@@ -452,14 +453,23 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   const { getToken } = useAuth();
   const syncDetail = (path: string, body: any) => {
     if (!profileId) return;
-    getToken().then((token) => {
-      if (!token) return;
-      fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ profileId, ...body }),
-      }).catch(() => {});
-    }).catch(() => {});
+    void (async () => {
+      try {
+        let token = await getToken();
+        if (!token) token = await getCloudToken();
+        if (!token) return;
+        const res = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ profileId, ...body }),
+        });
+        if (!res.ok) {
+          console.warn(`[details] ${path} failed (${res.status})`);
+        }
+      } catch (e) {
+        console.warn(`[details] ${path} error:`, e);
+      }
+    })();
   };
   const [shouldRender, setShouldRender] = useState(!!details || loading);
   const [activeSeason, setActiveSeason] = useState(1);
@@ -844,9 +854,11 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
         setSelectedRate(null);
       }
       if (topRef.current) topRef.current.scrollTop = 0;
+    } else {
+      setSelectedRate(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDetails?.id]);
+  }, [activeDetails?.id, ratingsKey]);
 
   useEffect(() => {
     if (!!details || loading) {
@@ -1156,6 +1168,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     try {
       localStorage.setItem(notInterestedKey, JSON.stringify(updated));
     } catch { /* ignore */ }
+    syncDetail('/api/details/not-interested', { mediaId: activeDetails.id, notInterested: !!updated[activeDetails.id] });
   };
 
   const handleShare = async () => {

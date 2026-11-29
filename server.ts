@@ -12,7 +12,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 
 function parsePort(raw: string | undefined): number {
-  if (!raw) return 3000;
+  // Cloud Run / container sets PORT=8080 for nginx reverse proxy; dev server must always bind to 3000.
+  if (!raw || raw === '8080') return 3000;
   const n = Number.parseInt(raw, 10);
   if (!Number.isFinite(n) || n <= 0 || n > 65535) {
     console.warn(`[server] Invalid PORT=${JSON.stringify(raw)} — falling back to 3000.`);
@@ -21,15 +22,15 @@ function parsePort(raw: string | undefined): number {
   return n;
 }
 
-const PORT = parsePort(process.env.PORT);
+const PORT = parsePort(process.env.DEV_PORT || process.env.PORT);
 
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Enable CORS for API routes
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Range');
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
     return;
@@ -58,8 +59,8 @@ if (process.env.NODE_ENV === 'production') {
   });
   app.use(vite.middlewares);
   const devHandler = async (req: Request, res: Response, next: (e?: unknown) => void) => {
-    // Only handle non-API GETs here; let /api/* fall through to 404 JSON if unmatched.
-    if (req.method !== 'GET' || req.originalUrl.startsWith('/api/')) {
+    // Only handle non-API GET/HEAD here; let /api/* fall through to 404 JSON if unmatched.
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.originalUrl.startsWith('/api/')) {
       next();
       return;
     }
@@ -68,7 +69,7 @@ if (process.env.NODE_ENV === 'production') {
       const fs = await import('fs');
       const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
       const template = await vite.transformIndexHtml(url, indexHtml);
-      res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+      res.status(200).set({ 'Content-Type': 'text/html' }).send(template);
     } catch (e) {
       vite.ssrFixStacktrace(e as Error);
       next(e);

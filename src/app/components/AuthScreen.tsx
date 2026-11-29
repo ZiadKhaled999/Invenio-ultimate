@@ -16,8 +16,10 @@ import {
   getAudience,
   saveProfiles,
   setActiveProfile,
+  syncCloudNow,
   writeOnboarding,
 } from '../lib/profiles.js';
+import { saveSettings } from '../lib/settings.js';
 import { MobilePWAInstallCard } from './MobilePWAInstallCard.js';
 
 /* Error Boundary to prevent any blank screen crash */
@@ -1382,6 +1384,49 @@ function SignupFlowView({
     }
     setIsLoading(true);
     try {
+      const profiles = buildHousehold({
+        primaryName: displayName,
+        extraNames,
+        kidsFlags,
+      });
+
+      const tastePerProfile = new Map<string, string[]>();
+      profiles.forEach((profile, index) => {
+        const picks = index === 0 ? favorites : favorites.slice(0, index === 2 ? 5 : 3);
+        tastePerProfile.set(profile.id, picks);
+        try {
+          localStorage.setItem(`invenio_profile_taste:${profile.id}`, JSON.stringify(picks));
+        } catch {
+          // Taste seeding is best-effort.
+        }
+      });
+
+      const enrichedProfiles = profiles.map((p) => ({
+        ...p,
+        tasteFavorites: tastePerProfile.get(p.id) ?? favorites,
+      }));
+      const saved = saveProfiles(enrichedProfiles);
+      setActiveProfile(saved[0]);
+
+      writeOnboarding({
+        dob: `${dobYear}-${dobMonth}-${dobDay}`,
+        gender,
+        languages,
+        interfaceLanguage,
+        contentRegion,
+        contentCountry: selectedCountryName,
+        countryIso: selectedCountryIso,
+        favorites,
+        completedAt: new Date().toISOString(),
+      });
+
+      saveSettings({
+        interfaceLanguage,
+        contentRegion,
+        contentCountry: selectedCountryName,
+        countryIso: selectedCountryIso,
+      });
+
       if (pendingSessionId && setActive) {
         try {
           await setActive({ session: pendingSessionId });
@@ -1390,41 +1435,8 @@ function SignupFlowView({
         }
       }
 
-      const profiles = buildHousehold({
-        primaryName: displayName,
-        extraNames,
-        kidsFlags,
-      });
-      const saved = saveProfiles(profiles);
-      setActiveProfile(saved[0]);
-
-      saved.forEach((profile, index) => {
-        if (index === 0) return;
-        try {
-          localStorage.setItem(
-            `invenio_profile_taste:${profile.id}`,
-            JSON.stringify(favorites.slice(0, index === 2 ? 5 : 3))
-          );
-        } catch {
-          // Taste seeding is best-effort.
-        }
-      });
-
-      writeOnboarding({
-        dob: `${dobYear}-${dobMonth}-${dobDay}`,
-        gender,
-        languages,
-        interfaceLanguage,
-        contentRegion,
-        favorites,
-        completedAt: new Date().toISOString(),
-      });
-
-      try {
-        localStorage.setItem('invenio_interface_language', interfaceLanguage);
-      } catch {
-        // Storage is best-effort.
-      }
+      // Push onboarding, household profiles, and settings right after activation.
+      void syncCloudNow();
 
       // Access comes from the Clerk session activated above — never from a
       // client-side flag. onSuccess lets App reload the household profiles.

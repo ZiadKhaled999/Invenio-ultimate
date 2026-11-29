@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@clerk/react';
 import { UAParser } from 'ua-parser-js';
 
@@ -13,31 +13,29 @@ export function setAnalyticsConsent(value: boolean): void {
 
 export function useAnalytics(profileId: string | null, screenName: string) {
   const { userId, getToken } = useAuth();
-  const sessionIdRef = useRef<string | null>(sessionStorage.getItem('inv_session_id'));
+  const sessionIdRef = useRef<string | null>(
+    (() => {
+      try { return sessionStorage.getItem('inv_session_id'); } catch { return null; }
+    })()
+  );
   const screenStartRef = useRef<number>(Date.now());
   const currentScreenRef = useRef<string>(screenName);
+  const startingSessionRef = useRef<boolean>(false);
 
-  const postBatch = async (body: Record<string, unknown>) => {
-    if (!sessionIdRef.current) return;
+  const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     try {
       const token = await getToken();
-      if (!token) return;
-      await fetch('/api/analytics/batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ sessionId: sessionIdRef.current, userId, profileId, ...body }),
-        keepalive: true,
-      });
-    } catch { /* analytics is best-effort */ }
-  };
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch { /* anonymous analytics allowed */ }
+    return headers;
+  }, [getToken]);
 
-  // Start session once
-  useEffect(() => {
-    if (!hasAnalyticsConsent()) return;
-    if (sessionIdRef.current) return;
+  const buildSessionPayload = useCallback(() => {
     const parser = new UAParser();
     const r = parser.getResult();
-    const payload = {
+    return {
+      ...(sessionIdRef.current ? { sessionId: sessionIdRef.current } : {}),
       profileId,
       userAgent: navigator.userAgent,
       browser: r.browser.name,
@@ -47,10 +45,10 @@ export function useAnalytics(profileId: string | null, screenName: string) {
       deviceType: r.device.type || 'desktop',
       deviceVendor: r.device.vendor,
       deviceModel: r.device.model,
-      screenWidth: screen.width,
-      screenHeight: screen.height,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
+      screenWidth: Math.round(screen.width),
+      screenHeight: Math.round(screen.height),
+      viewportWidth: Math.round(window.innerWidth),
+      viewportHeight: Math.round(window.innerHeight),
       language: navigator.language,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       referrer: document.referrer,
@@ -58,29 +56,60 @@ export function useAnalytics(profileId: string | null, screenName: string) {
       utmMedium: new URLSearchParams(window.location.search).get('utm_medium') ?? undefined,
       utmCampaign: new URLSearchParams(window.location.search).get('utm_campaign') ?? undefined,
     };
+  }, [profileId]);
+
+  const postBatch = useCallback(async (body: Record<string, unknown>) => {
+    if (!sessionIdRef.current) return;
+    try {
+      const headers = await authHeaders();
+      const serialized = JSON.stringify({ sessionId: sessionIdRef.current, profileId, ...body });
+      const res = await fetch('/api/analytics/batch', {
+        method: 'POST',
+        headers,
+        body: serialized,
+        ...(serialized.length <= 60_000 ? { keepalive: true } : {}),
+      });
+      if (res.status === 400 || res.status === 404) {
+        // Stale/deleted session ID — reset so next event creates a valid session
+        sessionIdRef.current = null;
+        try { sessionStorage.removeItem('inv_session_id'); } catch { /* ignore */ }
+      }
+    } catch { /* analytics is best-effort */ }
+  }, [authHeaders, profileId]);
+
+  // Start session on mount (or recreate if cleared) and attach userId/profileId when auth/profile changes
+  useEffect(() => {
+    if (!hasAnalyticsConsent()) return;
+    if (startingSessionRef.current) return;
+    startingSessionRef.current = true;
+    const isNew = !sessionIdRef.current;
+
     (async () => {
       try {
-        const token = await getToken();
+        const headers = await authHeaders();
         const res = await fetch('/api/analytics/session', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify(payload),
+          headers,
+          body: JSON.stringify(buildSessionPayload()),
         });
+        if (!res.ok) return;
         const data = await res.json();
         if (data?.sessionId) {
           sessionIdRef.current = data.sessionId;
-          sessionStorage.setItem('inv_session_id', data.sessionId);
-          screenStartRef.current = Date.now();
-          // Emit the first screen immediately so screen_events/activity_events
-          // have a row even when the user never leaves the landing screen.
-          await postBatch({
-            screenEvents: [{ screen: currentScreenRef.current, enteredAt: screenStartRef.current }],
-            activityEvents: [{ type: 'session_start', payload: { screen: currentScreenRef.current } }],
-          });
+          try { sessionStorage.setItem('inv_session_id', data.sessionId); } catch { /* ignore */ }
+          if (isNew) {
+            screenStartRef.current = Date.now();
+            await postBatch({
+              screenEvents: [{ screen: currentScreenRef.current, enteredAt: screenStartRef.current }],
+              activityEvents: [{ type: 'session_start', payload: { screen: currentScreenRef.current } }],
+            });
+          }
         }
-      } catch { /* analytics is best-effort */ }
+      } catch { /* analytics is best-effort */ } finally {
+        startingSessionRef.current = false;
+      }
     })();
-  }, []);
+  }, [userId, profileId, authHeaders, buildSessionPayload, postBatch]);
 
   // Track screen changes
   useEffect(() => {
@@ -88,7 +117,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
     const now = Date.now();
     const prev = currentScreenRef.current;
     if (prev && prev !== screenName && sessionIdRef.current) {
-      const duration = now - screenStartRef.current;
+      const duration = Math.max(0, Math.round(now - screenStartRef.current));
       void postBatch({
         screenEvents: [{ screen: prev, enteredAt: screenStartRef.current, exitedAt: now, durationMs: duration }],
         activityEvents: [{ type: 'screen_view', payload: { screen: screenName, previousScreen: prev } }],
@@ -96,14 +125,18 @@ export function useAnalytics(profileId: string | null, screenName: string) {
     }
     currentScreenRef.current = screenName;
     screenStartRef.current = now;
-  }, [screenName]);
+  }, [screenName, postBatch]);
 
   // End session on unload
   useEffect(() => {
     if (!hasAnalyticsConsent()) return;
     const end = () => {
       if (!sessionIdRef.current) return;
-      const body = JSON.stringify({ sessionId: sessionIdRef.current, endedAt: Date.now(), durationMs: Date.now() - screenStartRef.current });
+      const body = JSON.stringify({
+        sessionId: sessionIdRef.current,
+        endedAt: Date.now(),
+        durationMs: Math.max(0, Math.round(Date.now() - screenStartRef.current)),
+      });
       try {
         navigator.sendBeacon('/api/analytics/session/end', new Blob([body], { type: 'application/json' }));
       } catch { /* analytics is best-effort */ }

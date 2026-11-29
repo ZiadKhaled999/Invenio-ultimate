@@ -1,11 +1,22 @@
-import { hashPin } from './pin.js';
 import { saveLocalNotes, type Note } from './notes.js';
+import { getProfiles, notifyProfileSubscribers, syncCloudNow, type Profile } from './profiles.js';
+import { notifySettingsSubscribers } from './settings.js';
 
 const PROFILES_KEY = 'invenio_profiles';
 const ACTIVE_KEY = 'invenio_active_profile';
 const DATA_PREFIX = 'invenio_profile_data:';
 const SETTINGS_KEY = 'invenio_platform_settings';
 const ONBOARDING_KEY = 'invenio_onboarding';
+
+function readJSON<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
 
 function writeJSON(key: string, value: unknown): void {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
@@ -26,7 +37,13 @@ function mergeContinueWatching(local: unknown, cloud: unknown): unknown[] {
       byKey.set(key, item);
     }
   }
-  return [...byKey.values()];
+  return [...byKey.values()].sort((a, b) => Number(b.lastWatchedAt ?? 0) - Number(a.lastWatchedAt ?? 0));
+}
+
+function mergeRecordMaps(key: string, cloudMap: Record<string, unknown> | undefined): void {
+  const localMap = readJSON<Record<string, unknown>>(key, {});
+  const merged = { ...(localMap && typeof localMap === 'object' ? localMap : {}), ...(cloudMap ?? {}) };
+  writeJSON(key, merged);
 }
 
 export async function hydrateFromCloud(getToken: () => Promise<string | null>): Promise<boolean> {
@@ -39,70 +56,94 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
     if (!res.ok) return false;
     const state = await res.json();
 
-    // Profiles
-    if (Array.isArray(state.profiles)) {
-      const profiles = state.profiles.map((p: any) => ({
+    let needsUploadAfterHydrate = false;
+
+    // Profiles: never overwrite non-empty local profiles with an empty cloud array
+    // (e.g. if onboarding just finished and the initial sync hasn't landed yet).
+    const localProfiles = getProfiles();
+    if (Array.isArray(state.profiles) && state.profiles.length > 0) {
+      const profiles: Profile[] = state.profiles.map((p: any) => ({
         id: p.id,
         name: p.name,
         avatar: p.avatar,
         avatarConfig: p.avatarConfig,
+        ...(Array.isArray(p.tasteFavorites) ? { tasteFavorites: p.tasteFavorites } : {}),
         isKids: p.isKids,
         pinHash: p.pinHash,
         // never restore plaintext pin
         pin: undefined,
       }));
       writeJSON(PROFILES_KEY, profiles);
-      if (state.activeProfileId) {
-        // Every other profile key is JSON — getActiveProfile() JSON.parses it.
-        writeJSON(ACTIVE_KEY, state.activeProfileId);
+      for (const p of profiles) {
+        if (Array.isArray(p.tasteFavorites) && p.tasteFavorites.length > 0) {
+          writeJSON(`invenio_profile_taste:${p.id}`, p.tasteFavorites);
+        }
       }
+
+      // getActiveProfile() requires a full Profile object in ACTIVE_KEY, never a raw ID string.
+      const existingActive = readJSON<Profile | null>(ACTIVE_KEY, null);
+      const targetId = state.activeProfileId || existingActive?.id;
+      const matched =
+        (targetId ? profiles.find((p) => p.id === targetId) : null) ??
+        profiles[0] ??
+        null;
+      if (matched) {
+        writeJSON(ACTIVE_KEY, matched);
+      }
+    } else if (localProfiles.length > 0) {
+      // Local has profiles from recent onboarding while cloud is still empty — push them up.
+      needsUploadAfterHydrate = true;
     }
 
     // Per-profile data
-    if (state.profileData) {
-      for (const [pid, data] of Object.entries(state.profileData as any)) {
+    if (state.profileData && typeof state.profileData === 'object') {
+      for (const [pid, data] of Object.entries(state.profileData as Record<string, any>)) {
+        if (!data || typeof data !== 'object') continue;
         const key = `${DATA_PREFIX}${pid}`;
         let next = data;
-        if (data && typeof data === 'object') {
-          try {
-            const local = JSON.parse(localStorage.getItem(key) || 'null');
-            if (local && typeof local === 'object') {
-              next = {
-                ...local,
-                ...data,
-                continueWatching: mergeContinueWatching((local as any).continueWatching, (data as any).continueWatching),
-              };
-            }
-          } catch { /* ignore malformed local state */ }
+        const local = readJSON<Record<string, any> | null>(key, null);
+        if (local && typeof local === 'object') {
+          const cloudWatch = Array.isArray(data.watchlist) ? data.watchlist : [];
+          const localWatch = Array.isArray(local.watchlist) ? local.watchlist : [];
+          const cloudLists = Array.isArray(data.lists) ? data.lists : [];
+          const localLists = Array.isArray(local.lists) ? local.lists : [];
+          next = {
+            ...local,
+            ...data,
+            watchlist: cloudWatch.length > 0 || localWatch.length === 0 ? cloudWatch : localWatch,
+            lists: cloudLists.length > 0 || localLists.length === 0 ? cloudLists : localLists,
+            continueWatching: mergeContinueWatching(local.continueWatching, data.continueWatching),
+          };
         }
         writeJSON(key, next);
       }
     }
 
-    // Details state (ratings, watched, etc.) — store under per-profile keys
+    // Details state (ratings, watched, etc.) — merge with local so unsynced changes aren't dropped
     const details = state.details;
-    if (details) {
+    if (details && typeof details === 'object') {
       for (const pid of Object.keys(details.ratings ?? {})) {
-        writeJSON(`invenio_ratings:${pid}`, details.ratings[pid] ?? {});
+        mergeRecordMaps(`invenio_ratings:${pid}`, details.ratings[pid]);
       }
       for (const pid of Object.keys(details.watchedTitles ?? {})) {
-        writeJSON(`invenio_watched_titles:${pid}`, details.watchedTitles[pid] ?? {});
+        mergeRecordMaps(`invenio_watched_titles:${pid}`, details.watchedTitles[pid]);
       }
       for (const pid of Object.keys(details.watchedEpisodes ?? {})) {
-        writeJSON(`invenio_watched_episodes:${pid}`, details.watchedEpisodes[pid] ?? {});
+        mergeRecordMaps(`invenio_watched_episodes:${pid}`, details.watchedEpisodes[pid]);
       }
       for (const pid of Object.keys(details.notInterested ?? {})) {
-        writeJSON(`invenio_not_interested:${pid}`, details.notInterested[pid] ?? {});
+        mergeRecordMaps(`invenio_not_interested:${pid}`, details.notInterested[pid]);
       }
-      // playback positions — the cloud key is `mediaId:episodeKey`, and the
-      // episodeKey already encodes provider|mediaId|episode. The player stores
-      // these as `pos_<episodeKey>`.
       for (const map of Object.values(details.playbackPositions ?? {})) {
+        if (!map || typeof map !== 'object') continue;
         for (const [key, pos] of Object.entries(map as Record<string, unknown>)) {
           const separator = String(key).indexOf(':');
           if (separator < 0) continue;
           const episodeKey = String(key).slice(separator + 1);
-          localStorage.setItem(`pos_${episodeKey}`, String(pos));
+          const n = Number(pos);
+          if (episodeKey && Number.isFinite(n) && n >= 0) {
+            try { localStorage.setItem(`pos_${episodeKey}`, String(n)); } catch { /* ignore */ }
+          }
         }
       }
     }
@@ -126,8 +167,9 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
     if (state.platformSettings) {
       writeJSON(SETTINGS_KEY, state.platformSettings);
       if (state.platformSettings.interfaceLanguage) {
-        localStorage.setItem('invenio_interface_language', state.platformSettings.interfaceLanguage);
+        try { localStorage.setItem('invenio_interface_language', state.platformSettings.interfaceLanguage); } catch { /* ignore */ }
       }
+      notifySettingsSubscribers();
     }
 
     // Onboarding
@@ -135,8 +177,15 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
       writeJSON(ONBOARDING_KEY, state.onboarding);
     }
 
+    notifyProfileSubscribers();
+
+    if (needsUploadAfterHydrate) {
+      void syncCloudNow();
+    }
+
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('hydrateFromCloud failed:', err);
     return false;
   }
 }

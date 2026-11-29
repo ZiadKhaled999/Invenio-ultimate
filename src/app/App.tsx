@@ -18,9 +18,11 @@ import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSe
 import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
 import { hydrateFromCloud } from './lib/hydrateFromCloud.js';
 import { buildBingeapiFallback } from './lib/embedFallback.js';
-import { useAnalytics } from './hooks/useAnalytics.js';import {
+import { useAnalytics } from './hooks/useAnalytics.js';
+import {
   getActiveProfile,
   getAudience,
+  getCloudToken,
   setActiveProfile,
   setCloudTokenProvider,
   flushCloudSync,
@@ -32,7 +34,7 @@ import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
 
 export function App() {
   const { isSignedIn: isUserSignedIn, isLoaded: isUserLoaded } = useUser();
-  const { isSignedIn: isAuthSignedIn, isLoaded: isAuthLoaded } = useAuth();
+  const { isSignedIn: isAuthSignedIn, isLoaded: isAuthLoaded, getToken: clerkGetToken } = useAuth();
   const clerk = useClerk();
 
   const isSignedIn = Boolean(isUserSignedIn || isAuthSignedIn || clerk.session);
@@ -69,24 +71,49 @@ export function App() {
     }
   }, [authReady, isSignedIn]);
 
-  // One-time migration of legacy localStorage state into Neon.
+  // One-time migration of localStorage state + cloud hydration into Neon.
   useEffect(() => {
     if (!authReady || !isSignedIn) {
       setCloudTokenProvider(null);
       return;
     }
-    const getToken = async () => (await clerk.session?.getToken()) ?? null;
-    // Profile/localStorage writes debounce a cloud sync; give them a real
-    // Clerk token source instead of relying on the global window.Clerk object.
+    let cancelled = false;
+    const getToken = async (): Promise<string | null> => {
+      try {
+        const t = await clerkGetToken();
+        if (t) return t;
+      } catch { /* fall through */ }
+      try {
+        return (await clerk.session?.getToken()) ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const getTokenWithRetry = async (): Promise<string | null> => {
+      for (let i = 0; i < 6; i++) {
+        if (cancelled) return null;
+        const t = await getToken();
+        if (t) return t;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return null;
+    };
     setCloudTokenProvider(getToken);
     (async () => {
-      await runMigrationIfNeeded(isSignedIn, clerk.user, getToken);
-      await hydrateFromCloud(getToken);
+      const token = await getTokenWithRetry();
+      if (cancelled || !token) return;
+      await runMigrationIfNeeded(isSignedIn, clerk.user, async () => token);
+      await hydrateFromCloud(async () => token);
+      if (cancelled) return;
       // refresh React state from hydrated cache
       setActiveProfileState(getActiveProfile());
     })();
-    return () => setCloudTokenProvider(null);
-  }, [authReady, isSignedIn, clerk]);  const [showSettings, setShowSettings] = useState<boolean>(false);
+    return () => {
+      cancelled = true;
+      setCloudTokenProvider(null);
+    };
+  }, [authReady, isSignedIn, clerk, clerkGetToken]);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
 
   // Subscribe to settings changes to refresh content languages
@@ -238,7 +265,7 @@ export function App() {
       console.warn('Failed to remove continue watching locally:', e);
     }
     try {
-      const token = await clerk.session?.getToken();
+      const token = await getCloudToken();
       if (!token) return;
       const res = await fetch('/api/continue-watching', {
         method: 'POST',

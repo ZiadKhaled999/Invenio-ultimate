@@ -1,4 +1,5 @@
 import type { InterfaceLanguageOption } from '../components/AuthScreen.js';
+import { getCloudToken } from './profiles.js';
 
 const SETTINGS_KEY = 'invenio_platform_settings';
 
@@ -67,6 +68,10 @@ function emit(): void {
   listeners.forEach((listener) => listener());
 }
 
+export function notifySettingsSubscribers(): void {
+  emit();
+}
+
 function getDefaultSettings(): PlatformSettings {
   const savedInterfaceLang = localStorage.getItem('invenio_interface_language');
   const onboarding = readJSON<Record<string, unknown> | null>('invenio_onboarding', null);
@@ -101,21 +106,23 @@ export function saveSettings(patch: Partial<PlatformSettings>): PlatformSettings
   }
   writeJSON(SETTINGS_KEY, next);
 
-  // Best-effort sync to Neon (token may be unavailable in non-auth contexts).
-  try {
-    const clerk = (window as any).Clerk;
-    clerk?.session?.getToken?.().then((token: string | null) => {
-      if (!token) return;
-      fetch('/api/settings/platform', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(next),
-      }).catch(() => {});
-    }).catch(() => {});
-  } catch { /* ignore */ }
+  // Best-effort sync to Neon via shared token helper.
+  void getCloudToken().then(async (token) => {
+    if (!token) return;
+    const res = await fetch('/api/settings/platform', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(next),
+    });
+    if (!res.ok) {
+      console.warn(`Platform settings sync failed (${res.status})`);
+    }
+  }).catch((err) => {
+    console.warn('Platform settings sync error:', err);
+  });
 
   if (patch.interfaceLanguage) {
-    localStorage.setItem('invenio_interface_language', patch.interfaceLanguage);
+    try { localStorage.setItem('invenio_interface_language', patch.interfaceLanguage); } catch { /* ignore */ }
     const lang = SUPPORTED_INTERFACE_LANGUAGES.find(l => l.name === patch.interfaceLanguage);
     if (lang?.isRtl) {
       document.documentElement.dir = 'rtl';
