@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import {
   X, Bold, Italic, Heading2, Link2, Code2, List, ListOrdered, Quote, Minus,
-  Plus, Trash2, Check, Clock, NotebookPen,
+  Plus, Trash2, Check, Clock, FileText,
 } from 'lucide-react';
 import type { MediaItem } from '../types.js';
 import { MarkdownPreview } from '../lib/markdown.js';
@@ -31,6 +31,11 @@ const formatDate = (iso?: string) => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString();
 };
 
+const noteTitle = (content: string) => {
+  const firstLine = content.trim().split('\n')[0] || '';
+  return firstLine.replace(/^#{1,6}\s*|^[-*+]\s*|^\d+\.\s*|^>\s*/, '').trim() || 'Untitled note';
+};
+
 export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, profileId }) => {
   const { getToken } = useAuth();
   const [shouldRender, setShouldRender] = useState(isOpen);
@@ -38,6 +43,7 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
   const [notes, setNotes] = useState<Note[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState(true);
   const [saving, setSaving] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const notesRef = useRef<Note[]>(notes);
@@ -127,6 +133,7 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
   const selectNote = (note: Note) => {
     setActiveId(note.id);
     setDraft(note.content);
+    setEditing(false);
   };
 
   const createNote = () => {
@@ -135,6 +142,7 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
     setNotes((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);
     setDraft('');
+    setEditing(true);
     void (async () => {
       const saved = await saveNoteRemote(getToken, { profileId, mediaId: media.id, content: '' });
       const note = saved ?? fresh;
@@ -146,6 +154,7 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
       });
       setActiveId((prev) => (prev === fresh.id ? note.id : prev));
     })();
+    requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
   const deleteNote = () => {
@@ -160,11 +169,12 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
 
   const insertMarkdown = (before: string, after = '', placeholder = '') => {
     const el = textareaRef.current;
-    const start = el?.selectionStart ?? draft.length;
-    const end = el?.selectionEnd ?? draft.length;
+    const start = editing && el ? el.selectionStart : draft.length;
+    const end = editing && el ? el.selectionEnd : draft.length;
     const selected = draft.slice(start, end) || placeholder;
     const next = `${draft.slice(0, start)}${before}${selected}${after}${draft.slice(end)}`;
     setDraft(next);
+    setEditing(true);
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(start + before.length, start + before.length + selected.length);
@@ -191,8 +201,8 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
     <div
       className={`fixed inset-0 z-[210] flex items-end md:items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] p-0 md:p-6 ${
         animateIn
-          ? 'bg-white/[0.03] backdrop-blur-2xl opacity-100 pointer-events-auto'
-          : 'bg-transparent backdrop-blur-none opacity-0 pointer-events-none'
+          ? 'backdrop-blur-2xl opacity-100 pointer-events-auto'
+          : 'backdrop-blur-none opacity-0 pointer-events-none'
       }`}
       onClick={onClose}
       role="dialog"
@@ -200,24 +210,23 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
       aria-label={`Notes for ${media.title}`}
     >
       <div
-        className={`relative w-full md:max-w-5xl lg:max-w-6xl max-h-[94vh] md:max-h-[88vh] flex flex-col overflow-hidden rounded-t-[2rem] md:rounded-3xl border-t md:border border-white/20 bg-white/[0.07] backdrop-blur-2xl shadow-[0_20px_70px_rgba(255,255,255,0.06)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`relative w-full md:max-w-5xl lg:max-w-6xl max-h-[94vh] md:max-h-[88vh] flex flex-col overflow-hidden rounded-t-[2rem] md:rounded-3xl border-t md:border border-white/25 bg-white/[0.06] backdrop-blur-2xl shadow-[0_20px_70px_rgba(255,255,255,0.05)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           animateIn
             ? 'opacity-100 translate-y-0 md:translate-y-0 md:scale-100'
             : 'opacity-0 translate-y-full md:translate-y-4 md:scale-[0.96]'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Scaled + blurred movie thumbnail behind the glass */}
+        {/* Scaled + blurred thumbnail, no dark layer */}
         {thumbnail && (
           <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
             <img
               src={thumbnail}
               alt=""
               aria-hidden="true"
-              className="w-full h-full object-cover scale-125 blur-3xl brightness-[0.28] saturate-125"
+              className="w-full h-full object-cover scale-125 blur-3xl brightness-[0.65] saturate-125"
               referrerPolicy="no-referrer"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/40" />
           </div>
         )}
 
@@ -228,104 +237,92 @@ export const NotesSheet: React.FC<NotesSheetProps> = ({ isOpen, onClose, media, 
             onClick={onClose}
           />
 
-          {/* Brand header */}
+          {/* Header — title only, no logo, no red label */}
           <div className="flex items-center gap-4 px-5 sm:px-8 pt-4 pb-3 border-b border-white/10 shrink-0">
-            <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-              <NotebookPen className="w-5 h-5 text-[#E50914]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#E50914] font-['Outfit']">Notes</p>
-              <h2 className="text-base sm:text-xl font-black text-white font-['Outfit'] tracking-tight truncate">
-                Break down your thoughts for {media.title}
-              </h2>
-            </div>
+            <h2 className="flex-1 min-w-0 text-base sm:text-xl font-black text-white font-['Outfit'] tracking-tight truncate">
+              Break down your thoughts for {media.title}
+            </h2>
             <button
               onClick={onClose}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-zinc-200 hover:text-white transition-all active:scale-95 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-zinc-100 hover:text-white transition-all active:scale-95 shrink-0"
               aria-label="Close notes"
             >
               <X className="w-4.5 h-4.5 sm:w-5 sm:h-5" />
             </button>
           </div>
 
-          {/* Saved notes strip */}
-          <div className="flex items-center gap-2 px-5 sm:px-8 py-3 overflow-x-auto scrollbar-none border-b border-white/10 shrink-0">
-            {notes.map((note) => (
-              <button
-                key={note.id}
-                onClick={() => selectNote(note)}
-                className={`shrink-0 max-w-[220px] px-3 py-1.5 rounded-full border text-[11px] font-bold transition-all cursor-pointer ${
-                  note.id === activeId
-                    ? 'bg-white/20 border-white/30 text-white'
-                    : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
-                }`}
-              >
-                <span className="block truncate">{note.content.trim().split('\n')[0] || 'Untitled note'}</span>
-                <span className="block truncate text-[9px] text-zinc-400 font-mono">{formatDate(note.updatedAt)}</span>
-              </button>
-            ))}
-            <button
-              onClick={createNote}
-              className="shrink-0 w-8 h-8 rounded-full bg-[#E50914]/20 border border-[#E50914]/40 text-[#E50914] flex items-center justify-center hover:bg-[#E50914]/30 transition-all cursor-pointer"
-              title="New note"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Markdown toolbar */}
+          {/* Toolbar row */}
           <div className="flex items-center gap-1 px-5 sm:px-8 py-2 border-b border-white/10 shrink-0 overflow-x-auto scrollbar-none">
             {tools.map(({ label, icon: Icon, run }) => (
               <button
                 key={label}
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={run}
                 title={label}
                 aria-label={label}
-                className="shrink-0 w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-200 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                className="shrink-0 w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-100 hover:text-white flex items-center justify-center transition-all cursor-pointer active:scale-95"
               >
                 <Icon className="w-4 h-4" />
               </button>
             ))}
+            <span className={`ml-auto shrink-0 flex items-center gap-1 text-[11px] ${saving ? 'text-amber-200' : 'text-emerald-300'}`}>
+              {saving ? <Clock className="w-3 h-3 animate-pulse" /> : <Check className="w-3 h-3" />}
+              {saving ? 'Saving…' : 'Saved'}
+            </span>
           </div>
 
-          {/* Editor + live preview */}
-          <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4 px-5 sm:px-8 py-4">
-            <div className="flex flex-col min-h-[220px] md:min-h-0">
-              <div className="flex items-center justify-between mb-2 text-[10px] font-black uppercase tracking-[0.25em] text-zinc-400 font-['Outfit']">
-                <span>Markdown</span>
-                <span className={`flex items-center gap-1 normal-case tracking-normal ${saving ? 'text-amber-300' : 'text-emerald-400'}`}>
-                  {saving ? <Clock className="w-3 h-3 animate-pulse" /> : <Check className="w-3 h-3" />}
-                  {saving ? 'Saving…' : 'Saved'}
-                </span>
-              </div>
+          {/* Two sides: minimal vertical notes history + one shared editor/preview area */}
+          <div className="flex flex-1 min-h-0">
+            {/* Left: notes history */}
+            <div className="w-32 sm:w-52 shrink-0 overflow-y-auto scrollbar-none border-r border-white/10 p-2.5 sm:p-3 flex flex-col gap-1.5">
+              {notes.map((note) => (
+                <button
+                  key={note.id}
+                  onClick={() => selectNote(note)}
+                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    note.id === activeId
+                      ? 'bg-white/20 border-white/30 text-white'
+                      : 'bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                  <span className="truncate text-[11px] sm:text-xs font-bold">{noteTitle(note.content)}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Right: same area for writing and instant preview */}
+            <div
+              className="flex-1 min-w-0 relative cursor-text"
+              onClick={() => { if (!editing) { setEditing(true); requestAnimationFrame(() => textareaRef.current?.focus()); } }}
+            >
               <textarea
                 ref={textareaRef}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
+                onFocus={() => setEditing(true)}
+                onBlur={() => setEditing(false)}
                 spellCheck={false}
                 placeholder="Write your breakdown in Markdown…"
-                className="flex-1 w-full resize-none rounded-2xl bg-black/20 border border-white/15 focus:border-[#E50914]/60 focus:outline-none p-4 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 font-mono backdrop-blur-md"
+                className={`absolute inset-0 w-full h-full resize-none bg-transparent focus:outline-none p-5 sm:p-6 text-sm sm:text-base leading-[1.85] text-zinc-50 placeholder:text-zinc-400 font-mono ${editing ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
               />
-            </div>
-            <div className="flex flex-col min-h-[220px] md:min-h-0">
-              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.25em] text-zinc-400 font-['Outfit']">Preview</div>
-              <div className="flex-1 overflow-y-auto rounded-2xl bg-white/5 border border-white/10 p-4 text-sm leading-relaxed text-zinc-100 backdrop-blur-md scrollbar-none font-['Plus_Jakarta_Sans',sans-serif]">
-                <MarkdownPreview content={draft} emptyLabel="Your rendered notes will appear here." />
+              <div className={`absolute inset-0 overflow-y-auto scrollbar-none p-5 sm:p-6 text-sm sm:text-base leading-[1.85] text-zinc-50 font-['Plus_Jakarta_Sans',sans-serif] ${editing ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+                <MarkdownPreview content={draft} emptyLabel="Your notes will appear here as you write." />
               </div>
             </div>
           </div>
 
-          {/* Footer — dates + actions */}
+          {/* Footer — dates + delete + new note */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-8 py-4 border-t border-white/10 shrink-0">
-            <div className="flex flex-col text-[11px] text-zinc-400 font-mono">
+            <div className="flex flex-col text-[11px] text-zinc-300 font-mono">
               <span>Created: {formatDate(activeNote?.createdAt)}</span>
               <span>Modified: {formatDate(activeNote?.updatedAt)}</span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={deleteNote}
-                className="px-4 py-2 rounded-full bg-white/5 hover:bg-red-500/20 border border-white/10 text-xs font-bold text-zinc-300 hover:text-red-300 transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-white/5 hover:bg-red-500/20 border border-white/10 text-xs font-bold text-zinc-200 hover:text-red-200 transition-all cursor-pointer flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete
               </button>
