@@ -159,11 +159,11 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
                 onClick={() => setActiveScreen(card.id)}
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.99 }}
-                className="group relative flex items-center justify-between w-full rounded-2xl bg-white/[0.04] border border-white/10 p-5 text-left cursor-pointer transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50 shadow-lg backdrop-blur-md"
+                className="group relative flex items-center justify-between w-full rounded-2xl bg-black/25 backdrop-blur-sm border border-white/5 p-5 text-left cursor-pointer transition-all duration-200 hover:border-white/15 hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914]/50 shadow-xl overflow-hidden"
                 aria-label={cardTitle}
               >
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shadow-inner group-hover:border-[#E50914]/40 transition-colors">
+                  <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center shadow-[0_0_20px_rgba(229,9,20,0.25)] group-hover:border-[#E50914]/60 transition-colors">
                     <card.icon className="w-6 h-6 text-[#E50914]" strokeWidth={2} />
                   </div>
                   <div>
@@ -174,7 +174,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
                   </div>
                 </div>
                 <div className="text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08]">Change</span>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 backdrop-blur-sm">Change</span>
                 </div>
               </motion.button>
             );
@@ -268,10 +268,10 @@ const InterfaceLanguageSettingsScreen: React.FC<{
                   onSave(opt.name);
                 }}
                 aria-pressed={isSelected}
-                className={`w-full flex items-center gap-4 p-4 rounded-3xl border transition-colors duration-150 cursor-pointer text-left ${
+                className={`w-full flex items-center gap-4 p-4 rounded-2xl border backdrop-blur-sm shadow-xl transition-colors duration-150 cursor-pointer text-left ${
                   isSelected
-                    ? 'border-[#E50914] bg-[#E50914]/10'
-                    : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-white/20'
+                    ? 'border-[#E50914] bg-[#E50914]/15 shadow-[0_0_20px_rgba(229,9,20,0.2)]'
+                    : 'border-white/5 bg-black/25 hover:bg-black/40 hover:border-white/15'
                 }`}
               >
                 <span className="text-2xl shrink-0 select-none" aria-hidden="true">{opt.flag}</span>
