@@ -206,7 +206,7 @@
 
   "profiles.whos_watching": "Who's watching?",
   "profiles.manage_profiles": "Manage Profiles",
-  "profiles.manage_subtitle": "Each profile keeps its own watchlist, likes and settings. Exactly one kids profile — 5 normal + 1 kids.",
+  "profiles.manage_subtitle": "Each profile keeps its own watchlist and settings. Exactly one kids profile — 5 normal + 1 kids.",
   "profiles.add_profile": "Add Profile",
   "profiles.done": "Done",
   "profiles.kids_badge": "Kids",

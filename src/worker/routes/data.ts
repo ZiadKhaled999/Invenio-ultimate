@@ -2,9 +2,9 @@ import type { Express, Request, Response } from 'express';
 import { getDb } from '../../db/client.js';
 import { getAuthUserId } from '../lib/auth.js';
 import {
-  users, profiles, profileSettings, watchlistItems, likedItems,
+  users, profiles, profileSettings, watchlistItems,
   continueWatching, mediaLists, mediaListItems, sessions, screenEvents, activityEvents,
-  ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings,
+  ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings, notes,
 } from '../../db/schema.js';
 import { eq, and, lt } from 'drizzle-orm';
 import type { Profile, ProfileData, ProfileSettings, MediaList } from '../../app/lib/profiles.js';
@@ -44,7 +44,6 @@ export function registerDataRoute(app: Express): void {
     const settingsMap = new Map(settingsRows.map((r) => [r.profileId, r]));
 
     const watchRows = await db.select().from(watchlistItems).where(eq(watchlistItems.userId, userId));
-    const likeRows = await db.select().from(likedItems).where(eq(likedItems.userId, userId));
     const cwRows = await db.select().from(continueWatching).where(eq(continueWatching.userId, userId));
     const listRows = await db.select().from(mediaLists).where(eq(mediaLists.userId, userId));
     const listItemRows = await db.select().from(mediaListItems);
@@ -57,13 +56,13 @@ export function registerDataRoute(app: Express): void {
     const watchedEpisodeRows = await db.select().from(watchedEpisodes).where(eq(watchedEpisodes.userId, userId));
     const notInterestedRows = await db.select().from(notInterested).where(eq(notInterested.userId, userId));
     const positionRows = await db.select().from(playbackPositions).where(eq(playbackPositions.userId, userId));
+    const noteRows = await db.select().from(notes).where(eq(notes.userId, userId));
 
     const profileData: Record<string, ProfileData> = {};
     for (const p of profileList) {
       const s = settingsMap.get(p.id);
       profileData[p.id] = {
         watchlist: watchRows.filter((r) => r.profileId === p.id).map((r) => r.media as any),
-        likes: likeRows.filter((r) => r.profileId === p.id).map((r) => r.media as any),
         settings: s ? {
           autoplay: s.autoplay,
           autoplayNext: s.autoplayNext,
@@ -102,6 +101,14 @@ export function registerDataRoute(app: Express): void {
         countryIso: platformRow.countryIso,
       } : null,
       onboarding: userRow?.onboarding ?? null,
+      notes: noteRows.map((n) => ({
+        id: n.id,
+        profileId: n.profileId,
+        mediaId: n.mediaId,
+        content: n.content,
+        createdAt: n.createdAt.toISOString(),
+        updatedAt: n.updatedAt.toISOString(),
+      })),
       details: {
         ratings: ratingRows.reduce((acc: any, r) => {
           acc[r.profileId] = acc[r.profileId] || {};
@@ -213,14 +220,6 @@ export function registerDataRoute(app: Express): void {
       await db.delete(watchlistItems).where(and(eq(watchlistItems.userId, userId), eq(watchlistItems.profileId, profileId)));
       for (const m of data.watchlist ?? []) {
         await db.insert(watchlistItems).values({
-          userId, profileId, mediaId: m.id, media: m, addedAt: nowMs(),
-        }).onConflictDoNothing();
-      }
-
-      // likes
-      await db.delete(likedItems).where(and(eq(likedItems.userId, userId), eq(likedItems.profileId, profileId)));
-      for (const m of data.likes ?? []) {
-        await db.insert(likedItems).values({
           userId, profileId, mediaId: m.id, media: m, addedAt: nowMs(),
         }).onConflictDoNothing();
       }
@@ -502,6 +501,39 @@ export function registerDataRoute(app: Express): void {
         updatedAt: new Date(),
       },
     });
+    res.json({ ok: true });
+  });
+
+  // ---- markdown notes (per profile, per title) ----
+  app.post('/api/notes/save', async (req: Request, res: Response) => {
+    const userId = await getAuthUserId(req);
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const body = await readBody(req);
+    if (!body.profileId || !body.mediaId) return res.status(400).json({ error: 'profileId and mediaId required' });
+    const db = getDb();
+    const content = String(body.content ?? '');
+
+    if (body.id) {
+      const [updated] = await db.update(notes).set({ content, updatedAt: new Date() })
+        .where(and(eq(notes.id, body.id), eq(notes.userId, userId), eq(notes.profileId, body.profileId)))
+        .returning();
+      if (!updated) return res.status(404).json({ error: 'Note not found' });
+      return res.json({ note: { ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() } });
+    }
+
+    const [created] = await db.insert(notes).values({
+      userId, profileId: body.profileId, mediaId: body.mediaId, content,
+    }).returning();
+    res.json({ note: { ...created, createdAt: created.createdAt.toISOString(), updatedAt: created.updatedAt.toISOString() } });
+  });
+
+  app.post('/api/notes/delete', async (req: Request, res: Response) => {
+    const userId = await getAuthUserId(req);
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const body = await readBody(req);
+    if (!body.id) return res.status(400).json({ error: 'id required' });
+    const db = getDb();
+    await db.delete(notes).where(and(eq(notes.id, body.id), eq(notes.userId, userId)));
     res.json({ ok: true });
   });
 

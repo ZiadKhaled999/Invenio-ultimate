@@ -57,14 +57,18 @@ export const watchlistItems = pgTable('watchlist_items', {
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId] }),
 }));
 
-export const likedItems = pgTable('liked_items', {
+/* ---------- per-profile markdown notes ---------- */
+export const notes = pgTable('notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
   userId: text('user_id').notNull(),
   profileId: text('profile_id').notNull(),
   mediaId: text('media_id').notNull(),
-  media: jsonb('media').$type<MediaItem>().notNull(),
-  addedAt: bigint('added_at', { mode: 'number' }).notNull(),
+  content: text('content').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
-  pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId] }),
+  userIdx: index('notes_user_idx').on(t.userId),
+  mediaIdx: index('notes_media_idx').on(t.userId, t.profileId, t.mediaId),
 }));
 
 export const continueWatching = pgTable('continue_watching', {

@@ -1,4 +1,5 @@
 import { hashPin } from './pin.js';
+import { saveLocalNotes, type Note } from './notes.js';
 
 const PROFILES_KEY = 'invenio_profiles';
 const ACTIVE_KEY = 'invenio_active_profile';
@@ -70,6 +71,21 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
           const episodeKey = String(key).slice(separator + 1);
           localStorage.setItem(`pos_${episodeKey}`, String(pos));
         }
+      }
+    }
+
+    // Markdown notes, grouped by profile + media so each title keeps its own set.
+    if (Array.isArray(state.notes)) {
+      const grouped = new Map<string, Note[]>();
+      for (const note of state.notes as Note[]) {
+        if (!note?.profileId || !note?.mediaId) continue;
+        const key = `${note.profileId}\u0000${note.mediaId}`;
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key)!.push(note);
+      }
+      for (const [key, notes] of grouped) {
+        const [profileId, mediaId] = key.split('\u0000');
+        saveLocalNotes(profileId, mediaId, notes);
       }
     }
 

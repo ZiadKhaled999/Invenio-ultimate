@@ -18,7 +18,7 @@ import {
 
 /**
  * Per-profile collections. Every hook instance is scoped to one profile id, so
- * two profiles watching at once can never see each other's watchlist or likes.
+ * two profiles watching at once can never see each other's watchlist.
  */
 export function useProfileCollections(profileId: string | null | undefined) {
   const [data, setData] = useState<ProfileData>(() => getProfileData(profileId ?? null));
@@ -43,8 +43,6 @@ export function useProfileCollections(profileId: string | null | undefined) {
     [data.watchlist]
   );
 
-  const isLiked = useCallback((id: string) => data.likes.some((item) => item.id === id), [data.likes]);
-
   const toggleWatchlist = useCallback(
     (item: MediaItem) => {
       if (!profileId) return;
@@ -54,19 +52,6 @@ export function useProfileCollections(profileId: string | null | undefined) {
       persist({
         ...fresh,
         watchlist: exists ? fresh.watchlist.filter((i) => i.id !== item.id) : [item, ...fresh.watchlist],
-      });
-    },
-    [persist, profileId]
-  );
-
-  const toggleLike = useCallback(
-    (item: MediaItem) => {
-      if (!profileId) return;
-      const fresh = getProfileData(profileId);
-      const exists = fresh.likes.some((i) => i.id === item.id);
-      persist({
-        ...fresh,
-        likes: exists ? fresh.likes.filter((i) => i.id !== item.id) : [item, ...fresh.likes],
       });
     },
     [persist, profileId]
@@ -137,14 +122,11 @@ export function useProfileCollections(profileId: string | null | undefined) {
 
   return {
     watchlist: data.watchlist,
-    likes: data.likes,
     settings: data.settings,
     continueWatching: data.continueWatching,
     lists,
     isInWatchlist,
-    isLiked,
     toggleWatchlist,
-    toggleLike,
     updateSettings,
     removeFromWatchlist,
     createNewList,
@@ -171,6 +153,5 @@ export function useProfileSummary(profile: Profile | null) {
 
   return {
     watchlistCount: data.watchlist.length,
-    likesCount: data.likes.length,
   };
 }

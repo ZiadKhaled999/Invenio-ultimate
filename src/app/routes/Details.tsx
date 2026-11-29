@@ -4,7 +4,7 @@ import {
   X, Play, Tv, ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX,
   ThumbsUp, ThumbsDown, Heart, MoreHorizontal, Star, Film,
   Plus, ArrowLeft, RefreshCw, ListPlus, Eye, EyeOff, Share2, Link2, Ban,
-  FolderPlus, FolderOpen, Trash2, Edit2, Info
+  FolderPlus, FolderOpen, Trash2, Edit2, Info, NotebookPen
 } from 'lucide-react';
 import type { MediaDetails, MediaItem, Episode, VideoItem, MaturityAudience, MediaList, MovieCollection } from '../types.js';
 import { filterForAudience } from '../lib/maturity.js';
@@ -14,6 +14,7 @@ import { LoaderOne } from '../../components/ui/loader.js';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
 import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
 import { useTranslation } from '../i18n/index.js';
+import { NotesSheet } from '../components/NotesSheet.js';
 import { useAuth } from '@clerk/react';
 
 const Check: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
@@ -541,6 +542,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   }, [activeLightbox]);
 
   const [showRatePopover, setShowRatePopover] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   const [selectedRate, setSelectedRate] = useState<'like' | 'love' | 'not' | null>(null);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showHeroMenu, setShowHeroMenu] = useState(false);
@@ -1422,6 +1424,17 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     title={isInWatchlist ? t('details.remove_from_watchlist') : t('details.add_to_watchlist')}
                   >
                     {isInWatchlist ? <Check className="w-5 h-5 stroke-[2.5]" /> : <Plus className="w-5 h-5" />}
+                  </button>
+
+                  {/* Notes — markdown breakdown for this title */}
+                  <button
+                    type="button"
+                    onClick={() => setShowNotes(true)}
+                    className="h-11 sm:h-12 px-4 sm:px-5 rounded-full border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer backdrop-blur-md"
+                    title="Notes"
+                  >
+                    <NotebookPen className="w-4 h-4" />
+                    <span>Notes</span>
                   </button>
 
                   {/* 4. Add to Custom List Button */}
@@ -2569,6 +2582,14 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
         onMarkTillHereWatched={() => handleMarkTillHereWatchedCollection(activeCollectionPart.id)}
       />
     )}
+
+    {/* Markdown Notes — bottom sheet on mobile, popup on desktop */}
+    <NotesSheet
+      isOpen={showNotes}
+      onClose={() => setShowNotes(false)}
+      media={activeDetails}
+      profileId={profileId}
+    />
 
     {/* Floating Toast Notification */}
     {toastMessage && createPortal(

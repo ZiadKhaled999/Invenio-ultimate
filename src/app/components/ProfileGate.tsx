@@ -18,7 +18,7 @@ import { hasPin, verifyPin } from '../lib/pin.js';
  * Full-screen black profile gate.
  *
  * Opened from the navbar avatar and used as the first gate after sign-in.
- * Every card is a separate account surface: its own watchlist, likes and
+ * Every card is a separate account surface: its own watchlist and
  * settings. The household always keeps exactly one kids profile
  * (5 normal + 1 kids).
  */

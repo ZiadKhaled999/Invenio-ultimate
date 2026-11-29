@@ -2,8 +2,8 @@
  * Single source of truth for profiles and everything owned by a profile.
  *
  * Every profile is a fully separate account surface: its own watchlist, its own
- * likes, its own settings, its own maturity gate. Nothing is shared between
- * profiles — switching profiles swaps the entire data set.
+ * settings, its own maturity gate. Nothing is shared between profiles —
+ * switching profiles swaps the entire data set.
  */
 import type { MediaItem, MaturityAudience } from '../types.js';
 import type { AvatarConfig } from './dicebear.js';
@@ -45,7 +45,6 @@ export interface MediaList {
 
 export interface ProfileData {
   watchlist: MediaItem[];
-  likes: MediaItem[];
   settings: ProfileSettings;
   continueWatching: MediaItem[];
   lists: MediaList[];
@@ -289,7 +288,7 @@ export function countKidsProfiles(profiles: Profile[] = getProfiles()): number {
 }
 
 /* ------------------------------------------------------------------ *
- * Per-profile data: watchlist, likes, settings
+ * Per-profile data: watchlist, settings
  * ------------------------------------------------------------------ */
 
 /**
@@ -319,7 +318,7 @@ function migrateLegacyWatchlist(profileId: string, stored: Partial<ProfileData> 
 
 export function getProfileData(profileId: string | null): ProfileData {
   if (!profileId) {
-    return { watchlist: [], likes: [], settings: { ...DEFAULT_SETTINGS }, continueWatching: [], lists: [] };
+    return { watchlist: [], settings: { ...DEFAULT_SETTINGS }, continueWatching: [], lists: [] };
   }
 
   const stored = readJSON<Partial<ProfileData> | null>(`${DATA_PREFIX}${profileId}`, null);
@@ -328,14 +327,13 @@ export function getProfileData(profileId: string | null): ProfileData {
   const watchlist = Array.isArray(stored?.watchlist) && stored.watchlist.length > 0
     ? stored!.watchlist!
     : legacyWatchlist;
-  const likes = Array.isArray(stored?.likes) ? stored!.likes! : [];
   const continueWatching = Array.isArray(stored?.continueWatching) ? stored!.continueWatching! : [];
   const rawLists = Array.isArray(stored?.lists) ? stored!.lists! : [];
 
   // Normalize lists: ensure `items` exists and backfill snapshots from
-  // watchlist/likes so legacy id-only lists become visible + independent.
+  // watchlist/continue watching so legacy id-only lists become visible.
   const catalog = new Map<string, MediaItem>();
-  [...watchlist, ...likes, ...continueWatching].forEach((m) => {
+  [...watchlist, ...continueWatching].forEach((m) => {
     if (m && !catalog.has(m.id)) catalog.set(m.id, m);
   });
   rawLists.forEach((l: any) => {
@@ -371,7 +369,6 @@ export function getProfileData(profileId: string | null): ProfileData {
 
   return {
     watchlist,
-    likes,
     continueWatching,
     lists,
     settings: { ...DEFAULT_SETTINGS, ...(stored?.settings || {}) },
@@ -411,13 +408,6 @@ export function toggleWatchlistItem(profileId: string, item: MediaItem): MediaIt
   return watchlist;
 }
 
-export function toggleLikeItem(profileId: string, item: MediaItem): MediaItem[] {
-  const data = getProfileData(profileId);
-  const likes = toggleInList(data.likes, item);
-  saveProfileData(profileId, { ...data, likes });
-  return likes;
-}
-
 export function createList(profileId: string, name: string): MediaList {
   const data = getProfileData(profileId);
   const newList: MediaList = {
@@ -449,7 +439,7 @@ export function addItemToList(profileId: string, listId: string, item: MediaItem
   const data = getProfileData(profileId);
   // Resolve a full snapshot when only an id is given (legacy callers).
   const catalog = new Map<string, MediaItem>();
-  [...data.watchlist, ...data.likes, ...data.continueWatching].forEach((m) => {
+  [...data.watchlist, ...data.continueWatching].forEach((m) => {
     if (m && !catalog.has(m.id)) catalog.set(m.id, m);
   });
   data.lists.forEach((l) => {
