@@ -203,9 +203,12 @@ const RowCard: React.FC<RowCardProps> = ({
   const remainingSeconds = Math.max(0, Math.floor(duration - currentTime));
   const remainingHours = Math.floor(remainingSeconds / 3600);
   const remainingMinutes = Math.ceil((remainingSeconds % 3600) / 60);
-  const remainingLabel = remainingHours > 0
-    ? `${remainingHours}h ${remainingMinutes}m left`
-    : `${remainingMinutes}m left`;
+  // Iframe embeds may not expose a runtime — show a neutral label, not "0m left".
+  const remainingLabel = duration <= 0
+    ? 'Resume'
+    : remainingHours > 0
+      ? `${remainingHours}h ${remainingMinutes}m left`
+      : `${remainingMinutes}m left`;
   const seasonNumber = (item as any).seasonNumber;
   const episodeNumber = (item as any).episodeNumber;
   const episodeLabel = seasonNumber && episodeNumber

@@ -64,6 +64,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const reqSeqRef = useRef(0);
   const lastSaveRef = useRef(0);
   const watchedMarkedRef = useRef(false);
+  // Iframe embeds cannot report <video> time across origins. Fall back to
+  // wall-clock tracking so opening an embed still creates a Continue Watching
+  // entry (the only stream type our provider emits is an iframe).
+  const iframeStartRef = useRef<number | null>(null);
+  const iframeElapsedRef = useRef(0);
   const [needsGesture, setNeedsGesture] = useState(false);
 
   const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
@@ -96,6 +101,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [isLoadingEpisodes, setIsLoadingEpisodes] = useState(false);
 
   const isSeries = media.type === 'series';
+
+  // Completion is per title/episode — switching episodes must allow the next
+  // one to be marked finished (and removed from Continue Watching) as well.
+  useEffect(() => {
+    watchedMarkedRef.current = false;
+  }, [media.id, activeEpisode?.id]);
 
   // Update stream list when prop changes
   useEffect(() => {
@@ -177,6 +188,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     () => resumeKeyFor(media.provider, media.id, episodeNumber),
     [media.provider, media.id, episodeNumber]
   );
+  const epSeason = clampSeasonEp(activeEpisode?.seasonNumber ?? activeSeason, 1);
+  const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
 
   /** Mark the title/episode as watched once playback reaches completion. */
   const markWatchedIfNeeded = (progress: number) => {
@@ -211,6 +224,73 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     try { localStorage.removeItem(resumeKey); } catch { /* ignore */ }
   };
 
+  /** Run time in minutes from whichever source has it (movie runtime or episode duration). */
+  const runtimeMinutes = () => {
+    const read = (value: unknown): number => {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+      if (typeof value === 'string') {
+        const hours = value.match(/(\d+)\s*h/i);
+        const minutes = value.match(/(\d+)\s*m/i);
+        const total = (hours ? parseInt(hours[1], 10) * 60 : 0) + (minutes ? parseInt(minutes[1], 10) : 0);
+        if (total > 0) return total;
+      }
+      return 0;
+    };
+    return Math.max(
+      read(mediaDetails?.runtime),
+      read((media as any).runtime),
+      read(activeEpisode?.duration)
+    );
+  };
+
+  /** Stored progress for this exact title/episode, used to resume iframe estimates. */
+  const getSavedContinueTime = () => {
+    if (!profileId) return 0;
+    try {
+      const cw = (getProfileData(profileId).continueWatching || []) as ContinueWatchingItem[];
+      const saved = cw.find(
+        (item) => item.id === media.id && (!activeEpisode?.id || item.episodeId === activeEpisode.id)
+      );
+      const value = Number(saved?.currentTime ?? 0);
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch {
+      return 0;
+    }
+  };
+
+  /** Single writer for the Home screen's Continue Watching row. */
+  const persistContinueWatching = (currentTime: number, duration: number) => {
+    if (!profileId) return;
+    try {
+      const profileData: ProfileData = getProfileData(profileId);
+      const continueWatching = (profileData.continueWatching || []) as ContinueWatchingItem[];
+      const episodeId = activeEpisode?.id;
+      const cwItem: ContinueWatchingItem = {
+        ...media,
+        currentTime: Math.max(0, currentTime),
+        duration: Math.max(0, duration),
+        episodeId,
+        seasonNumber: epSeason === 0 ? 1 : epSeason,
+        episodeNumber: epNum,
+        lastWatchedAt: Date.now(),
+      };
+      const filtered = continueWatching.filter(
+        (item) => item.id !== media.id || (episodeId && item.episodeId !== episodeId)
+      );
+      saveProfileData(profileId, {
+        ...profileData,
+        continueWatching: [cwItem, ...filtered].slice(0, 20),
+      });
+    } catch (e) {
+      console.warn('Failed to save continue watching to profile:', e);
+    }
+  };
+  // Kept in refs so the iframe interval always calls the latest render's data.
+  const persistContinueWatchingRef = useRef(persistContinueWatching);
+  persistContinueWatchingRef.current = persistContinueWatching;
+  const runtimeMinutesRef = useRef(runtimeMinutes);
+  runtimeMinutesRef.current = runtimeMinutes;
+
   // Timeout-based fallback for iframe streams (can't detect errors cross-origin).
   // 8s grace once the URL changes; cancelled as soon as the iframe reports load.
   const tryNextStreamRef = useRef(tryNextStream);
@@ -227,6 +307,33 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeUrl]);
+
+  // Cross-origin embeds never fire timeupdate on our <video> element, so keep
+  // the Continue Watching entry fresh from elapsed time while the embed plays.
+  useEffect(() => {
+    if (!isIframe || !activeUrl) return;
+    iframeStartRef.current = null;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') {
+        iframeStartRef.current = Date.now(); // paused — don't count hidden time
+        return;
+      }
+      if (!iframeStartRef.current) return;
+      const elapsed = iframeElapsedRef.current + Math.floor((Date.now() - iframeStartRef.current) / 1000);
+      iframeStartRef.current = Date.now();
+      iframeElapsedRef.current = elapsed;
+      // Details can resolve after the iframe loads — refresh duration each tick.
+      const duration = runtimeMinutesRef.current() * 60;
+      const time = duration > 0 ? Math.min(elapsed, duration - 1) : elapsed;
+      // Respect the same 90% "finished" rule used for direct streams.
+      if (duration > 0 && time / duration >= 0.9) return;
+      persistContinueWatchingRef.current(time, duration);
+    }, 5000);
+    return () => {
+      clearInterval(timer);
+      iframeStartRef.current = null;
+    };
+  }, [isIframe, activeUrl]);
 
   // Load TV show details and episodes catalog (request seq guard against races)
   useEffect(() => {
@@ -536,8 +643,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const now = Date.now();
     if (now - lastSaveRef.current < 5000) return;
     lastSaveRef.current = now;
-    const epSeason = clampSeasonEp(activeEpisode?.seasonNumber ?? activeSeason, 1);
-    const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
 
     if (resumeKey) {
       try {
@@ -571,35 +676,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       );
 
       // Save to profile's continueWatching only while the title is unfinished.
-      if (profileId && cur / dur < 0.9) {
-        try {
-          const profileData: ProfileData = getProfileData(profileId);
-          const continueWatching = (profileData.continueWatching || []) as ContinueWatchingItem[];
-
-          // Create the continue watching item with progress info
-          const cwItem: ContinueWatchingItem = {
-            ...media,
-            currentTime: cur,
-            duration: dur,
-            episodeId: activeEpisode?.id,
-            seasonNumber: epSeason === 0 ? 1 : epSeason,
-            episodeNumber: epNum,
-            lastWatchedAt: Date.now(),
-          };
-
-          // Remove existing entry for this media/episode
-          const filtered = continueWatching.filter(
-            (item) => item.id !== media.id || (activeEpisode?.id && item.episodeId !== activeEpisode?.id)
-          );
-
-          // Add to front
-          const updated = [cwItem, ...filtered].slice(0, 20);
-
-          saveProfileData(profileId, { ...profileData, continueWatching: updated });
-        } catch (e) {
-          console.warn('Failed to save continue watching to profile:', e);
-        }
-      }
+      if (cur / dur < 0.9) persistContinueWatching(cur, dur);
     }
 
     markWatchedIfNeeded(cur / dur);
@@ -689,6 +766,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 loadedRef.current = true;
                 setIsLoadingStream(false);
                 setIsAutoSwitching(false);
+                // No timeupdate crosses the iframe boundary — create the
+                // Continue Watching entry as soon as the embed is actually
+                // playable, then keep it updated from elapsed time.
+                const duration = runtimeMinutes() * 60;
+                const savedTime = getSavedContinueTime();
+                iframeElapsedRef.current = savedTime;
+                iframeStartRef.current = Date.now();
+                persistContinueWatching(savedTime, duration);
               }}
             />
           ) : (
