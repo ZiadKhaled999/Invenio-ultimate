@@ -83,7 +83,6 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
   const age = data?.birthday ? formatAge(data.birthday, data.deathday) : null;
 
   const openDetails = (item: MediaItem) => {
-    onClose();
     onOpenDetails(item);
   };
 

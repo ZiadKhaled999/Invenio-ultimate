@@ -21,6 +21,7 @@ interface LayoutProps {
   onOpenProfileSelector?: () => void;
   onOpenSettings?: () => void;
   onOpenLegal?: (doc: LegalDocId) => void;
+  onNavigate?: (target: 'home' | 'search' | 'watchlist') => void;
   glassBackground?: boolean;
 }
 
@@ -40,6 +41,7 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenProfileSelector,
   onOpenSettings,
   onOpenLegal,
+  onNavigate,
   glassBackground = false,
 }) => {
   const { t } = useTranslation();
@@ -97,11 +99,15 @@ export const Layout: React.FC<LayoutProps> = ({
         }`}
       >
         <a
-          href="#"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
-            setActiveTab('home');
-            setSearchQuery('');
+            if (onNavigate) {
+              onNavigate('home');
+            } else {
+              setActiveTab('home');
+              setSearchQuery('');
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="hover:scale-105 transition-transform flex items-center gap-2 sm:gap-2.5 shrink-0"
@@ -135,8 +141,12 @@ export const Layout: React.FC<LayoutProps> = ({
         {/* HOME Button */}
         <button
           onClick={() => {
-            setActiveTab('home');
-            setIsSearchOpen(false);
+            if (onNavigate) {
+              onNavigate('home');
+            } else {
+              setActiveTab('home');
+              setIsSearchOpen(false);
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className={`relative p-2 sm:p-2.5 rounded-full transition-all duration-300 active:scale-90 flex items-center justify-center ${
@@ -163,8 +173,12 @@ export const Layout: React.FC<LayoutProps> = ({
         {/* SEARCH Button */}
         <button
           onClick={() => {
-            setIsSearchOpen(true);
-            setActiveTab('home');
+            if (onNavigate) {
+              onNavigate('search');
+            } else {
+              setIsSearchOpen(true);
+              setActiveTab('home');
+            }
           }}
           className={`relative p-2 sm:p-2.5 rounded-full transition-all duration-300 active:scale-90 flex items-center justify-center ${
             isSearchOpen
@@ -187,8 +201,12 @@ export const Layout: React.FC<LayoutProps> = ({
         {/* WATCHLIST / SAVED Button */}
         <button
           onClick={() => {
-            setActiveTab('watchlist');
-            setIsSearchOpen(false);
+            if (onNavigate) {
+              onNavigate('watchlist');
+            } else {
+              setActiveTab('watchlist');
+              setIsSearchOpen(false);
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className={`relative p-2 sm:p-2.5 rounded-full transition-all duration-300 active:scale-90 flex items-center justify-center ${

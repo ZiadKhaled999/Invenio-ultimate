@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useUser, useAuth, useClerk } from '@clerk/react';
 import { Layout } from './components/Layout.js';
 import { HomeRoute } from './routes/Home.js';
@@ -22,6 +22,16 @@ import { hydrateFromCloud } from './lib/hydrateFromCloud.js';
 import { buildBingeapiFallback } from './lib/embedFallback.js';
 import { useAnalytics } from './hooks/useAnalytics.js';
 import {
+  ensureInitialHistoryState,
+  getCachedMediaSnapshot,
+  getHistoryIdx,
+  parseLocationToRoute,
+  pushAppRoute,
+  replaceAppRoute,
+  type AppRoute,
+  type InvenioHistoryState,
+} from './lib/router.js';
+import {
   getActiveProfile,
   getAudience,
   getCloudToken,
@@ -42,6 +52,13 @@ export function App() {
   const isSignedIn = Boolean(isUserSignedIn || isAuthSignedIn || clerk.session);
   const isLoaded = Boolean(isUserLoaded || isAuthLoaded || clerk.loaded);
   const [authReady, setAuthReady] = useState<boolean>(false);
+
+  const initialRouteRef = useRef<AppRoute>(
+    typeof window !== 'undefined'
+      ? parseLocationToRoute(window.location)
+      : { kind: 'home', category: 'all' }
+  );
+  const didApplyInitialRouteRef = useRef<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -170,6 +187,7 @@ export function App() {
 
   // Load active profile and interface language direction from localStorage on mount
   useEffect(() => {
+    ensureInitialHistoryState();
     setActiveProfileState(getActiveProfile());
     try {
       const savedLang = localStorage.getItem('invenio_interface_language');
@@ -181,20 +199,28 @@ export function App() {
   }, []);
 
   const handleSelectProfile = (profile: Profile) => {
+    const wasSwitcherModal = showProfileSelector;
     setActiveProfileState(profile);
     setActiveProfile(profile);
-    // Switching profiles resets the whole surface: no leaking between accounts.
-    setActiveTab('home');
-    setSelectedCategory('all');
-    setSearchQuery('');
-    setSelectedDetailsItem(null);
-    setDetailsData(null);
-    setSelectedPersonId(null);
-    setPlayingMedia(null);
-    setStreams([]);
-    setIsLoadingStreams(false);
-    setShowProfileSelector(false);
-    window.scrollTo({ top: 0 });
+    if (wasSwitcherModal) {
+      // Switching profiles resets the whole surface: no leaking between accounts.
+      setActiveTab('home');
+      setSelectedCategory('all');
+      setSearchQuery('');
+      setIsSearchOpen(false);
+      setSelectedDetailsItem(null);
+      setDetailsData(null);
+      setSelectedPersonId(null);
+      setPlayingMedia(null);
+      setPlayingEpisode(null);
+      setStreams([]);
+      setIsLoadingStreams(false);
+      setShowSettings(false);
+      setActiveLegalDoc(null);
+      setShowProfileSelector(false);
+      replaceAppRoute({ kind: 'home', category: 'all' });
+      window.scrollTo({ top: 0 });
+    }
   };
 
   // Scroll handler for infinite scroll pagination on dedicated category screens
@@ -210,47 +236,69 @@ export function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [activeTab, searchQuery, selectedCategory, loadMore]);
 
-  // Play handler
-  const handlePlayMedia = async (media: MediaItem, episode?: Episode) => {
-    setPlayingMedia(media);
-    setPlayingEpisode(episode || null);
-    setStreams([]);
-    setIsLoadingStreams(true);
+  // Internal stream loader (shared by user clicks and history popstate / deep links)
+  const startPlayback = useCallback(
+    async (media: MediaItem, episode?: Episode | null) => {
+      setPlayingMedia(media);
+      setPlayingEpisode(episode || null);
+      setStreams([]);
+      setIsLoadingStreams(true);
 
-    // Used both when the API returns no streams and when the request throws.
-    const useFallback = (): boolean => {
-      const fallback = buildBingeapiFallback(media, episode);
-      if (!fallback) return false;
-      console.warn('Using direct BingeAPI embed fallback');
-      setStreams([fallback]);
-      return true;
-    };
+      // Used both when the API returns no streams and when the request throws.
+      const useFallback = (): boolean => {
+        const fallback = buildBingeapiFallback(media, episode || undefined);
+        if (!fallback) return false;
+        console.warn('Using direct BingeAPI embed fallback');
+        setStreams([fallback]);
+        return true;
+      };
 
-    try {
-      const res = await fetchStreams(
-        media.provider,
-        media.id,
-        episode?.seasonNumber || (media.type === 'series' ? 1 : undefined),
-        episode?.episodeNumber || episode?.number,
-        {
-          title: media.title,
-          year: media.year,
-          type: media.type,
-          languages: contentLanguages,
+      try {
+        const res = await fetchStreams(
+          media.provider,
+          media.id,
+          episode?.seasonNumber || (media.type === 'series' ? 1 : undefined),
+          episode?.episodeNumber || episode?.number,
+          {
+            title: media.title,
+            year: media.year,
+            type: media.type,
+            languages: contentLanguages,
+          }
+        );
+        const found = res?.streams ?? [];
+        if (found.length > 0) {
+          setStreams(found);
+          return;
         }
-      );
-      const found = res?.streams ?? [];
-      if (found.length > 0) {
-        setStreams(found);
-        return;
+        if (!useFallback()) console.warn('No streams returned and no TMDB id to build an embed from');
+      } catch (e) {
+        console.warn('Failed to load stream:', e);
+        if (!useFallback()) console.warn('Stream request failed and no TMDB id to build an embed from');
+      } finally {
+        setIsLoadingStreams(false);
       }
-      if (!useFallback()) console.warn('No streams returned and no TMDB id to build an embed from');
-    } catch (e) {
-      console.warn('Failed to load stream:', e);
-      if (!useFallback()) console.warn('Stream request failed and no TMDB id to build an embed from');
-    } finally {
-      setIsLoadingStreams(false);
-    }
+    },
+    [contentLanguages]
+  );
+
+  // Play handler (user-initiated)
+  const handlePlayMedia = async (media: MediaItem, episode?: Episode) => {
+    setShowSettings(false);
+    setActiveLegalDoc(null);
+    setShowProfileSelector(false);
+    pushAppRoute(
+      {
+        kind: 'watch',
+        mediaType: media.type === 'series' ? 'series' : 'movie',
+        provider: media.provider || 'tmdb',
+        id: media.id,
+        season: episode?.seasonNumber ?? (media.type === 'series' ? 1 : undefined),
+        episode: episode?.episodeNumber ?? episode?.number,
+      },
+      { media, episode: episode || null }
+    );
+    await startPlayback(media, episode || null);
   };
 
   // Remove a title from Continue Watching in both localStorage and the DB.
@@ -286,7 +334,34 @@ export function App() {
     }
   };
 
-  // Details handler
+  // Internal details loader (shared by user clicks, popstate, and deep links)
+  const loadDetailsTarget = useCallback(
+    async (targetMedia: MediaItem) => {
+      setSelectedDetailsItem(targetMedia);
+      setIsLoadingDetails(true);
+      setDetailsData(null);
+
+      try {
+        const data = await fetchDetails(targetMedia.provider, targetMedia.id);
+        // Guard direct deep-links in kids mode
+        if (audience === 'kids' && filterForAudience([data], audience).length === 0) {
+          setSelectedDetailsItem(null);
+          setDetailsData(null);
+          replaceAppRoute({ kind: 'home', category: 'all' });
+          return;
+        }
+        setSelectedDetailsItem((prev) => (prev?.id === targetMedia.id ? { ...prev, ...data } : prev));
+        setDetailsData(data);
+      } catch {
+        setDetailsData(targetMedia as MediaDetails);
+      } finally {
+        setIsLoadingDetails(false);
+      }
+    },
+    [audience]
+  );
+
+  // Details handler (user-initiated)
   const handleOpenDetails = async (media: MediaItem) => {
     let targetMedia = media;
 
@@ -303,18 +378,301 @@ export function App() {
       }
     }
 
-    setSelectedDetailsItem(targetMedia);
-    setIsLoadingDetails(true);
-    setDetailsData(null);
+    setPlayingMedia(null);
+    setPlayingEpisode(null);
+    setSelectedPersonId(null);
+    setShowSettings(false);
+    setActiveLegalDoc(null);
+    setShowProfileSelector(false);
 
-    try {
-      const data = await fetchDetails(targetMedia.provider, targetMedia.id);
-      setDetailsData(data);
-    } catch (e) {
-      setDetailsData(targetMedia as MediaDetails);
-    } finally {
-      setIsLoadingDetails(false);
+    pushAppRoute(
+      {
+        kind: 'details',
+        mediaType: targetMedia.type === 'series' ? 'series' : 'movie',
+        provider: targetMedia.provider || 'tmdb',
+        id: targetMedia.id,
+      },
+      { media: targetMedia }
+    );
+
+    await loadDetailsTarget(targetMedia);
+  };
+
+  // Apply parsed URL route into React state (used on initial deep-link load & popstate)
+  const applyRouteFromBrowser = useCallback(
+    (route: AppRoute, state: InvenioHistoryState | null) => {
+      if (route.kind === 'home') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(null);
+        setSelectedDetailsItem(null);
+        setDetailsData(null);
+        setIsSearchOpen(false);
+        setActiveTab('home');
+        setSelectedCategory(route.category || 'all');
+        return;
+      }
+
+      if (route.kind === 'watchlist') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(null);
+        setSelectedDetailsItem(null);
+        setDetailsData(null);
+        setIsSearchOpen(false);
+        setActiveTab('watchlist');
+        return;
+      }
+
+      if (route.kind === 'search') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(null);
+        setSelectedDetailsItem(null);
+        setDetailsData(null);
+        setActiveTab('home');
+        setIsSearchOpen(true);
+        setSearchQuery(route.query);
+        return;
+      }
+
+      if (route.kind === 'details') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(null);
+
+        const cached = state?.media || getCachedMediaSnapshot(route.provider, route.id);
+        const alreadyLoaded =
+          selectedDetailsItem?.id === route.id &&
+          (selectedDetailsItem?.provider || 'tmdb') === route.provider &&
+          detailsData?.id === route.id;
+        if (!alreadyLoaded) {
+          const target: MediaItem = cached
+            ? { ...cached }
+            : {
+                id: route.id,
+                provider: route.provider || 'tmdb',
+                type: route.mediaType,
+                title: '',
+                poster: '',
+              };
+          void loadDetailsTarget(target);
+        }
+        return;
+      }
+
+      if (route.kind === 'watch') {
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+
+        const cached = state?.media || getCachedMediaSnapshot(route.provider, route.id);
+        const target: MediaItem = cached
+          ? { ...cached }
+          : {
+              id: route.id,
+              provider: route.provider || 'tmdb',
+              type: route.mediaType,
+              title: '',
+              poster: '',
+            };
+        const ep: Episode | null =
+          state?.episode ??
+          (route.season !== undefined || route.episode !== undefined
+            ? {
+                id: `${route.id}-s${route.season ?? 1}e${route.episode ?? 1}`,
+                title: '',
+                seasonNumber: route.season,
+                episodeNumber: route.episode,
+                number: route.episode ?? 1,
+              }
+            : null);
+        void startPlayback(target, ep);
+        return;
+      }
+
+      if (route.kind === 'person') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(route.personId);
+        return;
+      }
+
+      if (route.kind === 'settings') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowProfileSelector(false);
+        setShowSettings(true);
+        return;
+      }
+
+      if (route.kind === 'legal') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setActiveLegalDoc(route.doc);
+        return;
+      }
+
+      if (route.kind === 'profiles') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setShowSettings(false);
+        setActiveLegalDoc(null);
+        setShowProfileSelector(true);
+      }
+    },
+    [selectedDetailsItem, detailsData, loadDetailsTarget, startPlayback]
+  );
+
+  // Restore deep-linked URL once user is authenticated and a profile is active
+  useEffect(() => {
+    if (!isSignedIn || !activeProfile || didApplyInitialRouteRef.current) return;
+    didApplyInitialRouteRef.current = true;
+    const initial = initialRouteRef.current;
+    if (initial.kind !== 'home' || initial.category !== 'all') {
+      // Normalize legacy hash URLs to clean paths without adding a history step
+      replaceAppRoute(initial);
+      applyRouteFromBrowser(initial, (window.history.state as InvenioHistoryState | null) ?? null);
     }
+  }, [isSignedIn, activeProfile, applyRouteFromBrowser]);
+
+  // Listen to browser Back / Forward buttons
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      if (!isSignedIn || !activeProfile) return;
+      const route = parseLocationToRoute(window.location);
+      const st = (event.state as InvenioHistoryState | null) ?? null;
+      applyRouteFromBrowser(route, st);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isSignedIn, activeProfile, applyRouteFromBrowser]);
+
+  // Keep browser tab title synced with the active screen for clear history entries
+  useEffect(() => {
+    if (playingMedia?.title) {
+      document.title = `Watching ${playingMedia.title} — INVENIO`;
+    } else if (activeLegalDoc) {
+      document.title = 'Legal — INVENIO';
+    } else if (showSettings) {
+      document.title = 'Settings — INVENIO';
+    } else if (selectedPersonId) {
+      document.title = 'Credits — INVENIO';
+    } else if (detailsData?.title || selectedDetailsItem?.title) {
+      document.title = `${detailsData?.title || selectedDetailsItem?.title} — INVENIO`;
+    } else if (isSearchOpen) {
+      document.title = searchQuery.trim() ? `Search: ${searchQuery.trim()} — INVENIO` : 'Search — INVENIO';
+    } else if (activeTab === 'watchlist') {
+      document.title = 'Watchlist — INVENIO';
+    } else if (selectedCategory === 'movie') {
+      document.title = 'Movies — INVENIO';
+    } else if (selectedCategory === 'series') {
+      document.title = 'TV Shows — INVENIO';
+    } else {
+      document.title = 'INVENIO — Media Discovery & Streaming';
+    }
+  }, [
+    playingMedia,
+    activeLegalDoc,
+    showSettings,
+    selectedPersonId,
+    detailsData,
+    selectedDetailsItem,
+    isSearchOpen,
+    searchQuery,
+    activeTab,
+    selectedCategory,
+  ]);
+
+  // Navigation helpers
+  const navigateBackOrFallback = (fallbackReset: () => void, fallbackRoute: AppRoute = { kind: 'home', category: 'all' }) => {
+    if (getHistoryIdx() > 0) {
+      window.history.back();
+    } else {
+      fallbackReset();
+      pushAppRoute(fallbackRoute);
+    }
+  };
+
+  const handleDockNavigate = (target: 'home' | 'search' | 'watchlist') => {
+    setPlayingMedia(null);
+    setPlayingEpisode(null);
+    setSelectedDetailsItem(null);
+    setDetailsData(null);
+    setSelectedPersonId(null);
+    setShowSettings(false);
+    setActiveLegalDoc(null);
+    setShowProfileSelector(false);
+
+    if (target === 'home') {
+      setActiveTab('home');
+      setSelectedCategory('all');
+      setIsSearchOpen(false);
+      setSearchQuery('');
+      pushAppRoute({ kind: 'home', category: 'all' });
+    } else if (target === 'search') {
+      setActiveTab('home');
+      setIsSearchOpen(true);
+      pushAppRoute({ kind: 'search', query: searchQuery });
+    } else if (target === 'watchlist') {
+      setActiveTab('watchlist');
+      setIsSearchOpen(false);
+      pushAppRoute({ kind: 'watchlist' });
+    }
+  };
+
+  const handleSelectCategory = (category: string) => {
+    if (category === 'all' && selectedCategory !== 'all' && getHistoryIdx() > 0) {
+      window.history.back();
+      return;
+    }
+    setSelectedCategory(category);
+    pushAppRoute({ kind: 'home', category });
+  };
+
+  const handleSearchQueryChange = (q: string) => {
+    setSearchQuery(q);
+    if (isSearchOpen) {
+      replaceAppRoute({ kind: 'search', query: q });
+    }
+  };
+
+  const handleOpenPerson = (personId: string | number) => {
+    setSelectedPersonId(personId);
+    pushAppRoute({ kind: 'person', personId: String(personId) });
+  };
+
+  const handleOpenSettings = () => {
+    setShowSettings(true);
+    pushAppRoute({ kind: 'settings' });
+  };
+
+  const handleOpenLegal = (doc: LegalDocId) => {
+    setActiveLegalDoc(doc);
+    pushAppRoute({ kind: 'legal', doc });
+  };
+
+  const handleOpenProfileSelector = () => {
+    setShowProfileSelector(true);
+    pushAppRoute({ kind: 'profiles' });
   };
 
   // Switch Season handler
@@ -371,10 +729,12 @@ export function App() {
         streams={streams}
         isLoadingStreams={isLoadingStreams}
         initialEpisode={playingEpisode}
-        onBack={() => {
-          setPlayingMedia(null);
-          setPlayingEpisode(null);
-        }}
+        onBack={() =>
+          navigateBackOrFallback(() => {
+            setPlayingMedia(null);
+            setPlayingEpisode(null);
+          })
+        }
         profileId={activeProfile?.id ?? null}
       />
     );
@@ -384,8 +744,11 @@ export function App() {
     return (
       <LegalPage
         activeDoc={activeLegalDoc}
-        onSelectDoc={setActiveLegalDoc}
-        onBack={() => setActiveLegalDoc(null)}
+        onSelectDoc={(doc) => {
+          setActiveLegalDoc(doc);
+          replaceAppRoute({ kind: 'legal', doc });
+        }}
+        onBack={() => navigateBackOrFallback(() => setActiveLegalDoc(null))}
       />
     );
   }
@@ -396,7 +759,7 @@ export function App() {
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={handleSearchQueryChange}
         isSearchOpen={isSearchOpen}
         setIsSearchOpen={setIsSearchOpen}
         watchlistCount={visibleWatchlist.length}
@@ -404,22 +767,25 @@ export function App() {
         onPlay={handlePlayMedia}
         activeProfile={activeProfile}
         audience={audience}
-        onOpenProfileSelector={() => setShowProfileSelector(true)}
-        onOpenSettings={() => setShowSettings(true)}
-        onOpenLegal={setActiveLegalDoc}
+        onOpenProfileSelector={handleOpenProfileSelector}
+        onOpenSettings={handleOpenSettings}
+        onOpenLegal={handleOpenLegal}
+        onNavigate={handleDockNavigate}
         glassBackground={selectedCategory === 'movie' || selectedCategory === 'series' || !!selectedDetailsItem}
       >
         {selectedDetailsItem ? (
           <DetailsRoute
             details={detailsData}
             loading={isLoadingDetails}
-            onClose={() => {
-              setSelectedDetailsItem(null);
-              setDetailsData(null);
-            }}
+            onClose={() =>
+              navigateBackOrFallback(() => {
+                setSelectedDetailsItem(null);
+                setDetailsData(null);
+              })
+            }
             onPlay={handlePlayMedia}
             onOpenDetails={handleOpenDetails}
-            onOpenPerson={(personId) => setSelectedPersonId(personId)}
+            onOpenPerson={handleOpenPerson}
             onToggleWatchlist={toggleWatchlist}
             isInWatchlist={selectedDetailsItem ? isInWatchlist(selectedDetailsItem.id) : false}
             isInWatchlistFn={isInWatchlist}
@@ -442,8 +808,8 @@ export function App() {
             onToggleWatchlist={toggleWatchlist}
             isInWatchlist={isInWatchlist}
             audience={audience}
-            onSearchChange={setSearchQuery}
-            onClose={() => setIsSearchOpen(false)}
+            onSearchChange={handleSearchQueryChange}
+            onClose={() => navigateBackOrFallback(() => setIsSearchOpen(false))}
           />
         ) : activeTab === 'watchlist' ? (
           <WatchlistRoute
@@ -467,7 +833,7 @@ export function App() {
             loading={loading}
             loadingMore={loadingMore}
             selectedProvider={selectedCategory}
-            onSelectProvider={setSelectedCategory}
+            onSelectProvider={handleSelectCategory}
             audience={audience}
             onPlay={handlePlayMedia}
             onOpenDetails={handleOpenDetails}
@@ -486,10 +852,8 @@ export function App() {
       {selectedPersonId && (
         <PersonRoute
           personId={selectedPersonId}
-          onClose={() => setSelectedPersonId(null)}
-          onOpenDetails={(media) => {
-            handleOpenDetails(media);
-          }}
+          onClose={() => navigateBackOrFallback(() => setSelectedPersonId(null))}
+          onOpenDetails={handleOpenDetails}
           onPlay={handlePlayMedia}
         />
       )}
@@ -498,14 +862,14 @@ export function App() {
         <ProfileGate
           activeProfile={activeProfile}
           onSelectProfile={handleSelectProfile}
-          onClose={() => setShowProfileSelector(false)}
+          onClose={() => navigateBackOrFallback(() => setShowProfileSelector(false))}
           dismissible
         />
       )}
 
       {showSettings && (
         <PlatformSettingsScreen
-          onClose={() => setShowSettings(false)}
+          onClose={() => navigateBackOrFallback(() => setShowSettings(false))}
         />
       )}
     </>

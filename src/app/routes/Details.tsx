@@ -16,6 +16,7 @@ import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
 import { useTranslation } from '../i18n/index.js';
 import { NotesSheet } from '../components/NotesSheet.js';
 import { getCloudToken } from '../lib/profiles.js';
+import { routeToPath } from '../lib/router.js';
 import { useAuth } from '@clerk/react';
 import {
   getFullscreenElement,
@@ -1053,7 +1054,12 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
   // --- Real "..." menu actions (no mocks) ---
   const detailsUrl = activeDetails
-    ? `${window.location.origin}${window.location.pathname}#/${activeDetails.provider}/${activeDetails.id}`
+    ? `${window.location.origin}${routeToPath({
+        kind: 'details',
+        mediaType: activeDetails.type === 'series' ? 'series' : 'movie',
+        provider: activeDetails.provider || 'tmdb',
+        id: activeDetails.id,
+      })}`
     : window.location.href;
 
   const persistRate = (value: 'like' | 'love' | 'not' | null) => {
