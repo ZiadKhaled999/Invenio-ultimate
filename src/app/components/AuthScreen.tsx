@@ -20,6 +20,7 @@ import {
   writeOnboarding,
 } from '../lib/profiles.js';
 import { saveSettings } from '../lib/settings.js';
+import { markMigrated } from '../lib/migrateToCloud.js';
 import { MobilePWAInstallCard } from './MobilePWAInstallCard.js';
 import { LegalPage } from './LegalPage.js';
 import type { LegalDocId } from '../lib/legalContent.js';
@@ -1497,15 +1498,19 @@ function SignupFlowView({
         }
       }
 
-      // Push onboarding, household profiles, and settings right after activation.
-      void syncCloudNow();
+      // Push onboarding, household profiles, and settings right after activation
+      // and wait for it to settle so switching devices immediately finds all profiles.
+      const synced = await syncCloudNow({ pruneMissingProfiles: true });
+      if (synced) {
+        markMigrated();
+      }
 
       // Access comes from the Clerk session activated above — never from a
       // client-side flag. onSuccess lets App reload the household profiles.
       setIsComplete(true);
       setTimeout(() => {
         onSuccess?.();
-      }, 800);
+      }, 600);
     } catch (err: unknown) {
       console.error('Failed to finish setup:', err);
       setErrorTitle('Could not finish setup');

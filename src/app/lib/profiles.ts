@@ -53,6 +53,7 @@ export interface ProfileData {
 }
 
 const PROFILES_KEY = 'invenio_profiles';
+const PROFILES_DIRTY_KEY = 'invenio_profiles_dirty';
 const ACTIVE_KEY = 'invenio_active_profile';
 const DATA_PREFIX = 'invenio_profile_data:';
 const ONBOARDING_KEY = 'invenio_onboarding';
@@ -158,6 +159,38 @@ export function slimMedia<T extends MediaItem>(m: T): T {
 let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let cloudSyncRetryTimer: ReturnType<typeof setTimeout> | null = null;
 let cloudSyncRetryCount = 0;
+let inFlightSyncPromise: Promise<boolean> | null = null;
+let queuedSyncOpts: { keepaliveIfSmall?: boolean; pruneMissingProfiles?: boolean } | null = null;
+let cloudHydrated = false;
+let hasUnsyncedMutation = false;
+
+export function setCloudHydrated(hydrated: boolean): void {
+  cloudHydrated = hydrated;
+}
+
+export function isCloudHydrated(): boolean {
+  return cloudHydrated;
+}
+
+export function isProfilesDirty(): boolean {
+  try {
+    return localStorage.getItem(PROFILES_DIRTY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markProfilesDirty(): void {
+  try {
+    localStorage.setItem(PROFILES_DIRTY_KEY, '1');
+  } catch { /* ignore */ }
+}
+
+export function clearProfilesDirty(): void {
+  try {
+    localStorage.removeItem(PROFILES_DIRTY_KEY);
+  } catch { /* ignore */ }
+}
 
 /** Clerk token source injected by App so cloud sync never depends on the
  * global `window.Clerk` script object being present/initialised. */
@@ -181,7 +214,7 @@ export async function getCloudToken(): Promise<string | null> {
   }
 }
 
-function buildSyncPayload(): Record<string, unknown> {
+function buildSyncPayload(opts: { pruneMissingProfiles?: boolean } = {}): Record<string, unknown> {
   const rawProfiles = getProfiles();
   const profiles = rawProfiles.map((p) => {
     const localTaste = readJSON<string[] | null>(`invenio_profile_taste:${p.id}`, null);
@@ -210,28 +243,42 @@ function buildSyncPayload(): Record<string, unknown> {
   );
   const onboarding = readOnboarding();
   const activeProfileId = getActiveProfile()?.id ?? null;
+  // Never allow pruning cloud profiles before initial cloud hydration completes on this session
+  const pruneMissingProfiles = opts.pruneMissingProfiles ?? cloudHydrated;
   return {
-    profiles,
+    ...(profiles.length > 0 ? { profiles, profileData } : {}),
     ...(activeProfileId ? { activeProfileId } : {}),
-    profileData,
     ...(onboarding ? { onboarding } : {}),
+    pruneMissingProfiles,
   };
 }
 
-export async function syncCloudNow(opts: { keepaliveIfSmall?: boolean; isRetry?: boolean } = {}): Promise<boolean> {
+export interface SyncCloudOptions {
+  keepaliveIfSmall?: boolean;
+  isRetry?: boolean;
+  pruneMissingProfiles?: boolean;
+}
+
+async function executeCloudSync(opts: SyncCloudOptions): Promise<boolean> {
   const token = await getCloudToken();
   if (!token) {
     // If Clerk session just activated, token may become ready a moment later — retry once.
     if (!opts.isRetry && !cloudSyncRetryTimer) {
       cloudSyncRetryTimer = setTimeout(() => {
         cloudSyncRetryTimer = null;
-        void syncCloudNow({ isRetry: true });
+        void syncCloudNow({ isRetry: true, pruneMissingProfiles: opts.pruneMissingProfiles });
       }, 1000);
     }
     return false;
   }
 
-  const body = JSON.stringify(buildSyncPayload());
+  const payload = buildSyncPayload({ pruneMissingProfiles: opts.pruneMissingProfiles });
+  // Nothing local to sync yet (e.g. empty pre-hydration device)
+  if (!payload.profiles && !payload.onboarding && !payload.activeProfileId) {
+    return true;
+  }
+
+  const body = JSON.stringify(payload);
   // Browsers silently reject fetch(..., { keepalive: true }) when body > 64 KiB.
   const useKeepalive = Boolean(opts.keepaliveIfSmall && body.length <= 60_000);
 
@@ -248,12 +295,14 @@ export async function syncCloudNow(opts: { keepaliveIfSmall?: boolean; isRetry?:
         cloudSyncRetryCount += 1;
         cloudSyncRetryTimer = setTimeout(() => {
           cloudSyncRetryTimer = null;
-          void syncCloudNow({ isRetry: true });
+          void syncCloudNow({ isRetry: true, pruneMissingProfiles: opts.pruneMissingProfiles });
         }, 3000);
       }
       return false;
     }
     cloudSyncRetryCount = 0;
+    hasUnsyncedMutation = false;
+    clearProfilesDirty();
     return true;
   } catch (err) {
     console.warn('Cloud sync error:', err);
@@ -261,23 +310,51 @@ export async function syncCloudNow(opts: { keepaliveIfSmall?: boolean; isRetry?:
       cloudSyncRetryCount += 1;
       cloudSyncRetryTimer = setTimeout(() => {
         cloudSyncRetryTimer = null;
-        void syncCloudNow({ isRetry: true });
+        void syncCloudNow({ isRetry: true, pruneMissingProfiles: opts.pruneMissingProfiles });
       }, 3000);
     }
     return false;
   }
 }
 
+export async function syncCloudNow(opts: SyncCloudOptions = {}): Promise<boolean> {
+  if (inFlightSyncPromise) {
+    // Coalesce concurrent requests so we never race two POST /api/account/sync transactions.
+    queuedSyncOpts = {
+      keepaliveIfSmall: Boolean(queuedSyncOpts?.keepaliveIfSmall || opts.keepaliveIfSmall),
+      pruneMissingProfiles:
+        opts.pruneMissingProfiles ?? queuedSyncOpts?.pruneMissingProfiles ?? cloudHydrated,
+    };
+    return await inFlightSyncPromise;
+  }
+
+  const run = async (): Promise<boolean> => {
+    let ok = await executeCloudSync(opts);
+    while (queuedSyncOpts) {
+      const nextOpts = queuedSyncOpts;
+      queuedSyncOpts = null;
+      ok = await executeCloudSync(nextOpts);
+    }
+    return ok;
+  };
+
+  inFlightSyncPromise = run().finally(() => {
+    inFlightSyncPromise = null;
+  });
+  return await inFlightSyncPromise;
+}
+
 function sendCloudSync(): void {
   void syncCloudNow();
 }
 
-export function scheduleCloudSync(): void {
+export function scheduleCloudSync(delayMs = 1500): void {
+  hasUnsyncedMutation = true;
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
     sendCloudSync();
-  }, 1500);
+  }, delayMs);
 }
 
 /** Send any pending sync immediately (e.g. when the page is being closed). */
@@ -286,6 +363,47 @@ export function flushCloudSync(): void {
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
   void syncCloudNow({ keepaliveIfSmall: true });
+}
+
+/** Await any pending or in-flight cloud sync before destructive actions like sign-out. */
+export async function flushCloudSyncNow(): Promise<boolean> {
+  const hadTimer = Boolean(cloudSyncTimer);
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
+  if (cloudSyncRetryTimer) {
+    clearTimeout(cloudSyncRetryTimer);
+    cloudSyncRetryTimer = null;
+  }
+  if (inFlightSyncPromise) {
+    const first = await inFlightSyncPromise;
+    if (hasUnsyncedMutation || hadTimer || isProfilesDirty()) {
+      return await syncCloudNow();
+    }
+    return first;
+  }
+  if (hasUnsyncedMutation || hadTimer || isProfilesDirty()) {
+    return await syncCloudNow();
+  }
+  return true;
+}
+
+/** Cancel scheduled sync timers and reset session sync state (used during sign-out). */
+export function cancelPendingCloudSync(): void {
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
+  if (cloudSyncRetryTimer) {
+    clearTimeout(cloudSyncRetryTimer);
+    cloudSyncRetryTimer = null;
+  }
+  cloudSyncRetryCount = 0;
+  queuedSyncOpts = null;
+  hasUnsyncedMutation = false;
+  cloudHydrated = false;
+  clearProfilesDirty();
 }
 
 /** Subscribers are notified so every mounted profile surface stays in sync. */
@@ -374,8 +492,9 @@ export function getProfiles(): Profile[] {
 export function saveProfiles(profiles: Profile[]): Profile[] {
   const capped = normalizeProfiles(profiles);
   writeJSON(PROFILES_KEY, capped);
+  markProfilesDirty();
   emit();
-  scheduleCloudSync();
+  scheduleCloudSync(250);
   return capped;
 }
 

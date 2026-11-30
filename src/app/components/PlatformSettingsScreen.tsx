@@ -12,6 +12,7 @@ import { ContentRegionPicker } from './ContentRegionPicker.js';
 import { regionOfCountry } from '../lib/countries.js';
 import { useTranslation } from '../i18n/index.js';
 import { PWAInstallButton } from './PWAInstallButton.js';
+import { cancelPendingCloudSync, flushCloudSyncNow } from '../lib/profiles.js';
 
 /**
  * Platform settings, styled to match the profile switcher: full-screen black,
@@ -44,6 +45,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
   const [settings, setSettings] = useState(getSettings());
   const [activeScreen, setActiveScreen] = useState<SettingId | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -183,7 +185,19 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
 
         <div className="mt-8 sm:mt-10 flex justify-center px-4">
           <button
-            onClick={() => {
+            disabled={signingOut}
+            onClick={async () => {
+              if (signingOut) return;
+              setSigningOut(true);
+              try {
+                // Flush any pending/debounced profile, watchlist, or settings sync to Neon
+                // BEFORE wiping localStorage and invalidating the Clerk session.
+                await flushCloudSyncNow();
+              } catch {
+                // Best-effort flush
+              } finally {
+                cancelPendingCloudSync();
+              }
               // Drop all per-account profile/data state so the next sign-in
               // (possibly a different account) never inherits this account's
               // profiles, watchlists or settings.
@@ -198,15 +212,15 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
                 // Storage may be unavailable — ignore.
               }
               try {
-                signOut({ redirectUrl: '/' });
+                await signOut({ redirectUrl: '/' });
               } catch {
                 window.location.reload();
               }
             }}
-            className="min-h-[40px] flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-400 hover:text-white border border-red-500/30 hover:border-red-500/60 rounded-full transition-all cursor-pointer bg-red-500/10 hover:bg-red-600/30 active:scale-95 shadow-[0_2px_12px_rgba(229,9,20,0.15)]"
+            className="min-h-[40px] flex items-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold uppercase tracking-wider text-red-400 hover:text-white border border-red-500/30 hover:border-red-500/60 rounded-full transition-all cursor-pointer bg-red-500/10 hover:bg-red-600/30 active:scale-95 shadow-[0_2px_12px_rgba(229,9,20,0.15)] disabled:opacity-60 disabled:cursor-wait"
           >
             <LogOut className="w-4 h-4" />
-            <span>{t('settings.sign_out')}</span>
+            <span>{signingOut ? 'Syncing...' : t('settings.sign_out')}</span>
           </button>
         </div>
       </div>

@@ -46,6 +46,21 @@ function optBoundedStr(val: unknown, maxLen = 256): string | undefined {
   return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
 }
 
+const MAX_AVATAR_LEN = 65_536;
+function optBoundedAvatar(val: unknown): string {
+  if (typeof val !== 'string') return '/oti.png';
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.length > MAX_AVATAR_LEN) return '/oti.png';
+  if (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:image/svg+xml')
+  ) {
+    return trimmed;
+  }
+  return '/oti.png';
+}
+
 function toInt(val: unknown, fallback = 0): number {
   const n = typeof val === 'number' ? val : Number(val);
   if (!Number.isFinite(n)) return fallback;
@@ -277,6 +292,7 @@ export function registerDataRoute(app: Express): void {
         };
       });
 
+      res.setHeader('Cache-Control', 'no-store');
       return res.json(payload);
     } catch (err) {
       console.error('[data] GET /api/account/state failed:', err);
@@ -329,11 +345,12 @@ export function registerDataRoute(app: Express): void {
           const tasteFavorites = Array.isArray((p as any).tasteFavorites)
             ? (p as any).tasteFavorites.slice(0, 50).map((x: unknown) => String(x).slice(0, MAX_ID_LEN)).filter(Boolean)
             : undefined;
+          const safeAvatar = optBoundedAvatar(p.avatar);
           await db.insert(profiles).values({
             id: cleanProfileId,
             userId,
             name: cleanName,
-            avatar: optBoundedStr(p.avatar, 512) || '/oti.png',
+            avatar: safeAvatar,
             avatarConfig: p.avatarConfig ?? null,
             tasteFavorites: tasteFavorites ?? null,
             isKids: !!p.isKids,
@@ -342,7 +359,7 @@ export function registerDataRoute(app: Express): void {
             target: [profiles.userId, profiles.id],
             set: {
               name: cleanName,
-              avatar: optBoundedStr(p.avatar, 512) || '/oti.png',
+              avatar: safeAvatar,
               avatarConfig: p.avatarConfig ?? null,
               ...(tasteFavorites !== undefined ? { tasteFavorites } : {}),
               isKids: !!p.isKids,
@@ -352,8 +369,9 @@ export function registerDataRoute(app: Express): void {
           });
         }
 
-        // Remove deleted profiles & cascade all per-profile child tables
-        if (Array.isArray(body.profiles) && validProfiles.length > 0) {
+        // Remove deleted profiles & cascade all per-profile child tables (unless merge-only sync)
+        const shouldPruneMissing = body.pruneMissingProfiles !== false;
+        if (shouldPruneMissing && Array.isArray(body.profiles) && validProfiles.length > 0) {
           const keepIds = validProfiles.map((p) => p.id.trim());
           await db.delete(profileSettings).where(and(eq(profileSettings.userId, userId), notInArray(profileSettings.profileId, keepIds)));
           await db.delete(watchlistItems).where(and(eq(watchlistItems.userId, userId), notInArray(watchlistItems.profileId, keepIds)));

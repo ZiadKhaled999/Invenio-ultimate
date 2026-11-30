@@ -36,7 +36,9 @@ import {
   getAudience,
   getCloudToken,
   setActiveProfile,
+  setCloudHydrated,
   setCloudTokenProvider,
+  subscribeToProfiles,
   flushCloudSync,
   getProfileData,
   saveProfileData,
@@ -80,6 +82,13 @@ export function App() {
   // Profile States — initialized synchronously from localStorage to prevent unneeded re-render loops
   const [activeProfile, setActiveProfileState] = useState<Profile | null>(() => getActiveProfile());
   const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
+  const [isHydratingCloud, setIsHydratingCloud] = useState<boolean>(() => Boolean(isSignedIn && !getActiveProfile()));
+
+  const clerkRef = useRef(clerk);
+  clerkRef.current = clerk;
+  const clerkGetTokenRef = useRef(clerkGetToken);
+  clerkGetTokenRef.current = clerkGetToken;
+  const clerkUserId = clerk.user?.id ?? null;
 
   // Drop the in-memory profile when the Clerk session ends so a signed-out
   // (or account-switched) session can never keep using the previous account's
@@ -87,29 +96,40 @@ export function App() {
   useEffect(() => {
     if (authReady && !isSignedIn) {
       setActiveProfileState(null);
+      setIsHydratingCloud(false);
+      setCloudHydrated(false);
     }
   }, [authReady, isSignedIn]);
 
-  // One-time migration of localStorage state + cloud hydration into Neon.
+  // Keep activeProfile synced when profiles hydrate or update from ProfileGate.
+  useEffect(() => {
+    return subscribeToProfiles(() => {
+      setActiveProfileState(getActiveProfile());
+    });
+  }, []);
+
+  // Cloud hydration + one-time legacy migration into Neon.
   useEffect(() => {
     if (!authReady || !isSignedIn) {
       setCloudTokenProvider(null);
       return;
     }
     let cancelled = false;
+    setIsHydratingCloud(true);
+
     const getToken = async (): Promise<string | null> => {
       try {
-        const t = await clerkGetToken();
+        const t = await clerkGetTokenRef.current();
         if (t) return t;
       } catch { /* fall through */ }
       try {
-        return (await clerk.session?.getToken()) ?? null;
+        return (await clerkRef.current.session?.getToken()) ?? null;
       } catch {
         return null;
       }
     };
     const getTokenWithRetry = async (): Promise<string | null> => {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 8; i++) {
         if (cancelled) return null;
         const t = await getToken();
         if (t) return t;
@@ -119,19 +139,27 @@ export function App() {
     };
     setCloudTokenProvider(getToken);
     (async () => {
-      const token = await getTokenWithRetry();
-      if (cancelled || !token) return;
-      await runMigrationIfNeeded(isSignedIn, clerk.user, async () => token);
-      await hydrateFromCloud(async () => token);
-      if (cancelled) return;
-      // refresh React state from hydrated cache
-      setActiveProfileState(getActiveProfile());
+      try {
+        const token = await getTokenWithRetry();
+        if (cancelled || !token) return;
+        // Hydrate cloud state FIRST so a new device / post-sign-out session loads
+        // existing cloud profiles before any local-to-cloud migration check runs.
+        await hydrateFromCloud(async () => token);
+        if (cancelled) return;
+        await runMigrationIfNeeded(isSignedIn, clerkRef.current.user, async () => token);
+        if (cancelled) return;
+        setActiveProfileState(getActiveProfile());
+      } finally {
+        if (!cancelled) {
+          setIsHydratingCloud(false);
+        }
+      }
     })();
     return () => {
       cancelled = true;
       setCloudTokenProvider(null);
     };
-  }, [authReady, isSignedIn, clerk, clerkGetToken]);
+  }, [authReady, isSignedIn, clerkUserId]);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
   const [settingsVersion, setSettingsVersion] = useState(0);
@@ -145,11 +173,18 @@ export function App() {
   }, []);
 
   // The player writes progress every few seconds; make sure the last pending
-  // write reaches the database even if the tab is closed immediately after.
+  // write reaches the database even if the tab is hidden or closed immediately after.
   useEffect(() => {
     const flush = () => flushCloudSync();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushCloudSync();
+    };
     window.addEventListener('pagehide', flush);
-    return () => window.removeEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   // Everything the signed-in user sees is gated by this profile's maturity.
@@ -716,8 +751,15 @@ export function App() {
     );
   }
 
-  // Full-screen black profile gate whenever no profile is active
+  // Wait for cloud hydration before showing ProfileGate so a fresh device never flashes 0 profiles
   if (!activeProfile) {
+    if (isHydratingCloud) {
+      return (
+        <div className="fixed inset-0 bg-black flex flex-col items-center justify-center gap-3">
+          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-red-600" />
+        </div>
+      );
+    }
     return <ProfileGate activeProfile={null} onSelectProfile={handleSelectProfile} />;
   }
 

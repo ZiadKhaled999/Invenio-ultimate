@@ -7,6 +7,7 @@ import {
   getProfiles,
   nextProfileId,
   saveProfiles,
+  subscribeToProfiles,
   type Profile,
 } from '../lib/profiles.js';
 import { ProfileCustomizationScreen } from './ProfileCustomizationScreen.js';
@@ -72,6 +73,9 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
 
   useEffect(() => {
     setProfiles(getProfiles());
+    return subscribeToProfiles(() => {
+      setProfiles(getProfiles());
+    });
   }, []);
 
   useEffect(() => {
@@ -128,7 +132,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
     if (!pendingDeleteProfile) return;
     const id = pendingDeleteProfile.id;
     setPendingDeleteProfile(null);
-    const next = profiles.filter((p) => p.id !== id);
+    const current = getProfiles();
+    const next = current.filter((p) => p.id !== id);
     commit(next);
     if (activeProfile?.id === id && next.length > 0) {
       onSelectProfile(next[0]);
@@ -181,13 +186,14 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   };
 
   const handleAdd = () => {
-    if (profiles.length >= MAX_PROFILES) return;
+    const current = getProfiles();
+    if (current.length >= MAX_PROFILES) return;
     const profile: Profile = {
-      id: nextProfileId(profiles),
-      name: `User ${profiles.length + 1}`,
-      avatar: AVATARS[profiles.length % AVATARS.length],
+      id: nextProfileId(current),
+      name: `User ${current.length + 1}`,
+      avatar: AVATARS[current.length % AVATARS.length],
     };
-    setProfiles(saveProfiles([...profiles, profile]));
+    setProfiles(saveProfiles([...current, profile]));
     setIsManageMode(true);
     // Drop straight into the editor so the new profile gets a mascot and PIN.
     setCustomizingProfile(profile);
@@ -198,7 +204,13 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   };
 
   const handleCustomizationSave = (updatedProfile: Profile) => {
-    commit(profiles.map((p) => (p.id === updatedProfile.id ? updatedProfile : p)));
+    const current = getProfiles();
+    const exists = current.some((p) => p.id === updatedProfile.id);
+    commit(
+      exists
+        ? current.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
+        : [...current, updatedProfile]
+    );
     setCustomizingProfile(null);
   };
 

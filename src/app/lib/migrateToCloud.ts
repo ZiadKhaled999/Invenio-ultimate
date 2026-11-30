@@ -125,6 +125,8 @@ export async function collectLocalState(user: any) {
     ...(hasExplicitPlatformSettings ? { platformSettings: getSettings() } : {}),
     ...(onboarding ? { onboarding } : {}),
     ...(Object.keys(details).length > 0 ? { details } : {}),
+    // Never delete existing cloud profiles during initial client-to-cloud migration
+    pruneMissingProfiles: false,
   };
 }
 
@@ -138,6 +140,16 @@ export async function runMigrationIfNeeded(
     const token = await getToken();
     if (!token) return false;
     const payload = await collectLocalState(user);
+    const hasLocalState = Boolean(
+      payload.profiles ||
+      payload.platformSettings ||
+      payload.onboarding ||
+      payload.details
+    );
+    if (!hasLocalState) {
+      markMigrated();
+      return true;
+    }
     const res = await fetch('/api/account/sync', {
       method: 'POST',
       headers: {
@@ -147,8 +159,6 @@ export async function runMigrationIfNeeded(
       body: JSON.stringify(payload),
     });
     if (!res.ok) return false;
-    // Only mark migrated once local household profiles/settings are actually settled,
-    // or if this is a clean sign-in with no local data to migrate.
     markMigrated();
     return true;
   } catch {

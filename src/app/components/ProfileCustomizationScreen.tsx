@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sliders, X, Check } from 'lucide-react';
+import { Sliders, X, Check, User, Lock, Baby, ShieldCheck } from 'lucide-react';
 import {
   AVATAR_STYLES,
   createConfig,
@@ -20,7 +20,7 @@ import { hashPin } from '../lib/pin.js';
  * Responsive dark studio avatar customizer.
  * - Desktop: Side-by-side studio (live preview canvas + style pills on left, tabbed controls on right)
  * - Mobile: Live interactive preview + style pills + glassmorphic customization bottom sheet
- *   triggered via dedicated button, with full responsiveness across all components.
+ *   and quick bottom-sheet triggers for Display Name, PIN Security, and Kids Account.
  */
 
 interface ProfileCustomizationScreenProps {
@@ -31,6 +31,7 @@ interface ProfileCustomizationScreenProps {
 
 /** Split sections across tabs so long palettes never turn into a wall of controls. */
 type Tab = 'face' | 'extras' | 'colours';
+type ProfileSheetMode = 'name' | 'pin' | 'kids' | 'all' | null;
 
 export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProps> = ({
   profile,
@@ -44,14 +45,15 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
   const [name, setName] = useState(profile.name);
   const [pin, setPin] = useState('');
   const [pinEnabled, setPinEnabled] = useState(!!(profile.pin || profile.pinHash));
-  const [settingsTab, setSettingsTab] = useState<'identity' | 'security'>('identity');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [settingsTab, setSettingsTab] = useState<'identity' | 'security' | 'kids'>('identity');
   const [maturity, setMaturity] = useState<'PG' | 'MA' | 'ALL'>(profile.isKids ? 'PG' : 'MA');
   const [tab, setTab] = useState<Tab>('face');
   const [schema, setSchema] = useState<StyleSchema | null>(null);
   const [preview, setPreview] = useState<string>(profile.avatar);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [activeProfileSheet, setActiveProfileSheet] = useState<ProfileSheetMode>(null);
   const [showCustomizerSheet, setShowCustomizerSheet] = useState(false);
   const [styleThumbnails, setStyleThumbnails] = useState<Record<string, string>>({});
 
@@ -136,6 +138,13 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
   }, []);
 
   const handleSave = useCallback(async () => {
+    const hasExistingPin = !!(profile.pinHash || profile.pin);
+    if (pinEnabled && ((!hasExistingPin && pin.length !== 4) || (pin.length > 0 && pin.length !== 4))) {
+      setPinError(t('customizer.pin_incomplete_hint'));
+      setActiveProfileSheet('pin');
+      return;
+    }
+
     let pinHash: string | undefined;
     if (!pinEnabled) {
       pinHash = undefined;
@@ -155,20 +164,45 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
     });
     setToast(true);
     window.setTimeout(() => setToast(false), 2500);
-  }, [onSave, profile, name, preview, config, options, pin, pinEnabled, maturity]);
+  }, [onSave, profile, name, preview, config, options, pin, pinEnabled, maturity, t]);
 
   const togglePin = useCallback((checked: boolean) => {
     setPinEnabled(checked);
+    setPinError(null);
     if (!checked) setPin('');
   }, []);
+
+  const openProfileSheet = useCallback((mode: Exclude<ProfileSheetMode, null>) => {
+    setPinError(null);
+    if (mode === 'all') {
+      setSettingsTab('identity');
+    }
+    setActiveProfileSheet(mode);
+  }, []);
+
+  const handleConfirmProfileSheet = useCallback(() => {
+    const hasExistingPin = !!(profile.pinHash || profile.pin);
+    if (
+      (activeProfileSheet === 'pin' || (activeProfileSheet === 'all' && settingsTab === 'security')) &&
+      pinEnabled &&
+      ((!hasExistingPin && pin.length !== 4) || (pin.length > 0 && pin.length !== 4))
+    ) {
+      setPinError(t('customizer.pin_incomplete_hint'));
+      return;
+    }
+    setPinError(null);
+    setActiveProfileSheet(null);
+    setToast(true);
+    window.setTimeout(() => setToast(false), 2200);
+  }, [activeProfileSheet, settingsTab, pinEnabled, pin, profile.pinHash, profile.pin, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (showCustomizerSheet) {
           setShowCustomizerSheet(false);
-        } else if (showSettingsModal) {
-          setShowSettingsModal(false);
+        } else if (activeProfileSheet) {
+          setActiveProfileSheet(null);
         } else {
           onBack();
         }
@@ -176,7 +210,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack, showCustomizerSheet, showSettingsModal]);
+  }, [onBack, showCustomizerSheet, activeProfileSheet]);
 
   // Anything with fewer components than this still reads well on the "Face" tab.
   const faceComponents = schema?.components ?? [];
@@ -294,14 +328,20 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
 
         {/* Header Actions: Combined Profile Settings Button & Save */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Profile Name & PIN Settings Combined Button */}
+          {/* Profile Name, Kids & PIN Settings Combined Button */}
           <button
             type="button"
-            onClick={() => setShowSettingsModal(true)}
+            onClick={() => openProfileSheet('all')}
             className="flex items-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-slate-500 rounded-xl text-xs font-bold text-white transition-all shadow-sm active:scale-95 cursor-pointer min-h-[40px]"
             title={t('customizer.modal_title')}
           >
             <span className="hidden xs:inline truncate max-w-[75px] sm:max-w-[140px]">{name.trim() || profile.name}</span>
+            {maturity === 'PG' && (
+              <span className="flex items-center gap-1 text-[10px] text-sky-300 bg-sky-500/15 px-1.5 py-0.5 rounded-md border border-sky-400/25 font-bold uppercase">
+                <Baby className="w-3 h-3" />
+                <span className="hidden sm:inline">Kids</span>
+              </span>
+            )}
             {pinEnabled && (
               <span className="flex items-center gap-1 text-[10px] text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded-md border border-amber-400/20 font-mono">
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
@@ -327,7 +367,7 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
         {/* LEFT / PRIMARY STAGE: Live Interactive Canvas, Styles & Mobile Triggers */}
         <section className="w-full lg:w-7/12 p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-between border-b lg:border-b-0 lg:border-r border-[#27272A] bg-gradient-to-b from-[#0D0D11] to-[#09090B] overflow-y-auto custom-scrollbar">
           {/* Center Canvas Stage - scales smoothly for mobile screens */}
-          <div className="w-full flex-1 flex flex-col items-center justify-center my-2 sm:my-4 relative min-h-[220px] xs:min-h-[260px] sm:min-h-[320px] lg:min-h-[380px]">
+          <div className="w-full flex-1 flex flex-col items-center justify-center my-2 sm:my-4 relative min-h-[160px] xs:min-h-[200px] sm:min-h-[280px] lg:min-h-[340px]">
             <div className="absolute w-44 h-44 xs:w-56 xs:h-56 sm:w-72 sm:h-72 lg:w-80 lg:h-80 bg-[#E50914]/10 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 w-44 h-44 xs:w-52 xs:h-52 sm:w-64 sm:h-64 lg:w-80 lg:h-80 flex items-center justify-center p-2 sm:p-4 transition-transform duration-300 hover:scale-105">
               {preview ? (
@@ -429,6 +469,90 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
                 <span>{t('customizer.reset')}</span>
               </button>
             </div>
+
+            {/* PROFILE QUICK SETTINGS: Display Name + PIN Security + Kids Account (fills mobile bottom section & stays accessible on desktop) */}
+            <div className="w-full pt-2 border-t border-white/[0.06] space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => openProfileSheet('name')}
+                  className="min-h-[52px] px-3.5 py-2.5 bg-[#121216] hover:bg-[#1A1A21] border border-white/[0.08] hover:border-white/20 rounded-2xl transition-all flex items-center justify-between gap-2 active:scale-[0.98] cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#E50914]/15 border border-[#E50914]/25 text-[#E50914] flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                        {t('customizer.display_name')}
+                      </span>
+                      <span className="block text-xs font-bold text-white truncate">
+                        {name.trim() || profile.name}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openProfileSheet('pin')}
+                  className="min-h-[52px] px-3.5 py-2.5 bg-[#121216] hover:bg-[#1A1A21] border border-white/[0.08] hover:border-white/20 rounded-2xl transition-all flex items-center justify-between gap-2 active:scale-[0.98] cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
+                      pinEnabled
+                        ? 'bg-amber-400/15 border-amber-400/30 text-amber-400'
+                        : 'bg-white/5 border-white/10 text-slate-400'
+                    }`}>
+                      <Lock className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                        {t('customizer.tab_security')}
+                      </span>
+                      <span className={`block text-xs font-bold truncate ${pinEnabled ? 'text-amber-300' : 'text-slate-300'}`}>
+                        {pinEnabled ? t('customizer.pin_on_badge') : t('customizer.pin_off_badge')}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => openProfileSheet('kids')}
+                className={`w-full min-h-[50px] px-3.5 py-2.5 rounded-2xl border transition-all flex items-center justify-between gap-3 active:scale-[0.99] cursor-pointer text-left ${
+                  maturity === 'PG'
+                    ? 'bg-sky-500/10 hover:bg-sky-500/15 border-sky-400/30'
+                    : 'bg-[#121216] hover:bg-[#1A1A21] border-white/[0.08] hover:border-white/20'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
+                    maturity === 'PG'
+                      ? 'bg-sky-400/15 border-sky-400/30 text-sky-300'
+                      : 'bg-white/5 border-white/10 text-slate-300'
+                  }`}>
+                    <Baby className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-white truncate">
+                      {t('customizer.kids_account_title')}
+                    </span>
+                    <span className="block text-[11px] text-slate-400 truncate">
+                      {maturity === 'PG' ? t('customizer.kids_option_title') : t('customizer.standard_option_title')}
+                    </span>
+                  </div>
+                </div>
+                <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                  maturity === 'PG'
+                    ? 'bg-sky-400/20 text-sky-200 border-sky-400/35'
+                    : 'bg-white/5 text-slate-300 border-white/10'
+                }`}>
+                  {maturity === 'PG' ? t('customizer.kids_account_on') : t('customizer.kids_account_off')}
+                </span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -528,245 +652,344 @@ export const ProfileCustomizationScreen: React.FC<ProfileCustomizationScreenProp
         )}
       </AnimatePresence>
 
-      {/* FLOATING MINIMALIST GLASS MODAL / BOTTOM SHEET FOR PROFILE SETTINGS & PIN */}
-      {showSettingsModal && (
-        <div
-          className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-hidden selection:bg-[#E50914] selection:text-white animate-fadeIn"
-          onClick={() => setShowSettingsModal(false)}
-        >
+      {/* FLOATING MINIMALIST GLASS BOTTOM SHEET FOR DISPLAY NAME, PIN SECURITY, AND KIDS ACCOUNT */}
+      <AnimatePresence>
+        {activeProfileSheet && (
           <div
-            className="relative z-10 w-full max-w-lg rounded-t-[32px] sm:rounded-3xl bg-[#0D1119]/95 sm:bg-[#0D1119]/80 backdrop-blur-2xl border-t sm:border border-white/10 shadow-[0_30px_60px_-12px_rgba(0,0,0,0.85)] overflow-hidden animate-slideUp sm:animate-scaleUp pb-6 sm:pb-0 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-hidden selection:bg-[#E50914] selection:text-white"
+            onClick={() => setActiveProfileSheet(null)}
           >
-            {/* Mobile drag handle */}
-            <div
-              className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mt-3 shrink-0 sm:hidden cursor-pointer"
-              onClick={() => setShowSettingsModal(false)}
-            />
+            <motion.div
+              initial={{ y: '100%', opacity: 0.6 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              className="relative z-10 w-full max-w-lg rounded-t-[32px] sm:rounded-3xl bg-[#0D1119]/95 sm:bg-[#0D1119]/85 backdrop-blur-2xl border-t sm:border border-white/10 shadow-[0_30px_60px_-12px_rgba(0,0,0,0.85)] overflow-hidden pb-6 sm:pb-0 max-h-[90vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+            >
+              {/* Mobile drag handle */}
+              <div
+                className="w-12 h-1.5 bg-white/25 rounded-full mx-auto mt-3 shrink-0 sm:hidden cursor-pointer"
+                onClick={() => setActiveProfileSheet(null)}
+              />
 
-            {/* MODAL HEADER */}
-            <div className="px-5 sm:px-6 pt-4 sm:pt-6 pb-4 flex items-center justify-between border-b border-white/5">
-              <div className="flex items-center space-x-3">
-                <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">{t('customizer.modal_title')}</h2>
+              {/* MODAL HEADER */}
+              <div className="px-5 sm:px-6 pt-4 sm:pt-6 pb-4 flex items-center justify-between border-b border-white/5">
+                <div className="flex items-center space-x-3">
+                  <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                    {activeProfileSheet === 'name'
+                      ? t('customizer.display_name')
+                      : activeProfileSheet === 'pin'
+                        ? t('customizer.tab_security')
+                        : activeProfileSheet === 'kids'
+                          ? t('customizer.kids_account_title')
+                          : t('customizer.modal_title')}
+                  </h2>
+                </div>
+
+                <div className="flex items-center space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfileSheet(null)}
+                    className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    title={t('common.close')}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center space-x-3">
-                {/* Close Button with min 44x44px touch target */}
-                <button
-                  type="button"
-                  onClick={() => setShowSettingsModal(false)}
-                  className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
-                  title={t('common.close')}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+              {/* SEGMENTED NAV TABS (only when opened via full settings gear) */}
+              {activeProfileSheet === 'all' && (
+                <div className="px-5 sm:px-6 pt-4">
+                  <div className="p-1 rounded-2xl bg-black/30 border border-white/5 flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsTab('identity')}
+                      className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
+                        settingsTab === 'identity'
+                          ? 'text-white bg-white/[0.08] border border-white/[0.12]'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {t('customizer.tab_identity')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsTab('security')}
+                      className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
+                        settingsTab === 'security'
+                          ? 'text-white bg-white/[0.08] border border-white/[0.12]'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {t('customizer.tab_security')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsTab('kids')}
+                      className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
+                        settingsTab === 'kids'
+                          ? 'text-white bg-white/[0.08] border border-white/[0.12]'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {t('customizer.kids_account_label')}
+                    </button>
+                  </div>
+                </div>
+              )}
 
-            {/* SEGMENTED NAV TABS */}
-            <div className="px-5 sm:px-6 pt-4">
-              <div className="p-1 rounded-2xl bg-black/30 border border-white/5 flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setSettingsTab('identity')}
-                  className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
-                    settingsTab === 'identity'
-                      ? 'text-white bg-white/[0.08] border border-white/[0.12]'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t('customizer.tab_identity')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSettingsTab('security')}
-                  className={`flex-1 py-2.5 text-xs font-semibold rounded-xl transition-all duration-200 text-center cursor-pointer min-h-[44px] flex items-center justify-center ${
-                    settingsTab === 'security'
-                      ? 'text-white bg-white/[0.08] border border-white/[0.12]'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t('customizer.tab_security')}
-                </button>
-              </div>
-            </div>
-
-            {/* TAB CONTENT AREA */}
-            <div className="p-5 sm:p-6">
-              {/* TAB 1: IDENTITY SECTION */}
-              {settingsTab === 'identity' && (
-                <div className="space-y-6">
-                  {/* Avatar Block */}
-                  <div className="flex items-center space-x-4">
-                    <div className="relative group cursor-pointer" onClick={() => setShowSettingsModal(false)}>
-                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#E50914] to-orange-500 p-0.5 shadow-[0_0_12px_-2px_rgba(229,9,20,0.25)] transition-transform duration-200 group-hover:scale-105">
-                        <div className="w-full h-full bg-[#0D1119] rounded-[14px] flex items-center justify-center overflow-hidden">
-                          {preview ? (
-                            <img src={preview} alt="Avatar" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
-                          ) : (
-                            <span className="text-lg font-bold text-white">{name.trim().charAt(0).toUpperCase() || 'P'}</span>
-                          )}
+              {/* SHEET CONTENT AREA */}
+              <div className="p-5 sm:p-6">
+                {/* IDENTITY / DISPLAY NAME SECTION */}
+                {(activeProfileSheet === 'name' || (activeProfileSheet === 'all' && settingsTab === 'identity')) && (
+                  <div className="space-y-6">
+                    {/* Avatar Block */}
+                    <div className="flex items-center space-x-4">
+                      <div className="relative group cursor-pointer" onClick={() => setActiveProfileSheet(null)}>
+                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#E50914] to-orange-500 p-0.5 shadow-[0_0_12px_-2px_rgba(229,9,20,0.25)] transition-transform duration-200 group-hover:scale-105">
+                          <div className="w-full h-full bg-[#0D1119] rounded-[14px] flex items-center justify-center overflow-hidden">
+                            {preview ? (
+                              <img src={preview} alt="Avatar" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                            ) : (
+                              <span className="text-lg font-bold text-white">{name.trim().charAt(0).toUpperCase() || 'P'}</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="absolute inset-0 bg-black/60 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white backdrop-blur-[2px]">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                         </div>
                       </div>
-                      {/* Hover Edit Icon */}
-                      <div className="absolute inset-0 bg-black/60 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white backdrop-blur-[2px]">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                      </div>
-                    </div>
 
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-white">{name.trim() || profile.name}</h3>
-                      <p className="text-xs text-slate-400">{t('customizer.primary_profile')}</p>
-                      <button
-                        type="button"
-                        onClick={() => setShowSettingsModal(false)}
-                        className="text-xs font-semibold text-[#FF1E27] hover:underline pt-0.5 block cursor-pointer"
-                      >
-                        {t('customizer.change_avatar')}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Name Input */}
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <label htmlFor="display-name" className="font-medium text-slate-300">{t('customizer.display_name')}</label>
-                      <span className="font-mono text-[11px] text-slate-500">{name.length} / 24</span>
-                    </div>
-                    <div className="relative">
-                      <input 
-                        type="text" 
-                        id="display-name" 
-                        value={name} 
-                        maxLength={24}
-                        onChange={(e) => setName(e.target.value.slice(0, 24))}
-                        placeholder={t('customizer.enter_name_placeholder')}
-                        className="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-2xl text-sm font-medium text-white placeholder-slate-600 focus:outline-none focus:border-[#E50914] focus:bg-black/40 transition-all duration-200"
-                        autoFocus
-                      />
-                      {name.length > 0 && (
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-white">{name.trim() || profile.name}</h3>
+                        <p className="text-xs text-slate-400">
+                          {maturity === 'PG' ? t('customizer.kids_account_on') : t('customizer.primary_profile')}
+                        </p>
                         <button
                           type="button"
-                          onClick={() => setName('')}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1.5 cursor-pointer"
-                          title="Clear name"
+                          onClick={() => setActiveProfileSheet(null)}
+                          className="text-xs font-semibold text-[#FF1E27] hover:underline pt-0.5 block cursor-pointer"
                         >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                          {t('customizer.change_avatar')}
                         </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: SECURITY & PIN SECTION */}
-              {settingsTab === 'security' && (
-                <div className="space-y-6">
-                  <div className="bg-white/[0.025] border border-white/5 hover:bg-white/[0.04] hover:border-white/[0.09] p-4 sm:p-5 rounded-2xl space-y-4 sm:space-y-5 transition-all">
-                    {/* Toggle Row */}
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-0.5">
-                        <h4 className="text-sm font-semibold text-white">{t('customizer.require_pin')}</h4>
-                        <p className={`text-xs ${pinEnabled ? 'text-[#FF1E27]' : 'text-slate-400'}`}>
-                          {pinEnabled ? t('customizer.pin_activated') : t('customizer.pin_disabled')}
-                        </p>
                       </div>
-
-                      {/* Sleek Switch */}
-                      <label className="relative inline-flex items-center cursor-pointer min-h-[44px] min-w-[44px] justify-center">
-                        <input
-                          type="checkbox"
-                          checked={pinEnabled}
-                          onChange={(e) => togglePin(e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-10 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[11px] after:left-[4px] after:bg-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E50914] peer-checked:after:bg-white" />
-                      </label>
                     </div>
 
-                    {/* Interactive PIN Input Box (Expands when turned on) */}
-                    {pinEnabled && (
-                      <div className="space-y-3 pt-3 border-t border-white/5 animate-fadeIn">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="text-slate-300 font-medium">{t('customizer.enter_pin_prompt')}</span>
+                    {/* Name Input */}
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <label htmlFor="display-name" className="font-medium text-slate-300">{t('customizer.display_name')}</label>
+                        <span className="font-mono text-[11px] text-slate-500">{name.length} / 24</span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          id="display-name"
+                          value={name}
+                          maxLength={24}
+                          onChange={(e) => setName(e.target.value.slice(0, 24))}
+                          placeholder={t('customizer.enter_name_placeholder')}
+                          className="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-2xl text-sm font-medium text-white placeholder-slate-600 focus:outline-none focus:border-[#E50914] focus:bg-black/40 transition-all duration-200"
+                          autoFocus
+                        />
+                        {name.length > 0 && (
                           <button
                             type="button"
-                            onClick={() => setPin('')}
-                            className="text-[11px] text-slate-500 hover:text-[#FF1E27] transition-colors cursor-pointer py-1"
+                            onClick={() => setName('')}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1.5 cursor-pointer"
+                            title="Clear name"
                           >
-                            {t('customizer.reset_digits')}
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
                           </button>
-                        </div>
-
-                        {/* PIN Inputs - responsive touch targets */}
-                        <div className="flex justify-center sm:justify-start gap-2.5 sm:gap-3 py-1">
-                          {[0, 1, 2, 3].map((idx) => {
-                            const digit = pin[idx] ?? '';
-                            return (
-                              <input
-                                key={idx}
-                                id={`p-${idx + 1}`}
-                                type="password"
-                                maxLength={1}
-                                inputMode="numeric"
-                                value={digit}
-                                onChange={(e) => {
-                                  const val = e.target.value.replace(/\D/g, '');
-                                  const nextPinArr = pin.padEnd(4, ' ').split('');
-                                  nextPinArr[idx] = val || ' ';
-                                  const nextPin = nextPinArr.join('').trimEnd();
-                                  setPin(nextPin.replace(/\s+/g, ''));
-                                  if (val && idx < 3) {
-                                    document.getElementById(`p-${idx + 2}`)?.focus();
-                                  }
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Backspace') {
-                                    if (!pin[idx] && idx > 0) {
-                                      document.getElementById(`p-${idx}`)?.focus();
-                                    }
-                                  }
-                                }}
-                                className="w-12 h-12 text-center bg-black/40 border border-white/10 rounded-xl text-lg font-mono font-bold text-white focus:border-[#E50914] focus:outline-none transition-all"
-                              />
-                            );
-                          })}
-                        </div>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
+                )}
 
-                  <p className="text-xs text-slate-500 leading-relaxed px-1">
-                    {t('customizer.pin_description').replace('{name}', name.trim() || profile.name)}
-                  </p>
-                </div>
-              )}
-            </div>
+                {/* SECURITY & PIN SECTION */}
+                {(activeProfileSheet === 'pin' || (activeProfileSheet === 'all' && settingsTab === 'security')) && (
+                  <div className="space-y-6">
+                    <div className="bg-white/[0.025] border border-white/5 hover:bg-white/[0.04] hover:border-white/[0.09] p-4 sm:p-5 rounded-2xl space-y-4 sm:space-y-5 transition-all">
+                      {/* Toggle Row */}
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <h4 className="text-sm font-semibold text-white">{t('customizer.require_pin')}</h4>
+                          <p className={`text-xs ${pinEnabled ? 'text-[#FF1E27]' : 'text-slate-400'}`}>
+                            {pinEnabled ? t('customizer.pin_activated') : t('customizer.pin_disabled')}
+                          </p>
+                        </div>
 
-            {/* MODAL FOOTER */}
-            <div className="px-5 sm:px-6 py-4 bg-black/40 border-t border-white/5 flex items-center justify-end space-x-3">
-              <button
-                type="button"
-                onClick={() => setShowSettingsModal(false)}
-                className="flex-1 sm:flex-none min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer text-center"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSettingsModal(false);
-                  setToast(true);
-                  window.setTimeout(() => setToast(false), 2500);
-                }}
-                className="flex-1 sm:flex-none min-h-[44px] px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#FF1E27] text-white text-xs font-bold shadow-[0_0_30px_-5px_rgba(229,9,20,0.35)] transition-all duration-200 transform active:scale-95 cursor-pointer text-center"
-              >
-                {t('customizer.save')}
-              </button>
-            </div>
+                        {/* Sleek Switch */}
+                        <label className="relative inline-flex items-center cursor-pointer min-h-[44px] min-w-[44px] justify-center">
+                          <input
+                            type="checkbox"
+                            checked={pinEnabled}
+                            onChange={(e) => togglePin(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-10 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[11px] after:left-[4px] after:bg-slate-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E50914] peer-checked:after:bg-white" />
+                        </label>
+                      </div>
+
+                      {/* Interactive PIN Input Box (Expands when turned on) */}
+                      {pinEnabled && (
+                        <div className="space-y-3 pt-3 border-t border-white/5 animate-fadeIn">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-slate-300 font-medium">{t('customizer.enter_pin_prompt')}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPin('');
+                                setPinError(null);
+                              }}
+                              className="text-[11px] text-slate-500 hover:text-[#FF1E27] transition-colors cursor-pointer py-1"
+                            >
+                              {t('customizer.reset_digits')}
+                            </button>
+                          </div>
+
+                          {/* PIN Inputs - responsive touch targets */}
+                          <div className="flex justify-center sm:justify-start gap-2.5 sm:gap-3 py-1">
+                            {[0, 1, 2, 3].map((idx) => {
+                              const digit = pin[idx] ?? '';
+                              return (
+                                <input
+                                  key={idx}
+                                  id={`p-${idx + 1}`}
+                                  type="password"
+                                  maxLength={1}
+                                  inputMode="numeric"
+                                  value={digit}
+                                  onChange={(e) => {
+                                    const val = e.target.value.replace(/\D/g, '');
+                                    const nextPinArr = pin.padEnd(4, ' ').split('');
+                                    nextPinArr[idx] = val || ' ';
+                                    const nextPin = nextPinArr.join('').trimEnd();
+                                    setPin(nextPin.replace(/\s+/g, ''));
+                                    setPinError(null);
+                                    if (val && idx < 3) {
+                                      document.getElementById(`p-${idx + 2}`)?.focus();
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Backspace') {
+                                      if (!pin[idx] && idx > 0) {
+                                        document.getElementById(`p-${idx}`)?.focus();
+                                      }
+                                    }
+                                  }}
+                                  className="w-12 h-12 text-center bg-black/40 border border-white/10 rounded-xl text-lg font-mono font-bold text-white focus:border-[#E50914] focus:outline-none transition-all"
+                                />
+                              );
+                            })}
+                          </div>
+                          {pinError && (
+                            <p className="text-xs font-medium text-amber-300">{pinError}</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="text-xs text-slate-500 leading-relaxed px-1">
+                      {t('customizer.pin_description').replace('{name}', name.trim() || profile.name)}
+                    </p>
+                  </div>
+                )}
+
+                {/* KIDS ACCOUNT SELECTION SECTION */}
+                {(activeProfileSheet === 'kids' || (activeProfileSheet === 'all' && settingsTab === 'kids')) && (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setMaturity('PG')}
+                      className={`w-full p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 cursor-pointer ${
+                        maturity === 'PG'
+                          ? 'bg-sky-500/15 border-sky-400/50 shadow-[0_0_24px_-8px_rgba(56,189,248,0.4)]'
+                          : 'bg-white/[0.025] border-white/10 hover:bg-white/[0.05] hover:border-white/20'
+                      }`}
+                    >
+                      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                        maturity === 'PG'
+                          ? 'bg-sky-400/20 border-sky-400/40 text-sky-300'
+                          : 'bg-white/5 border-white/10 text-slate-400'
+                      }`}>
+                        <Baby className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-white">{t('customizer.kids_option_title')}</span>
+                          {maturity === 'PG' && (
+                            <span className="w-5 h-5 rounded-full bg-sky-400 text-slate-950 flex items-center justify-center shrink-0">
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          {t('customizer.kids_option_desc')}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMaturity('MA')}
+                      className={`w-full p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 cursor-pointer ${
+                        maturity !== 'PG'
+                          ? 'bg-[#E50914]/15 border-[#E50914]/50 shadow-[0_0_24px_-8px_rgba(229,9,20,0.35)]'
+                          : 'bg-white/[0.025] border-white/10 hover:bg-white/[0.05] hover:border-white/20'
+                      }`}
+                    >
+                      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                        maturity !== 'PG'
+                          ? 'bg-[#E50914]/20 border-[#E50914]/40 text-[#FF4B55]'
+                          : 'bg-white/5 border-white/10 text-slate-400'
+                      }`}>
+                        <ShieldCheck className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-white">{t('customizer.standard_option_title')}</span>
+                          {maturity !== 'PG' && (
+                            <span className="w-5 h-5 rounded-full bg-[#E50914] text-white flex items-center justify-center shrink-0">
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          {t('customizer.standard_option_desc')}
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* MODAL FOOTER */}
+              <div className="px-5 sm:px-6 py-4 bg-black/40 border-t border-white/5 flex items-center justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveProfileSheet(null)}
+                  className="flex-1 sm:flex-none min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors cursor-pointer text-center"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmProfileSheet}
+                  className="flex-1 sm:flex-none min-h-[44px] px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#FF1E27] text-white text-xs font-bold shadow-[0_0_30px_-5px_rgba(229,9,20,0.35)] transition-all duration-200 transform active:scale-95 cursor-pointer text-center"
+                >
+                  {t('customizer.save')}
+                </button>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Notification Toast Container */}
       <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#E50914] text-white text-xs font-bold px-6 py-3 rounded-full shadow-2xl transition-all duration-300 z-[160] flex items-center gap-2 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 pointer-events-none translate-y-4'}`}>

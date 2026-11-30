@@ -1,6 +1,16 @@
 import { saveLocalNotes, type Note } from './notes.js';
-import { getProfiles, notifyProfileSubscribers, syncCloudNow, type Profile } from './profiles.js';
+import {
+  MAX_PROFILES,
+  getProfiles,
+  isProfilesDirty,
+  notifyProfileSubscribers,
+  setCloudHydrated,
+  syncCloudNow,
+  type Profile,
+} from './profiles.js';
+import { hasPin } from './pin.js';
 import { notifySettingsSubscribers } from './settings.js';
+import { markMigrated } from './migrateToCloud.js';
 
 const PROFILES_KEY = 'invenio_profiles';
 const ACTIVE_KEY = 'invenio_active_profile';
@@ -20,6 +30,10 @@ function readJSON<T>(key: string, fallback: T): T {
 
 function writeJSON(key: string, value: unknown): void {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
+}
+
+function removeKey(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* ignore */ }
 }
 
 /**
@@ -52,17 +66,18 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
     if (!token) return false;
     const res = await fetch('/api/account/state', {
       headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
     });
     if (!res.ok) return false;
     const state = await res.json();
 
     let needsUploadAfterHydrate = false;
 
-    // Profiles: never overwrite non-empty local profiles with an empty cloud array
-    // (e.g. if onboarding just finished and the initial sync hasn't landed yet).
     const localProfiles = getProfiles();
+    const localDirty = isProfilesDirty();
+
     if (Array.isArray(state.profiles) && state.profiles.length > 0) {
-      const profiles: Profile[] = state.profiles.map((p: any) => ({
+      const cloudProfiles: Profile[] = state.profiles.map((p: any) => ({
         id: p.id,
         name: p.name,
         avatar: p.avatar,
@@ -73,25 +88,46 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
         // never restore plaintext pin
         pin: undefined,
       }));
-      writeJSON(PROFILES_KEY, profiles);
-      for (const p of profiles) {
+
+      let finalProfiles = cloudProfiles;
+      if (localDirty && localProfiles.length > 0) {
+        // Preserve unsynced local profile additions/edits and include any cloud profiles missing locally
+        const localIds = new Set(localProfiles.map((p) => p.id));
+        finalProfiles = [
+          ...localProfiles,
+          ...cloudProfiles.filter((cp) => !localIds.has(cp.id)),
+        ].slice(0, MAX_PROFILES);
+        needsUploadAfterHydrate = true;
+      }
+
+      writeJSON(PROFILES_KEY, finalProfiles);
+      for (const p of finalProfiles) {
         if (Array.isArray(p.tasteFavorites) && p.tasteFavorites.length > 0) {
           writeJSON(`invenio_profile_taste:${p.id}`, p.tasteFavorites);
         }
       }
 
-      // getActiveProfile() requires a full Profile object in ACTIVE_KEY, never a raw ID string.
+      // Restore or refresh active profile cleanly:
+      // - If the user already had an active profile in localStorage (page reload), keep & refresh it.
+      // - On a fresh sign-in / new device (no existingActive), only auto-enter when there is a single
+      //   un-PINned profile; otherwise keep activeProfile unset so ProfileGate shows all profiles & enforces PINs.
       const existingActive = readJSON<Profile | null>(ACTIVE_KEY, null);
-      const targetId = state.activeProfileId || existingActive?.id;
-      const matched =
-        (targetId ? profiles.find((p) => p.id === targetId) : null) ??
-        profiles[0] ??
-        null;
-      if (matched) {
-        writeJSON(ACTIVE_KEY, matched);
+      if (existingActive?.id) {
+        const refreshed = finalProfiles.find((p) => p.id === existingActive.id) ?? null;
+        if (refreshed) {
+          writeJSON(ACTIVE_KEY, refreshed);
+        } else {
+          removeKey(ACTIVE_KEY);
+        }
+      } else if (finalProfiles.length === 1 && !hasPin(finalProfiles[0])) {
+        writeJSON(ACTIVE_KEY, finalProfiles[0]);
+      } else {
+        removeKey(ACTIVE_KEY);
       }
+
+      markMigrated();
     } else if (localProfiles.length > 0) {
-      // Local has profiles from recent onboarding while cloud is still empty — push them up.
+      // Local has profiles from recent onboarding/legacy storage while cloud is still empty — push them up.
       needsUploadAfterHydrate = true;
     }
 
@@ -177,10 +213,11 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
       writeJSON(ONBOARDING_KEY, state.onboarding);
     }
 
+    setCloudHydrated(true);
     notifyProfileSubscribers();
 
     if (needsUploadAfterHydrate) {
-      void syncCloudNow();
+      await syncCloudNow({ pruneMissingProfiles: false });
     }
 
     return true;
