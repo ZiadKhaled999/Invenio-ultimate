@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Check, MoreHorizontal } from 'lucide-react';
+import { Play, Check, MoreHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MediaItem } from '../shared/types.js';
 
 const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-5 h-5" }) => (
@@ -56,23 +56,37 @@ export const NetflixBillboard: React.FC<NetflixBillboardProps> = ({
   onToggleWatchlist,
   isInWatchlist,
 }) => {
-  const SEGMENT_COUNT = 7;
+  const SEGMENT_COUNT = 8;
   const [current, setCurrent] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
 
-  // Reset index when items change (e.g. after category filter change)
+  // Extract 8 trending items from API for the slideshow (4 movies + 4 TV shows)
+  const trendingSlides = items.slice(0, SEGMENT_COUNT);
+  const slidesKey = trendingSlides.map((s) => s.id).join(',');
+
+  // Reset index when slide IDs change (e.g. after region or profile change)
   useEffect(() => {
     setCurrent(0);
     setProgress(0);
-  }, [items]);
+  }, [slidesKey]);
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
 
-  // Extract top 10 items from API for the slideshow
-  const trendingSlides = items.slice(0, SEGMENT_COUNT);
-  const currentSlide = trendingSlides[current] || null;
+  const currentSlide = trendingSlides[current] || trendingSlides[0] || null;
+
+  const goToPrev = () => {
+    if (trendingSlides.length <= 1) return;
+    setCurrent((prev) => (prev - 1 + trendingSlides.length) % trendingSlides.length);
+    setProgress(0);
+  };
+
+  const goToNext = () => {
+    if (trendingSlides.length <= 1) return;
+    setCurrent((prev) => (prev + 1) % trendingSlides.length);
+    setProgress(0);
+  };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -163,6 +177,28 @@ export const NetflixBillboard: React.FC<NetflixBillboardProps> = ({
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#000000] to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#000000]/30 via-transparent to-transparent" />
       </div>
+
+      {/* Desktop Left / Right Chevron Navigation Buttons */}
+      {trendingSlides.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={goToPrev}
+            aria-label="Previous slide"
+            className="hidden sm:flex absolute left-4 md:left-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 md:w-12 md:h-12 rounded-full bg-black/35 hover:bg-white/15 backdrop-blur-xl border border-white/15 hover:border-white/30 text-white items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+          >
+            <ChevronLeft className="w-6 h-6" />
+          </button>
+          <button
+            type="button"
+            onClick={goToNext}
+            aria-label="Next slide"
+            className="hidden sm:flex absolute right-4 md:right-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 md:w-12 md:h-12 rounded-full bg-black/35 hover:bg-white/15 backdrop-blur-xl border border-white/15 hover:border-white/30 text-white items-center justify-center shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
+          >
+            <ChevronRight className="w-6 h-6" />
+          </button>
+        </>
+      )}
 
       {/* Centered Billboard details styled exactly like the high-end mobile UI screenshot */}
       <div className="absolute inset-x-0 bottom-8 sm:bottom-16 z-20 flex flex-col items-center justify-end text-center px-4 max-w-2xl mx-auto gap-4 sm:gap-5">

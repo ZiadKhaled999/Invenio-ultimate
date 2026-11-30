@@ -9,6 +9,7 @@ export function registerSearchRoute(app: Express): void {
     try {
       const q = (req.query.q as string) || '';
       const providerName = (req.query.provider as string) || 'all';
+      const category = (req.query.category as string) || 'all';
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
       const audience: MaturityAudience =
         req.query.audience === 'kids' || req.query.kids === '1' ? 'kids' : 'mature';
@@ -17,13 +18,19 @@ export function registerSearchRoute(app: Express): void {
       const countryIso = (req.query.countryIso as string) || '';
       const reqUrl = req.originalUrl || req.url;
 
-      const response = await cachedResponse(reqUrl, 300, async () => {
+      const isTrendingFeed = providerName === 'trending' || category === 'trending';
+      const ttlSeconds = isTrendingFeed ? 120 : 300;
+
+      const response = await cachedResponse(reqUrl, ttlSeconds, async () => {
         let items: MediaItem[] = [];
         let typeFilter = 'all';
         let effectiveProvider = providerName;
 
         // Map frontend categories and genres to search types
-        if (
+        if (providerName === 'all' && category && category !== 'all') {
+          typeFilter = category;
+          effectiveProvider = 'all';
+        } else if (
           providerName === 'movie' ||
           providerName === 'series' ||
           providerName === 'kdrama' ||
@@ -58,7 +65,7 @@ export function registerSearchRoute(app: Express): void {
 
         const seen = new Set<string>();
         const deduped = items.filter((item) => {
-          const key = `${item.title.toLowerCase().trim()}-${item.year || ''}`;
+          const key = `${item.type}-${item.title.toLowerCase().trim()}-${item.year || ''}`;
           if (seen.has(key)) return false;
           seen.add(key);
           return true;

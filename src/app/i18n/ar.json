@@ -513,6 +513,8 @@
   "actions.rate_like": "أعجبني هذا",
   "actions.rate_love": "أحبه جداً",
   "actions.share": "مشاركة",
+  "actions.open": "فتح",
+  "actions.remove": "إزالة",
   "actions.mark_watched_single": "تحديد كمشاهد",
   "actions.mark_not_watched_single": "تحديد كغير مشاهد",
   "actions.mark_till_here_watched": "تحديد حتى هنا كمشاهد",

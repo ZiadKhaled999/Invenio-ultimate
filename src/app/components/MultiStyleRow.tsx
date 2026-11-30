@@ -1,7 +1,45 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Play, Check, ChevronDown, Film, MoreVertical, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronRight, Play, Check, MoreHorizontal, X } from 'lucide-react';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
+import { useTranslation } from '../i18n/index.js';
 import { MediaItem, Episode } from '../types.js';
+
+const OpenDetailsIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="18" height="16" rx="4" opacity=".35" />
+    <path d="M10.2 8.8c0-.6.7-1 1.2-.7l5.4 3.2c.5.3.5 1.1 0 1.4l-5.4 3.2c-.5.3-1.2-.1-1.2-.7V8.8z" />
+    <path
+      d="M7 8.5a1 1 0 0 1 1 1v5a1 1 0 1 1-2 0v-5a1 1 0 0 1 1-1z"
+      opacity=".75"
+    />
+  </svg>
+);
+
+const RemoveTrashIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M6.5 7.5h11l-.8 11.1A2.4 2.4 0 0 1 14.3 21H9.7a2.4 2.4 0 0 1-2.4-2.4L6.5 7.5z"
+      opacity=".35"
+    />
+    <path
+      fill="#E50914"
+      d="M9.5 3h5a1 1 0 0 1 1 1v1h3.25a.75.75 0 0 1 0 1.5H5.25a.75.75 0 0 1 0-1.5H8.5V4a1 1 0 0 1 1-1zm.5 6.75a.75.75 0 0 1 .75.75v6.5a.75.75 0 0 1-1.5 0v-6.5a.75.75 0 0 1 .75-.75zm4 0a.75.75 0 0 1 .75.75v6.5a.75.75 0 0 1-1.5 0v-6.5a.75.75 0 0 1 .75-.75z"
+    />
+  </svg>
+);
 
 const CustomBookmarkIcon: React.FC<{ className?: string }> = ({ className = "w-4 h-4" }) => (
   <svg 
@@ -154,19 +192,28 @@ const RowCard: React.FC<RowCardProps> = ({
   isInWatchlist,
   onRemoveContinueWatching,
 }) => {
+  const { t } = useTranslation();
   const [logoUrl, setLogoUrl] = useState<string | null>(item.logo || null);
   const [loadingLogo, setLoadingLogo] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
-    const closeOnOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
     };
-    document.addEventListener('mousedown', closeOnOutside);
-    return () => document.removeEventListener('mousedown', closeOnOutside);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
+
+  const openMenuFromButton = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = r.right >= 272 ? r.right - 264 : r.left;
+    setMenuAnchor({ x, y: r.bottom + 8 });
+    setMenuOpen((prev) => !prev);
+  };
 
   useEffect(() => {
     let active = true;
@@ -352,32 +399,110 @@ const RowCard: React.FC<RowCardProps> = ({
 
       </div>
 
-      {/* Three-dot menu on every Continue Watching card */}
-      {type === 'continue' && onRemoveContinueWatching && (
-        <div ref={menuRef} className="absolute top-2 right-2 z-40" onClick={(e) => e.stopPropagation()}>
+      {/* Three-dot menu on every Continue Watching card (mirrors Details HeroMediaActionSheet) */}
+      {type === 'continue' && (
+        <div className="absolute top-2 right-2 z-40" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
-            aria-label="More options"
-            onClick={() => setMenuOpen((v) => !v)}
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-black/70 hover:bg-black/90 text-white border border-white/20 shadow-lg cursor-pointer transition-colors"
+            aria-label={t('details.more_options')}
+            title={t('details.more_options')}
+            onClick={openMenuFromButton}
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-black/60 hover:bg-black/85 backdrop-blur-md text-white border border-white/20 hover:border-white/40 shadow-lg cursor-pointer transition-all active:scale-90"
           >
-            <MoreVertical className="w-4 h-4" />
+            <MoreHorizontal className="w-4 h-4" />
           </button>
-          {menuOpen && (
-            <div className="absolute right-0 top-9 w-36 bg-[#121212]/95 backdrop-blur-md border border-white/10 rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.8)] overflow-hidden">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onRemoveContinueWatching(item);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/10 cursor-pointer transition-colors"
+          {menuOpen &&
+            createPortal(
+              <div
+                className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md sm:bg-transparent sm:backdrop-blur-none flex items-end sm:block justify-center p-0 sm:p-0 animate-fadeIn"
+                onClick={() => setMenuOpen(false)}
               >
-                <Trash2 className="w-3.5 h-3.5 text-[#E50914]" />
-                Remove
-              </button>
-            </div>
-          )}
+                <div
+                  className="relative w-full max-w-md bg-[#181514]/95 sm:bg-[#181514]/95 backdrop-blur-3xl border-t sm:border border-white/15 rounded-t-[32px] sm:rounded-2xl p-5 pb-8 sm:p-2.5 sm:pb-2.5 sm:gap-1 sm:max-w-[264px] shadow-[0_20px_60px_rgba(0,0,0,0.95)] flex flex-col gap-2 select-none animate-slideUp sm:animate-scaleUp overflow-hidden max-h-[90vh] sm:max-h-[70vh] sm:overflow-y-auto origin-top-right"
+                  style={
+                    typeof window !== 'undefined' && window.innerWidth >= 640 && menuAnchor
+                      ? {
+                          position: 'fixed',
+                          left: Math.max(8, Math.min(menuAnchor.x, window.innerWidth - 276)),
+                          top: Math.max(8, Math.min(menuAnchor.y, window.innerHeight - 260)),
+                          width: 264,
+                        }
+                      : undefined
+                  }
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Mobile drag handle */}
+                  <div className="w-10 h-1 bg-white/25 rounded-full mx-auto mb-2 sm:hidden" />
+
+                  {/* Ambient subtle warm glow */}
+                  <div className="absolute -top-24 -left-24 w-60 h-60 bg-[#E50914]/15 rounded-full blur-3xl pointer-events-none" />
+
+                  {/* Header with thumbnail, title & subtitle */}
+                  <div className="flex items-center gap-3.5 sm:gap-2 pb-3 sm:pb-2 border-b border-white/10 relative z-10">
+                    <div className="w-14 h-20 sm:w-10 sm:h-14 rounded-xl sm:rounded-lg overflow-hidden bg-zinc-900 border border-white/15 shrink-0 shadow-lg relative">
+                      {item.poster || item.banner ? (
+                        <img
+                          src={item.poster || item.banner}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-zinc-800 text-zinc-500 text-[10px] font-bold">
+                          No img
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-lg sm:text-sm font-bold font-['Outfit'] text-white tracking-tight leading-snug line-clamp-2">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs sm:text-[11px] text-zinc-400 font-medium mt-1 sm:mt-0.5 truncate">
+                        {episodeLabel} · {remainingLabel}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMenuOpen(false)}
+                      className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
+                      title={t('common.close')}
+                    >
+                      <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Glassmorphic Action Buttons: Open & Remove */}
+                  <div className="flex flex-col gap-1.5 py-1 relative z-10">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpenDetails(item);
+                      }}
+                      className="w-full py-3.5 px-3.5 sm:py-2.5 sm:px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] active:bg-white/[0.16] border border-white/12 hover:border-white/25 backdrop-blur-xl flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-all cursor-pointer text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    >
+                      <OpenDetailsIcon className="w-5 h-5 sm:w-4 sm:h-4 text-white/95 shrink-0" />
+                      <span>{t('actions.open')}</span>
+                    </button>
+
+                    {onRemoveContinueWatching && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onRemoveContinueWatching(item);
+                        }}
+                        className="w-full py-3.5 px-3.5 sm:py-2.5 sm:px-3 rounded-xl bg-white/[0.06] hover:bg-[#E50914]/15 active:bg-[#E50914]/25 border border-white/12 hover:border-[#E50914]/35 backdrop-blur-xl flex items-center gap-3.5 sm:gap-2.5 text-sm sm:text-[13px] font-semibold text-white transition-all cursor-pointer text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                      >
+                        <RemoveTrashIcon className="w-5 h-5 sm:w-4 sm:h-4 text-white/95 shrink-0" />
+                        <span>{t('actions.remove')}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
         </div>
       )}
 

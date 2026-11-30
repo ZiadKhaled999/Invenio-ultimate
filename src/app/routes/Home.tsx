@@ -199,18 +199,39 @@ export const HomeRoute: React.FC<HomeProps> = ({
     };
   }, [audience, isKids, countryIso, contentLanguages.join(','), settingsVersion]);
 
-  // Dedicated deterministic trending feed for the billboard (never bucket-shuffled)
+  // Dedicated deterministic trending feed for the billboard (4 movies + 4 TV shows, region-aware, continuously refreshed)
   useEffect(() => {
     let cancelled = false;
-    fetchSearch('', 'all', 1, 'trending', audience, contentLanguages, countryIso)
-      .then((res) => {
-        if (!cancelled && res && res.items) {
-          setTrendingSlides(filterForAudience(res.items, audience));
-        }
-      })
-      .catch((err) => console.warn('Failed to load trending slides:', err));
+    let lastFetchedAt = 0;
+
+    const loadTrending = () => {
+      lastFetchedAt = Date.now();
+      fetchSearch('', 'trending', 1, 'trending', audience, contentLanguages, countryIso)
+        .then((res) => {
+          if (!cancelled && res && res.items) {
+            const next = filterForAudience(res.items, audience);
+            setTrendingSlides((prev) => {
+              const prevKey = prev.map((i) => i.id).join(',');
+              const nextKey = next.map((i) => i.id).join(',');
+              return prevKey === nextKey ? prev : next;
+            });
+          }
+        })
+        .catch((err) => console.warn('Failed to load trending slides:', err));
+    };
+
+    loadTrending();
+    const interval = setInterval(loadTrending, 180_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchedAt >= 120_000) {
+        loadTrending();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [audience, countryIso, contentLanguages.join(','), settingsVersion]);
 
@@ -318,10 +339,10 @@ export const HomeRoute: React.FC<HomeProps> = ({
     return result;
   }, [items, activeSort, hideWatched, selectedYear, selectedRating, selectedLength, selectedLanguage, audience]);
 
-  // Get billboard items for home feed slideshow
-  const billboardItems = isKids
-    ? ((rowItems['genre-animation']?.length ? rowItems['genre-animation'] : (rowItems['genre-disney']?.length ? rowItems['genre-disney'] : trendingSlides)))
-    : trendingSlides;
+  // Get billboard items for home feed slideshow (8 trending slides: 4 movies + 4 TV shows)
+  const billboardItems = trendingSlides.length > 0
+    ? trendingSlides
+    : (isKids ? (rowItems['genre-animation'] || rowItems['genre-disney'] || []) : []);
 
   if (loadingRows && isAllView) {
     return (

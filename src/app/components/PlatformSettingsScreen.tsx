@@ -102,9 +102,6 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
           const region = regionOfCountry(country.name);
           setSettings(saveSettings({ contentRegion: region, contentCountry: country.name, countryIso: country.iso }));
         }}
-        onConfirm={(region) => {
-          setSettings(saveSettings({ contentRegion: region }));
-        }}
         onClose={() => setActiveScreen(null)}
       />
     );

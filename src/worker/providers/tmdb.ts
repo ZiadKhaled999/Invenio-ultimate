@@ -651,48 +651,191 @@ export class TMDBProvider implements MediaProvider {
       try {
         let endpoint = `https://api.themoviedb.org/3/trending/all/day?api_key=${key}&page=${page}`;
         let isTvSource = false;
-        let overrideResults: any[] | null = null;
 
         if (cleanType === 'trending') {
-          // Real daily trending (movies + TV) plus a recent, region-aware
-          // discover feed. Never use `with_origin_country`, which surfaces old
-          // popular catalogue titles instead of what is trending now.
-          const since = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-          let globalUrl = `https://api.themoviedb.org/3/trending/all/day?api_key=${key}&page=${page}`;
-          if (isKids) globalUrl = appendParams(globalUrl, tmdbKidsParams());
+          const region = countryIso ? countryIso.toUpperCase() : '';
+          const today = new Date().toISOString().slice(0, 10);
+          const since90 = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const since180 = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-          let regionalUrl = countryIso
-            ? `https://api.themoviedb.org/3/discover/movie?api_key=${key}&region=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&release_date.gte=${since}&page=${page}`
+          const fetchResults = async (url: string): Promise<any[]> => {
+            try {
+              const r = await fetch(url);
+              if (!r.ok) return [];
+              const d = (await r.json()) as { results?: any[] };
+              return Array.isArray(d.results) ? d.results : [];
+            } catch {
+              return [];
+            }
+          };
+
+          const withKids = (url: string, isTv: boolean) =>
+            isKids ? appendParams(url, isTv ? tmdbKidsTvParams() : tmdbKidsParams()) : url;
+
+          const movieDayUrl = withKids(`https://api.themoviedb.org/3/trending/movie/day?api_key=${key}&page=1`, false);
+          const movieWeekUrl = withKids(`https://api.themoviedb.org/3/trending/movie/week?api_key=${key}&page=1`, false);
+          const tvDayUrl = withKids(`https://api.themoviedb.org/3/trending/tv/day?api_key=${key}&page=1`, true);
+          const tvWeekUrl = withKids(`https://api.themoviedb.org/3/trending/tv/week?api_key=${key}&page=1`, true);
+
+          const regNowPlayingUrl = region
+            ? withKids(`https://api.themoviedb.org/3/movie/now_playing?api_key=${key}&region=${encodeURIComponent(region)}&page=1`, false)
             : '';
-          if (regionalUrl && languageFilter) regionalUrl = appendParams(regionalUrl, { with_original_language: languageFilter });
-          if (regionalUrl && isKids) regionalUrl = appendParams(regionalUrl, tmdbKidsParams());
+          const regMovieDiscoverUrl = region
+            ? withKids(
+                `https://api.themoviedb.org/3/discover/movie?api_key=${key}&region=${encodeURIComponent(region)}&sort_by=popularity.desc&release_date.gte=${since90}&release_date.lte=${today}&page=1`,
+                false
+              )
+            : '';
+          const regTvOriginUrl = region
+            ? withKids(
+                `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_origin_country=${encodeURIComponent(region)}&air_date.gte=${since90}&air_date.lte=${today}&sort_by=popularity.desc&page=1`,
+                true
+              )
+            : '';
+          const regTvWatchUrl = region
+            ? withKids(
+                `https://api.themoviedb.org/3/discover/tv?api_key=${key}&watch_region=${encodeURIComponent(region)}&with_watch_monetization_types=flatrate|free|ads|rent|buy&air_date.gte=${since180}&air_date.lte=${today}&sort_by=popularity.desc&page=1`,
+                true
+              )
+            : '';
 
-          const urls = regionalUrl ? [regionalUrl, globalUrl] : [globalUrl];
-          const responses = await Promise.all(
-            urls.map(async (u) => {
-              try {
-                const r = await fetch(u);
-                return r.ok ? await r.json() as { results?: any[] } : { results: [] };
-              } catch {
-                return { results: [] };
-              }
-            })
+          const kidsMovieUrl = isKids
+            ? appendParams(
+                `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16|10751&sort_by=popularity.desc&page=1${region ? `&region=${encodeURIComponent(region)}` : ''}`,
+                tmdbKidsParams()
+              )
+            : '';
+          const kidsTvUrl = isKids
+            ? appendParams(
+                `https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16|10762&sort_by=popularity.desc&page=1`,
+                tmdbKidsTvParams()
+              )
+            : '';
+
+          const [
+            movieDay,
+            movieWeek,
+            tvDay,
+            tvWeek,
+            regNowPlaying,
+            regMovieDiscover,
+            regTvOrigin,
+            regTvWatch,
+            kidsMovies,
+            kidsTv,
+          ] = await Promise.all([
+            fetchResults(movieDayUrl),
+            fetchResults(movieWeekUrl),
+            fetchResults(tvDayUrl),
+            fetchResults(tvWeekUrl),
+            regNowPlayingUrl ? fetchResults(regNowPlayingUrl) : Promise.resolve([]),
+            regMovieDiscoverUrl ? fetchResults(regMovieDiscoverUrl) : Promise.resolve([]),
+            regTvOriginUrl ? fetchResults(regTvOriginUrl) : Promise.resolve([]),
+            regTvWatchUrl ? fetchResults(regTvWatchUrl) : Promise.resolve([]),
+            kidsMovieUrl ? fetchResults(kidsMovieUrl) : Promise.resolve([]),
+            kidsTvUrl ? fetchResults(kidsTvUrl) : Promise.resolve([]),
+          ]);
+
+          const since365 = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+          const scorePool = (
+            sources: { list: any[]; baseWeight: number; requireBackdrop?: boolean; requireRecent?: boolean }[],
+            mediaType: 'movie' | 'tv'
+          ): MediaItem[] => {
+            const entries = new Map<number, { raw: any; score: number }>();
+
+            for (const src of sources) {
+              src.list.forEach((raw, idx) => {
+                if (!raw?.id) return;
+                if (src.requireBackdrop && !raw.backdrop_path) return;
+                if (!raw.backdrop_path && !raw.poster_path) return;
+                if (src.requireRecent && !entries.has(raw.id)) {
+                  const dateStr = mediaType === 'movie' ? (raw.release_date || '') : (raw.first_air_date || '');
+                  if (!dateStr || dateStr < since365) return;
+                }
+                const rankScore = Math.max(1, src.baseWeight - idx * 1.5);
+                const langBonus =
+                  languageFilter && raw.original_language === languageFilter ? 14 : 0;
+                const countryBonus =
+                  region &&
+                  Array.isArray(raw.origin_country) &&
+                  raw.origin_country.some((c: string) => c.toUpperCase() === region)
+                    ? 12
+                    : 0;
+                const backdropBonus = raw.backdrop_path ? 8 : 0;
+
+                const existing = entries.get(raw.id);
+                if (existing) {
+                  existing.score += rankScore;
+                } else {
+                  entries.set(raw.id, {
+                    raw: { ...raw, media_type: mediaType },
+                    score: rankScore + langBonus + countryBonus + backdropBonus,
+                  });
+                }
+              });
+            }
+
+            const sorted = Array.from(entries.values())
+              .sort((a, b) => b.score - a.score)
+              .map((entry) => this.mapTMDBToMedia(entry.raw));
+
+            return filterForAudience(sorted, audience);
+          };
+
+          const rankedMovies = scorePool(
+            [
+              { list: movieDay, baseWeight: 45 },
+              { list: movieWeek, baseWeight: 35 },
+              { list: regNowPlaying, baseWeight: 26, requireBackdrop: true, requireRecent: true },
+              { list: regMovieDiscover, baseWeight: 24, requireBackdrop: true, requireRecent: true },
+              ...(isKids ? [{ list: kidsMovies, baseWeight: 28 }] : []),
+            ],
+            'movie'
           );
 
-          const seen = new Set<number | string>();
-          const combined: any[] = [];
-          for (const i of responses[0]?.results || []) {
-            if (!i?.id || seen.has(i.id)) continue;
-            seen.add(i.id);
-            combined.push({ ...i, media_type: 'movie' });
+          const rankedTv = scorePool(
+            [
+              { list: tvDay, baseWeight: 45 },
+              { list: tvWeek, baseWeight: 35 },
+              { list: regTvOrigin, baseWeight: 26, requireBackdrop: true, requireRecent: true },
+              { list: regTvWatch, baseWeight: 22, requireBackdrop: true, requireRecent: true },
+              ...(isKids ? [{ list: kidsTv, baseWeight: 28 }] : []),
+            ],
+            'tv'
+          );
+
+          const topMovies = rankedMovies.slice(0, 4);
+          const topTv = rankedTv.slice(0, 4);
+
+          const balanced: MediaItem[] = [];
+          const maxLen = Math.max(topMovies.length, topTv.length);
+          for (let i = 0; i < maxLen; i++) {
+            if (topMovies[i]) balanced.push(topMovies[i]);
+            if (topTv[i]) balanced.push(topTv[i]);
           }
-          const globalResults = responses[regionalUrl ? 1 : 0]?.results || [];
-          for (const i of globalResults) {
-            if (!i?.id || seen.has(i.id)) continue;
-            seen.add(i.id);
-            combined.push(i);
+
+          if (balanced.length < 8) {
+            const usedIds = new Set(balanced.map((item) => item.id));
+            for (const extra of [...rankedMovies.slice(4), ...rankedTv.slice(4)]) {
+              if (balanced.length >= 8) break;
+              if (!usedIds.has(extra.id)) {
+                usedIds.add(extra.id);
+                balanced.push(extra);
+              }
+            }
           }
-          if (combined.length > 0) overrideResults = combined;
+
+          if (balanced.length > 0) {
+            const enriched = await Promise.all(
+              balanced.slice(0, 8).map(async (item) => {
+                const rawId = item.id.split('-').pop() || '';
+                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key, languageFilter);
+                return { ...item, logo };
+              })
+            );
+            return enriched;
+          }
         }
 
         if (cleanType === 'all' && countryIso) {
@@ -785,11 +928,8 @@ export class TMDBProvider implements MediaProvider {
           endpoint = appendParams(endpoint, isTvSource ? tmdbKidsTvParams() : tmdbKidsParams());
         }
 
-        let data: { results?: any[] } | null = overrideResults ? { results: overrideResults } : null;
-        if (!data) {
-          const res = await fetch(endpoint);
-          if (res.ok) data = await res.json() as { results?: any[] };
-        }
+        const res = await fetch(endpoint);
+        const data: { results?: any[] } | null = res.ok ? (await res.json() as { results?: any[] }) : null;
         if (data && Array.isArray(data.results)) {
             const mapped = data.results.map((item: any) => {
               if (cleanType === 'movie') item.media_type = 'movie';
@@ -1002,11 +1142,20 @@ export class TMDBProvider implements MediaProvider {
     ];
 
     if (cleanType === 'trending') {
-      const cutoff = new Date().getFullYear() - 3;
-      const recent = allFallbacks
-        .filter(item => (item.year || 0) >= cutoff)
-        .sort((a, b) => (b.year || 0) - (a.year || 0));
-      if (recent.length > 0) return recent;
+      const fbMovies = allFallbacks
+        .filter(item => item.type === 'movie')
+        .sort((a, b) => (b.year || 0) - (a.year || 0))
+        .slice(0, 4);
+      const fbSeries = allFallbacks
+        .filter(item => item.type === 'series')
+        .sort((a, b) => (b.year || 0) - (a.year || 0))
+        .slice(0, 4);
+      const combined: MediaItem[] = [];
+      for (let i = 0; i < 4; i++) {
+        if (fbMovies[i]) combined.push(fbMovies[i]);
+        if (fbSeries[i]) combined.push(fbSeries[i]);
+      }
+      if (combined.length > 0) return combined;
     }
 
     if (cleanType === 'kdrama' || cleanType === 'k-drama') {

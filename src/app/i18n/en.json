@@ -513,6 +513,8 @@
   "actions.rate_like": "I like this",
   "actions.rate_love": "Love this",
   "actions.share": "Share",
+  "actions.open": "Open",
+  "actions.remove": "Remove",
   "actions.mark_watched_single": "Mark as Watched",
   "actions.mark_not_watched_single": "Mark as Not Watched",
   "actions.mark_till_here_watched": "Mark till here as watched",

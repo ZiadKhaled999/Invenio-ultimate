@@ -101,7 +101,7 @@ export function getSettings(): PlatformSettings {
 export function saveSettings(patch: Partial<PlatformSettings>): PlatformSettings {
   const current = getSettings();
   const next = { ...current, ...patch };
-  if (patch.contentRegion && !patch.countryIso) {
+  if (patch.contentRegion && !patch.countryIso && patch.contentRegion !== current.contentRegion) {
     next.countryIso = REGION_TO_DEFAULT_COUNTRY_ISO[patch.contentRegion] || '';
   }
   writeJSON(SETTINGS_KEY, next);
