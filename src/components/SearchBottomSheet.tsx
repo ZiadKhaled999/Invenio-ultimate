@@ -125,6 +125,15 @@ const GENRE_OPTIONS = [
   { value: 'Horror', label: 'Horror' },
 ];
 
+const KIDS_GENRE_OPTIONS = [
+  { value: 'all', label: 'All Genres' },
+  { value: 'Animation', label: 'Animation' },
+  { value: 'Family', label: 'Family' },
+  { value: 'Comedy', label: 'Comedy' },
+  { value: 'Adventure', label: 'Adventure' },
+  { value: 'Fantasy', label: 'Fantasy' },
+];
+
 const DECADE_OPTIONS = [
   { value: 'all', label: 'All Release Dates' },
   { value: '2020s', label: '2020s (New)' },
@@ -211,9 +220,17 @@ export const SearchBottomSheet: React.FC<SearchBottomSheetProps> = ({
     };
   }, [query, isOpen, audience]);
 
+  useEffect(() => {
+    if (audience === 'kids') {
+      const allowed = new Set(['all', 'Animation', 'Family', 'Comedy', 'Adventure', 'Fantasy']);
+      if (!allowed.has(selectedGenre)) setSelectedGenre('all');
+      if (ratingFilter === 'mature') setRatingFilter('all');
+    }
+  }, [audience, selectedGenre, ratingFilter]);
+
   // Apply filters in real-time
   useEffect(() => {
-    let temp = [...results];
+    let temp = filterForAudience([...results], audience);
 
     // 1. Filter by Content Type (Movie vs Series)
     if (contentType !== 'all') {
@@ -241,22 +258,24 @@ export const SearchBottomSheet: React.FC<SearchBottomSheetProps> = ({
     }
 
     // 4. Filter by Rating/Audience Type (Family vs Mature)
-    if (ratingFilter === 'family') {
-      // Family friendly: contains Animation, Family, Kids genres, or is rated mildly
-      temp = temp.filter(item => {
-        const genres = (item.genre || []).map(g => g.toLowerCase());
-        return genres.includes('family') || genres.includes('kids') || genres.includes('animation');
-      });
-    } else if (ratingFilter === 'mature') {
-      // 18+ Mature: thriller, horror, crime, or high mature score
-      temp = temp.filter(item => {
-        const genres = (item.genre || []).map(g => g.toLowerCase());
-        return genres.includes('horror') || genres.includes('thriller') || genres.includes('crime') || (item.rating && item.rating > 8);
-      });
+    if (audience !== 'kids') {
+      if (ratingFilter === 'family') {
+        // Family friendly: contains Animation, Family, Kids genres, or is rated mildly
+        temp = temp.filter(item => {
+          const genres = (item.genre || []).map(g => g.toLowerCase());
+          return genres.includes('family') || genres.includes('kids') || genres.includes('animation');
+        });
+      } else if (ratingFilter === 'mature') {
+        // 18+ Mature: thriller, horror, crime, or high mature score
+        temp = temp.filter(item => {
+          const genres = (item.genre || []).map(g => g.toLowerCase());
+          return genres.includes('horror') || genres.includes('thriller') || genres.includes('crime') || (item.rating && item.rating > 8);
+        });
+      }
     }
 
-    setFilteredResults(temp);
-  }, [results, contentType, selectedGenre, releaseDecade, ratingFilter]);
+    setFilteredResults(filterForAudience(temp, audience));
+  }, [results, contentType, selectedGenre, releaseDecade, ratingFilter, audience]);
 
   if (!shouldRender) return null;
 
@@ -357,7 +376,7 @@ export const SearchBottomSheet: React.FC<SearchBottomSheetProps> = ({
             <CustomDropdown
               label="Genre"
               value={selectedGenre}
-              options={GENRE_OPTIONS}
+              options={audience === 'kids' ? KIDS_GENRE_OPTIONS : GENRE_OPTIONS}
               onChange={setSelectedGenre}
             />
 

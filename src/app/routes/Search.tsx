@@ -48,15 +48,35 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   const [ratingFilter, setRatingFilter] = useState<'all' | 'family' | 'mature'>('all');
   const [showFilters, setShowFilters] = useState(false);
 
-  const genreOptions = useMemo(() => [
-    { value: 'all', label: t('search.all_genres') },
-    { value: 'Action', label: t('home.action') },
-    { value: 'Comedy', label: t('home.comedy') },
-    { value: 'Drama', label: t('home.drama') },
-    { value: 'Science Fiction', label: t('home.sci_fi') },
-    { value: 'Thriller', label: t('genre.thriller') },
-    { value: 'Horror', label: t('genre.horror') },
-  ], [t]);
+  const genreOptions = useMemo(() => {
+    if (audience === 'kids') {
+      return [
+        { value: 'all', label: t('search.all_genres') },
+        { value: 'Animation', label: t('home.animation') },
+        { value: 'Family', label: t('genre.family') },
+        { value: 'Comedy', label: t('home.comedy') },
+        { value: 'Adventure', label: t('genre.adventure') },
+        { value: 'Fantasy', label: t('genre.fantasy') },
+      ];
+    }
+    return [
+      { value: 'all', label: t('search.all_genres') },
+      { value: 'Action', label: t('home.action') },
+      { value: 'Comedy', label: t('home.comedy') },
+      { value: 'Drama', label: t('home.drama') },
+      { value: 'Science Fiction', label: t('home.sci_fi') },
+      { value: 'Thriller', label: t('genre.thriller') },
+      { value: 'Horror', label: t('genre.horror') },
+    ];
+  }, [t, audience]);
+
+  useEffect(() => {
+    if (audience === 'kids') {
+      const allowed = new Set(['all', 'Animation', 'Family', 'Comedy', 'Adventure', 'Fantasy']);
+      if (!allowed.has(selectedGenre)) setSelectedGenre('all');
+      if (ratingFilter === 'mature') setRatingFilter('all');
+    }
+  }, [audience, selectedGenre, ratingFilter]);
 
   const decadeOptions = useMemo(() => [
     { value: 'all', label: t('search.all_release_dates') },
@@ -79,7 +99,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   ], [t]);
 
   const filteredItems = useMemo(() => {
-    let result = [...items];
+    let result = filterForAudience([...items], audience);
 
     if (contentType !== 'all') {
       result = result.filter(item => item.type === contentType);
@@ -103,27 +123,33 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
       });
     }
 
-    if (ratingFilter === 'family') {
-      result = result.filter(item => {
-        const genres = (item.genre || []).map(g => g.toLowerCase());
-        return genres.includes('family') || genres.includes('kids') || genres.includes('animation');
-      });
-    } else if (ratingFilter === 'mature') {
-      result = result.filter(item => {
-        const genres = (item.genre || []).map(g => g.toLowerCase());
-        return genres.includes('horror') || genres.includes('thriller') || genres.includes('crime') || (item.rating && item.rating > 8);
-      });
+    if (audience !== 'kids') {
+      if (ratingFilter === 'family') {
+        result = result.filter(item => {
+          const genres = (item.genre || []).map(g => g.toLowerCase());
+          return genres.includes('family') || genres.includes('kids') || genres.includes('animation');
+        });
+      } else if (ratingFilter === 'mature') {
+        result = result.filter(item => {
+          const genres = (item.genre || []).map(g => g.toLowerCase());
+          return genres.includes('horror') || genres.includes('thriller') || genres.includes('crime') || (item.rating && item.rating > 8);
+        });
+      }
     }
 
-    return result;
-  }, [items, contentType, selectedGenre, releaseDecade, ratingFilter]);
+    return filterForAudience(result, audience);
+  }, [items, contentType, selectedGenre, releaseDecade, ratingFilter, audience]);
 
   const [liveCollection, setLiveCollection] = useState<import('../types.js').MovieCollection | null>(null);
 
   const initialDetected = useMemo(() => {
     if (!query || query.trim().length < 2) return null;
-    return detectCollectionInQuery(query, items);
-  }, [query, items]);
+    const detected = detectCollectionInQuery(query, filteredItems);
+    if (!detected) return null;
+    const safeParts = filterForAudience(detected.parts, audience);
+    if (safeParts.length === 0) return null;
+    return { ...detected, parts: safeParts };
+  }, [query, filteredItems, audience]);
 
   useEffect(() => {
     if (!initialDetected) {
@@ -134,18 +160,18 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
 
     let cancelled = false;
     const colId = initialDetected.id.replace('tmdb-collection-', '').replace('collection-', '');
-    fetchCollectionDetails(colId)
+    fetchCollectionDetails(colId, audience)
       .then((data) => {
-        if (!cancelled && data && data.parts && data.parts.length > 0) {
-          const filteredData = {
-            ...data,
-            parts: filterForAudience(data.parts, audience)
-          };
-          if (filteredData.parts.length > 0) {
-            setLiveCollection(filteredData);
+        if (cancelled) return;
+        if (data && data.parts && data.parts.length > 0) {
+          const safeParts = filterForAudience(data.parts, audience);
+          if (safeParts.length > 0) {
+            setLiveCollection({ ...data, parts: safeParts });
           } else {
             setLiveCollection(null);
           }
+        } else if (audience === 'kids') {
+          setLiveCollection(null);
         }
       })
       .catch(() => {});
@@ -153,7 +179,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [initialDetected]);
+  }, [initialDetected, audience]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;

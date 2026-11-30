@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { Profile } from '../lib/profiles.js';
 import type { MediaItem, MaturityAudience } from '../types.js';
 import { useTranslation } from '../i18n/index.js';
+import type { LegalDocId } from '../lib/legalContent.js';
+import { OfflineBanner } from './OfflineBanner.js';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -18,6 +20,7 @@ interface LayoutProps {
   audience?: MaturityAudience;
   onOpenProfileSelector?: () => void;
   onOpenSettings?: () => void;
+  onOpenLegal?: (doc: LegalDocId) => void;
   glassBackground?: boolean;
 }
 
@@ -36,6 +39,7 @@ export const Layout: React.FC<LayoutProps> = ({
   audience = 'mature',
   onOpenProfileSelector,
   onOpenSettings,
+  onOpenLegal,
   glassBackground = false,
 }) => {
   const { t } = useTranslation();
@@ -74,6 +78,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   return (
     <div className={`min-h-screen text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#E50914] selection:text-white relative overflow-hidden ${glassBackground ? 'bg-gradient-to-b from-slate-900/40 via-black/60 to-black' : 'bg-[#000000]'}`} data-testid="layout">
+      <OfflineBanner />
       {glassBackground && (
         <>
           <div className="fixed top-[20vh] left-1/4 w-[400px] h-[400px] bg-[#E50914]/10 rounded-full blur-[120px] pointer-events-none mix-blend-screen z-0" />
@@ -257,29 +262,50 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Main Viewport Content */}
       <main className="flex-1 min-h-screen pb-24">{children}</main>
 
-      {/* Footer without any technical terms */}
-      <footer className="relative w-full bg-[#000000] overflow-hidden pt-24 pb-28 sm:pb-32 flex flex-col items-center justify-center select-none">
+      {/* Original large branding with subtle minimalist footer layer underneath */}
+      <footer className="relative w-full bg-[#000000] overflow-hidden pt-20 pb-28 sm:pb-32">
         {/* Cool Shadow and Fade-Out Effect from the Top */}
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none z-10" />
+        <div className="absolute top-0 left-0 right-0 h-28 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none z-10" />
 
         {/* Decorative ambient subtle glow */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[600px] h-[150px] bg-[#E50914]/5 rounded-full blur-[130px] pointer-events-none" />
 
-        {/* Huge aesthetic branding logo stretching full width with top shadow fade-out */}
-        <div className="w-full max-w-5xl px-8 sm:px-16 md:px-24 flex items-center justify-center select-none pointer-events-none relative z-0 opacity-25 mix-blend-screen py-4">
-          <img 
-            src="/invenio-logo-CV1SI3oe.png" 
-            alt={t('nav.logo_alt')} 
-            className="w-full h-auto object-contain max-h-[14vh] sm:max-h-[22vh] filter brightness-110" 
+        {/* Huge aesthetic branding logo — preserved in original scale */}
+        <div className="w-full max-w-5xl mx-auto px-8 sm:px-16 md:px-24 flex items-center justify-center select-none pointer-events-none relative z-0 opacity-30 mix-blend-screen pt-4">
+          <img
+            src="/invenio-logo-CV1SI3oe.png"
+            alt={t('nav.logo_alt')}
+            className="w-full h-auto object-contain max-h-[12vh] sm:max-h-[18vh] filter brightness-110"
           />
         </div>
 
-        {/* Small aesthetic caption */}
-        <div className="absolute bottom-8 text-[9px] sm:text-[10px] font-black tracking-[0.25em] text-[#3e3e48]/90 uppercase z-20">
-          {t('footer.tagline')}
+        {/* Minimalist footer layer below branding */}
+        <div className="relative z-20 max-w-5xl mx-auto px-6 sm:px-16 md:px-24 mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-zinc-500">
+          <div className="space-y-1">
+            <p className="text-zinc-500 leading-relaxed max-w-md">
+              {t('footer.disclosure_body')}
+            </p>
+            <p className="text-[10px] tracking-[0.16em] uppercase text-zinc-600">
+              {t('footer.tagline')}
+            </p>
+          </div>
+
+          <nav aria-label="Legal links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
+            <button type="button" onClick={() => onOpenLegal?.('privacy')} className="hover:text-white transition-colors cursor-pointer py-1">
+              {t('footer.privacy')}
+            </button>
+            <button type="button" onClick={() => onOpenLegal?.('terms-of-service')} className="hover:text-white transition-colors cursor-pointer py-1">
+              {t('footer.terms_service')}
+            </button>
+            <button type="button" onClick={() => onOpenLegal?.('terms-and-conditions')} className="hover:text-white transition-colors cursor-pointer py-1">
+              {t('footer.terms_conditions')}
+            </button>
+            <button type="button" onClick={() => onOpenLegal?.('dmca')} className="hover:text-white transition-colors cursor-pointer py-1">
+              {t('footer.dmca')}
+            </button>
+          </nav>
         </div>
       </footer>
-
-      </div>
+    </div>
   );
 };

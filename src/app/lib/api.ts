@@ -114,17 +114,27 @@ export async function fetchStreams(
   return res.json();
 }
 
-export async function fetchCollections(countryIso = ''): Promise<{ collections: import('../types.js').MovieCollection[] }> {
+export async function fetchCollections(
+  countryIso = '',
+  audience?: MaturityAudience
+): Promise<{ collections: import('../types.js').MovieCollection[] }> {
   const params = new URLSearchParams();
   if (countryIso) params.set('countryIso', countryIso);
+  if (audience) params.set('audience', audience);
   const query = params.toString();
   const res = await fetch(`/api/collections${query ? `?${query}` : ''}`, { signal: timeoutSignal() });
   if (!res.ok) return { collections: [] };
   return res.json();
 }
 
-export async function fetchCollectionDetails(id: string): Promise<import('../types.js').MovieCollection | null> {
-  const res = await fetch(`/api/collection/${id}`, { signal: timeoutSignal() });
+export async function fetchCollectionDetails(
+  id: string,
+  audience?: MaturityAudience
+): Promise<import('../types.js').MovieCollection | null> {
+  const params = new URLSearchParams();
+  if (audience) params.set('audience', audience);
+  const query = params.toString();
+  const res = await fetch(`/api/collection/${id}${query ? `?${query}` : ''}`, { signal: timeoutSignal() });
   if (!res.ok) return null;
   return res.json();
 }

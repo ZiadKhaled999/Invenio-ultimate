@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { enabledProviders, getProvider } from '../providers/registry.js';
 import { cachedResponse } from '../lib/cache.js';
-import { filterForAudience } from '../lib/maturity.js';
+import { filterForAudience, isExplicitNsfwQuery } from '../lib/maturity.js';
 import { MediaItem, MaturityAudience } from '../../shared/types.js';
 
 export function registerSearchRoute(app: Express): void {
@@ -17,6 +17,16 @@ export function registerSearchRoute(app: Express): void {
       const languages = languagesParam ? languagesParam.split(',').filter(Boolean) : [];
       const countryIso = (req.query.countryIso as string) || '';
       const reqUrl = req.originalUrl || req.url;
+
+      if (audience === 'kids' && q && isExplicitNsfwQuery(q)) {
+        res.json({
+          items: [],
+          provider: providerName,
+          audience,
+          cached: false,
+        });
+        return;
+      }
 
       const isTrendingFeed = providerName === 'trending' || category === 'trending';
       const ttlSeconds = isTrendingFeed ? 120 : 300;
@@ -60,8 +70,8 @@ export function registerSearchRoute(app: Express): void {
           }
         }
 
-        // Non-TMDB providers ignore the audience argument, so filter here too.
-        items = filterForAudience(items, audience);
+        // Non-TMDB providers ignore the audience argument, so filter strictly here too.
+        items = filterForAudience(items, audience, q ? { requireStrictUncertified: true } : undefined);
 
         const seen = new Set<string>();
         const deduped = items.filter((item) => {

@@ -11,6 +11,7 @@ import {
 import { ContentRegionPicker } from './ContentRegionPicker.js';
 import { regionOfCountry } from '../lib/countries.js';
 import { useTranslation } from '../i18n/index.js';
+import { PWAInstallButton } from './PWAInstallButton.js';
 
 /**
  * Platform settings, styled to match the profile switcher: full-screen black,
@@ -176,6 +177,8 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
               </motion.button>
             );
           })}
+
+          <PWAInstallButton variant="card" />
         </div>
 
         <div className="mt-8 sm:mt-10 flex justify-center px-4">

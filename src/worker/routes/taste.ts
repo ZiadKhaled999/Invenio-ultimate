@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import type { MediaItem, MaturityAudience } from '../../shared/types.js';
 import { cachedResponse } from '../lib/cache.js';
-import { filterForAudience, isKidSafe } from '../lib/maturity.js';
+import { filterForAudience } from '../lib/maturity.js';
 import { getTastePicks } from '../lib/taste.js';
 
 const DEFAULT_PICKS = 8;
@@ -64,5 +64,5 @@ export function registerTasteRoute(app: Express): void {
 async function fallbackTaste(audience: MaturityAudience, languages: string[] = []): Promise<MediaItem[]> {
   const { FALLBACK_TASTE, filterFallbackByLanguages } = await import('../lib/taste.js');
   const filtered = filterFallbackByLanguages ? filterFallbackByLanguages(FALLBACK_TASTE, languages) : FALLBACK_TASTE;
-  return filterForAudience(filtered, audience).filter(isKidSafe);
+  return filterForAudience(filtered, audience);
 }

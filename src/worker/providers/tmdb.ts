@@ -1,6 +1,6 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
-import { appendParams, filterForAudience, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
+import { appendParams, filterForAudience, isExplicitNsfwQuery, KIDS_HARD_BLOCKED_GENRE_IDS, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
 import { NotFoundError } from '../lib/errors.js';
 
 const TMDB_GENRES: Record<number, string> = {
@@ -89,8 +89,15 @@ export class TMDBProvider implements MediaProvider {
     // Build language filter for TMDB - use first language for with_original_language
     const languageFilter = languages.length > 0 ? languages[0] : '';
 
+    // Block explicit adult/NSFW search queries immediately in kids mode.
+    if (isKids && q && isExplicitNsfwQuery(q)) {
+      return [];
+    }
+
     if (type === 'collections') {
-      const topIds = [1241, 86311, 10, 119, 9485, 404609, 558216, 328, 295, 87359, 2344, 10108, 2150, 114511];
+      const topIds = isKids
+        ? [10108, 2150, 114511]
+        : [1241, 86311, 10, 119, 9485, 404609, 558216, 328, 295, 87359, 2344, 10108, 2150, 114511];
       if (key) {
         try {
           const colResults = await Promise.all(
@@ -98,6 +105,14 @@ export class TMDBProvider implements MediaProvider {
               const res = await fetch(`https://api.themoviedb.org/3/collection/${cId}?api_key=${key}`);
               if (res.ok) {
                 const data = await res.json() as { id?: number; name: string; poster_path?: string; backdrop_path?: string; overview?: string; parts?: any[] };
+                if (isKids) {
+                  const partsMapped = Array.isArray(data.parts)
+                    ? data.parts.map((p: any) => this.mapTMDBToMedia({ ...p, media_type: 'movie' }))
+                    : [];
+                  if (filterForAudience(partsMapped, 'kids').length === 0) {
+                    return null;
+                  }
+                }
                 return {
                   id: `tmdb-collection-${data.id}`,
                   title: data.name,
@@ -107,7 +122,9 @@ export class TMDBProvider implements MediaProvider {
                   rating: 8.5,
                   type: 'movie',
                   provider: 'tmdb',
-                  genre: ['Movies Collection', 'Franchise', `${data.parts?.length || 0} Films`]
+                  genre: isKids
+                    ? ['Animation', 'Family', 'Movies Collection']
+                    : ['Movies Collection', 'Franchise', `${data.parts?.length || 0} Films`]
                 };
               }
               return null;
@@ -115,19 +132,14 @@ export class TMDBProvider implements MediaProvider {
           );
           const validCols = colResults.filter((c): c is MediaItem => c !== null);
           if (validCols.length > 0) {
-            const filteredCols = audience === 'kids' ? validCols.filter(c => {
-              // Collections are a bit tricky, but generally we assume if the first part is safe, the collection is.
-              // A more robust check would be in the Details route.
-              return true; 
-            }) : validCols;
-
-            if (q) return filteredCols.filter(c => c.title.toLowerCase().includes(q.toLowerCase()));
-            return filteredCols;
+            if (q) return validCols.filter(c => c.title.toLowerCase().includes(q.toLowerCase()));
+            return validCols;
           }
         } catch {
           // fallback
         }
       }
+      if (isKids) return [];
     }
 
     // If no query, return trending for the specific type
@@ -164,8 +176,8 @@ export class TMDBProvider implements MediaProvider {
           if (data && Array.isArray(data.results)) {
             const mapped = data.results
               .filter((item: any) => {
-                if (type === 'movie') return true; // already filtered by endpoint
-                if (type === 'series') return true; // already filtered by endpoint
+                if (type === 'movie') return true;
+                if (type === 'series') return true;
                 return item.media_type === 'movie' || item.media_type === 'tv';
               })
               .map((item: any) => {
@@ -174,7 +186,32 @@ export class TMDBProvider implements MediaProvider {
                 return this.mapTMDBToMedia(item);
               });
 
-            const filtered = filterForAudience(mapped, audience);
+            let filtered: MediaItem[];
+            if (isKids) {
+              // TMDB /search/* never returns age certifications. Verify real
+              // certifications for non-adult candidates so R / TV-MA / PG-13 / TV-14
+              // titles (including adult animation and mature comedies) are blocked.
+              const plausible = mapped
+                .filter((item) => {
+                  if (item.adult === true) return false;
+                  const gIds = item.genreIds || [];
+                  if (gIds.some((id) => KIDS_HARD_BLOCKED_GENRE_IDS.has(id))) return false;
+                  return gIds.some((id) => [16, 10751, 10762, 35, 12, 14, 10402].includes(id));
+                })
+                .slice(0, 20);
+
+              const withCerts = await Promise.all(
+                plausible.map(async (item) => {
+                  const rawId = item.id.split('-').pop() || '';
+                  const cert = await this.fetchCertificationForItem(rawId, item.type === 'series', key, countryIso);
+                  return cert ? { ...item, certification: cert } : item;
+                })
+              );
+
+              filtered = filterForAudience(withCerts, 'kids', { requireStrictUncertified: true });
+            } else {
+              filtered = filterForAudience(mapped, audience);
+            }
 
             const enriched = await Promise.all(
               filtered.slice(0, 15).map(async (item: any) => {
@@ -190,6 +227,8 @@ export class TMDBProvider implements MediaProvider {
         console.warn('TMDB search fetch error:', err);
       }
     }
+
+    if (isKids) return [];
 
     const trending = await this.getTrending(page, type, audience, languages);
     return trending.filter(i => i.title.toLowerCase().includes(q.toLowerCase()));
@@ -783,7 +822,7 @@ export class TMDBProvider implements MediaProvider {
             return filterForAudience(sorted, audience);
           };
 
-          const rankedMovies = scorePool(
+          let rankedMovies = scorePool(
             [
               { list: movieDay, baseWeight: 45 },
               { list: movieWeek, baseWeight: 35 },
@@ -794,7 +833,7 @@ export class TMDBProvider implements MediaProvider {
             'movie'
           );
 
-          const rankedTv = scorePool(
+          let rankedTv = scorePool(
             [
               { list: tvDay, baseWeight: 45 },
               { list: tvWeek, baseWeight: 35 },
@@ -804,6 +843,27 @@ export class TMDBProvider implements MediaProvider {
             ],
             'tv'
           );
+
+          if (isKids) {
+            const [certMovies, certTv] = await Promise.all([
+              Promise.all(
+                rankedMovies.slice(0, 10).map(async (item) => {
+                  const rawId = item.id.split('-').pop() || '';
+                  const cert = await this.fetchCertificationForItem(rawId, false, key, region);
+                  return cert ? { ...item, certification: cert } : item;
+                })
+              ),
+              Promise.all(
+                rankedTv.slice(0, 10).map(async (item) => {
+                  const rawId = item.id.split('-').pop() || '';
+                  const cert = await this.fetchCertificationForItem(rawId, true, key, region);
+                  return cert ? { ...item, certification: cert } : item;
+                })
+              ),
+            ]);
+            rankedMovies = filterForAudience(certMovies, 'kids', { requireStrictUncertified: true });
+            rankedTv = filterForAudience(certTv, 'kids', { requireStrictUncertified: true });
+          }
 
           const topMovies = rankedMovies.slice(0, 4);
           const topTv = rankedTv.slice(0, 4);
@@ -1179,6 +1239,48 @@ export class TMDBProvider implements MediaProvider {
     }
 
     return allFallbacks;
+  }
+
+  private async fetchCertificationForItem(
+    id: string,
+    isTv: boolean,
+    key: string,
+    preferredCountry = ''
+  ): Promise<string | undefined> {
+    if (!id || !key) return undefined;
+    try {
+      const priority = [preferredCountry.toUpperCase(), 'US', 'GB', 'CA', 'AU', 'DE', 'FR'].filter(Boolean);
+      if (isTv) {
+        const res = await fetch(`https://api.themoviedb.org/3/tv/${id}/content_ratings?api_key=${key}`);
+        if (!res.ok) return undefined;
+        const data = (await res.json()) as { results?: Array<{ iso_3166_1?: string; rating?: string }> };
+        const list = Array.isArray(data.results) ? data.results.filter((r) => r.rating?.trim()) : [];
+        for (const cc of priority) {
+          const match = list.find((r) => r.iso_3166_1?.toUpperCase() === cc && r.rating?.trim());
+          if (match?.rating) return match.rating.trim();
+        }
+        return list[0]?.rating?.trim();
+      } else {
+        const res = await fetch(`https://api.themoviedb.org/3/movie/${id}/release_dates?api_key=${key}`);
+        if (!res.ok) return undefined;
+        const data = (await res.json()) as {
+          results?: Array<{ iso_3166_1?: string; release_dates?: Array<{ certification?: string }> }>;
+        };
+        const list = Array.isArray(data.results) ? data.results : [];
+        for (const cc of priority) {
+          const countryEntry = list.find((r) => r.iso_3166_1?.toUpperCase() === cc);
+          const cert = countryEntry?.release_dates?.find((rd) => rd.certification?.trim())?.certification?.trim();
+          if (cert) return cert;
+        }
+        for (const entry of list) {
+          const cert = entry.release_dates?.find((rd) => rd.certification?.trim())?.certification?.trim();
+          if (cert) return cert;
+        }
+      }
+    } catch {
+      return undefined;
+    }
+    return undefined;
   }
 
   private async fetchLogoForItem(id: string, isTv: boolean, key: string, language = ''): Promise<string | undefined> {

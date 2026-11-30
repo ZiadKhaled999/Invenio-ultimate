@@ -31,7 +31,16 @@ export default defineConfig(({mode}) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.png', 'apple-touch-icon.png', 'icon.svg', 'invenio-logo-CV1SI3oe.png'],
+        includeAssets: [
+          'favicon.png',
+          'apple-touch-icon.png',
+          'icon.svg',
+          'invenio-logo-CV1SI3oe.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'offline.html',
+        ],
         manifest: {
           id: '/',
           name: 'INVENIO — Media Discovery & Streaming',
@@ -43,15 +52,22 @@ export default defineConfig(({mode}) => {
           orientation: 'any',
           start_url: '/',
           scope: '/',
+          lang: 'en',
+          dir: 'ltr',
+          categories: ['entertainment'],
           icons: [
             {
-              src: '/favicon.png',
-              sizes: '256x256',
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
-            // Kept for masked contexts (app icons, shortcuts): the favicon has
-            // a transparent background and its wordmark would be clipped.
+            {
+              src: '/pwa-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
             {
               src: '/pwa-maskable-512x512.png',
               sizes: '512x512',
@@ -62,18 +78,30 @@ export default defineConfig(({mode}) => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          // Never precache index.html and never answer navigations from the
-          // service worker. A cached index.html from a previous deploy points
-          // at hashed assets that no longer exist; the SPA fallback then
-          // serves index.html for those assets, the browser refuses to run it,
-          // and the app dies on a blank screen. Navigations must always hit
-          // the network so they receive the current asset hashes.
+          // Never precache index.html and never answer navigations from a stale
+          // cached index.html. Online navigations hit network directly; offline
+          // navigations fall back cleanly to /offline.html via sw-offline.js.
+          importScripts: ['/sw-offline.js'],
           globPatterns: ['**/*.{js,css,ico,png,svg,woff,woff2}'],
           navigateFallback: undefined,
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
           runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/image\.tmdb\.org\/t\/p\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'tmdb-images-cache',
+                expiration: {
+                  maxEntries: 150,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

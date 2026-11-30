@@ -26,9 +26,32 @@ const PORT = parsePort(process.env.DEV_PORT || process.env.PORT);
 
 app.use(express.json({ limit: '5mb' }));
 
-// Enable CORS for API routes
+// Same-origin / configured-origin CORS policy for API routes
+function resolveAllowedOrigin(originHeader: string | undefined, hostHeader: string | undefined): string | null {
+  if (!originHeader) return null;
+  try {
+    const parsed = new URL(originHeader);
+    const reqHost = (hostHeader || '').split(':')[0].toLowerCase();
+    const origHost = parsed.hostname.toLowerCase();
+    if (origHost === 'localhost' || origHost === '127.0.0.1') return originHeader;
+    if (reqHost && origHost === reqHost) return originHeader;
+    const appUrl = process.env.APP_URL;
+    if (appUrl) {
+      const appOrigin = new URL(appUrl).origin;
+      if (parsed.origin === appOrigin) return originHeader;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const allowedOrigin = resolveAllowedOrigin(req.headers.origin, req.headers.host);
+  if (allowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Range');
   if (req.method === 'OPTIONS') {

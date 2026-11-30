@@ -1,5 +1,5 @@
 import {
-  pgTable, text, boolean, integer, bigint, jsonb, timestamp, uuid, index, primaryKey,
+  pgTable, text, boolean, integer, bigint, jsonb, timestamp, uuid, index, primaryKey, foreignKey,
 } from 'drizzle-orm/pg-core';
 import type { MediaItem } from '../shared/types.js';
 
@@ -44,6 +44,11 @@ export const profileSettings = pgTable('profile_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'profile_settings_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 /* ---------- per-profile media data ---------- */
@@ -55,6 +60,11 @@ export const watchlistItems = pgTable('watchlist_items', {
   addedAt: bigint('added_at', { mode: 'number' }).notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'watchlist_items_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 /* ---------- per-profile markdown notes ---------- */
@@ -69,6 +79,11 @@ export const notes = pgTable('notes', {
 }, (t) => ({
   userIdx: index('notes_user_idx').on(t.userId),
   mediaIdx: index('notes_media_idx').on(t.userId, t.profileId, t.mediaId),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'notes_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const continueWatching = pgTable('continue_watching', {
@@ -84,6 +99,11 @@ export const continueWatching = pgTable('continue_watching', {
   media: jsonb('media').$type<MediaItem>().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId, t.episodeId] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'continue_watching_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const mediaLists = pgTable('media_lists', {
@@ -94,6 +114,11 @@ export const mediaLists = pgTable('media_lists', {
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 }, (t) => ({
   userIdx: index('media_lists_user_idx').on(t.userId, t.profileId),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'media_lists_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const mediaListItems = pgTable('media_list_items', {
@@ -115,6 +140,11 @@ export const ratings = pgTable('ratings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'ratings_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const watchedTitles = pgTable('watched_titles', {
@@ -125,6 +155,11 @@ export const watchedTitles = pgTable('watched_titles', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'watched_titles_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const watchedEpisodes = pgTable('watched_episodes', {
@@ -135,6 +170,11 @@ export const watchedEpisodes = pgTable('watched_episodes', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.episodeKey] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'watched_episodes_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const notInterested = pgTable('not_interested', {
@@ -144,6 +184,11 @@ export const notInterested = pgTable('not_interested', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'not_interested_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 export const playbackPositions = pgTable('playback_positions', {
@@ -155,6 +200,11 @@ export const playbackPositions = pgTable('playback_positions', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.profileId, t.mediaId, t.episodeKey] }),
+  profileFk: foreignKey({
+    columns: [t.userId, t.profileId],
+    foreignColumns: [profiles.userId, profiles.id],
+    name: 'playback_positions_profile_fk',
+  }).onDelete('cascade'),
 }));
 
 /* ---------- platform settings (account-level) ---------- */
@@ -216,7 +266,7 @@ export const screenEvents = pgTable('screen_events', {
 
 export const activityEvents = pgTable('activity_events', {
   id: uuid('id').primaryKey().defaultRandom(),
-  sessionId: uuid('session_id'),
+  sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
   userId: text('user_id'),
   profileId: text('profile_id'),
   type: text('type').notNull(),
@@ -230,7 +280,7 @@ export const activityEvents = pgTable('activity_events', {
 /* ---------- user feedback (rating + bug reports) ---------- */
 export const feedbacks = pgTable('feedbacks', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: text('user_id').notNull(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   profileId: text('profile_id'),
   type: text('type').notNull(), // 'rating' | 'bug'
   rating: integer('rating'), // 1..5 for ratings, null for bug reports

@@ -536,6 +536,11 @@
   "language.german": "German",
   "language.portuguese": "Portuguese",
 
-  "footer.tagline": "© 2026 INVENIO • STREAMS DELIVERED DIRECT",
-  "footer.brand": "INVENIO"
+  "footer.tagline": "© 2026 INVENIO",
+  "footer.brand": "INVENIO",
+  "footer.disclosure_body": "Invenio is an automated search index and metadata aggregator. No media files are hosted or stored.",
+  "footer.privacy": "Privacy Policy",
+  "footer.terms_service": "Terms of Service",
+  "footer.terms_conditions": "Terms and Conditions",
+  "footer.dmca": "DMCA"
 }

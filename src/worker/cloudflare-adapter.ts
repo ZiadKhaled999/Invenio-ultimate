@@ -72,12 +72,34 @@ export class CloudflareRouter {
     const path = url.pathname;
     const method = request.method as 'GET' | 'POST' | 'OPTIONS';
 
+    const originHeader = request.headers.get('origin') || undefined;
+    const allowedOrigin = (() => {
+      if (!originHeader) return null;
+      try {
+        const parsed = new URL(originHeader);
+        const origHost = parsed.hostname.toLowerCase();
+        if (origHost === 'localhost' || origHost === '127.0.0.1') return originHeader;
+        if (origHost === url.hostname.toLowerCase()) return originHeader;
+        const appUrl = (globalThis as unknown as { process?: { env?: Record<string, string> } }).process?.env?.APP_URL;
+        if (appUrl && parsed.origin === new URL(appUrl).origin) return originHeader;
+      } catch {
+        return null;
+      }
+      return null;
+    })();
+
+    const corsHeaders = (): Record<string, string> => (
+      allowedOrigin
+        ? { 'Access-Control-Allow-Origin': allowedOrigin, Vary: 'Origin' }
+        : {}
+    );
+
     // CORS preflight
     if (method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
         headers: {
-          'Access-Control-Allow-Origin': '*',
+          ...corsHeaders(),
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type, Authorization, Range',
         },
@@ -90,7 +112,7 @@ export class CloudflareRouter {
         JSON.stringify({ error: `Not Found: ${method} ${path}`, status: 404 }),
         {
           status: 404,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+          headers: { 'Content-Type': 'application/json', ...corsHeaders() },
         }
       );
     }
@@ -128,9 +150,7 @@ export class CloudflareRouter {
 
     // Mock Express Response with resolver promise
     let status = 200;
-    const headers = new Headers({
-      'Access-Control-Allow-Origin': '*',
-    });
+    const headers = new Headers(corsHeaders());
     let bodySent = false;
     let resolvePromise: (res: Response) => void;
     const responsePromise = new Promise<Response>((resolve) => {
@@ -167,7 +187,7 @@ export class CloudflareRouter {
             resolve(
               new Response(JSON.stringify({ error: 'Request timed out', status: 504 }), {
                 status: 504,
-                headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+                headers: { 'Content-Type': 'application/json', ...corsHeaders() },
               })
             ),
           25000
@@ -179,7 +199,7 @@ export class CloudflareRouter {
         JSON.stringify({ error: err.message || 'Internal Cloudflare Router Error' }),
         {
           status: 500,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+          headers: { 'Content-Type': 'application/json', ...corsHeaders() },
         }
       );
     }

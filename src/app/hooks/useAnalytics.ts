@@ -3,6 +3,9 @@ import { useAuth } from '@clerk/react';
 import { UAParser } from 'ua-parser-js';
 
 export const ANALYTICS_CONSENT_KEY = 'invenio_analytics_consent';
+const SESSION_ID_KEY = 'inv_session_id';
+const SESSION_END_TOKEN_KEY = 'inv_session_end_token';
+
 /** Analytics is on by default; only an explicit opt-out ("0") disables it. */
 export function hasAnalyticsConsent(): boolean {
   try { return localStorage.getItem(ANALYTICS_CONSENT_KEY) !== '0'; } catch { return true; }
@@ -15,20 +18,29 @@ export function useAnalytics(profileId: string | null, screenName: string) {
   const { userId, getToken } = useAuth();
   const sessionIdRef = useRef<string | null>(
     (() => {
-      try { return sessionStorage.getItem('inv_session_id'); } catch { return null; }
+      try { return sessionStorage.getItem(SESSION_ID_KEY); } catch { return null; }
+    })()
+  );
+  const sessionEndTokenRef = useRef<string | null>(
+    (() => {
+      try { return sessionStorage.getItem(SESSION_END_TOKEN_KEY); } catch { return null; }
     })()
   );
   const screenStartRef = useRef<number>(Date.now());
   const currentScreenRef = useRef<string>(screenName);
   const startingSessionRef = useRef<boolean>(false);
 
-  const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const authHeaders = useCallback(async (): Promise<Record<string, string> | null> => {
     try {
       const token = await getToken();
-      if (token) headers.Authorization = `Bearer ${token}`;
-    } catch { /* anonymous analytics allowed */ }
-    return headers;
+      if (!token) return null;
+      return {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      };
+    } catch {
+      return null;
+    }
   }, [getToken]);
 
   const buildSessionPayload = useCallback(() => {
@@ -59,9 +71,10 @@ export function useAnalytics(profileId: string | null, screenName: string) {
   }, [profileId]);
 
   const postBatch = useCallback(async (body: Record<string, unknown>) => {
-    if (!sessionIdRef.current) return;
+    if (!sessionIdRef.current || !userId) return;
     try {
       const headers = await authHeaders();
+      if (!headers) return;
       const serialized = JSON.stringify({ sessionId: sessionIdRef.current, profileId, ...body });
       const res = await fetch('/api/analytics/batch', {
         method: 'POST',
@@ -70,16 +83,19 @@ export function useAnalytics(profileId: string | null, screenName: string) {
         ...(serialized.length <= 60_000 ? { keepalive: true } : {}),
       });
       if (res.status === 400 || res.status === 404) {
-        // Stale/deleted session ID — reset so next event creates a valid session
         sessionIdRef.current = null;
-        try { sessionStorage.removeItem('inv_session_id'); } catch { /* ignore */ }
+        sessionEndTokenRef.current = null;
+        try {
+          sessionStorage.removeItem(SESSION_ID_KEY);
+          sessionStorage.removeItem(SESSION_END_TOKEN_KEY);
+        } catch { /* ignore */ }
       }
     } catch { /* analytics is best-effort */ }
-  }, [authHeaders, profileId]);
+  }, [authHeaders, profileId, userId]);
 
-  // Start session on mount (or recreate if cleared) and attach userId/profileId when auth/profile changes
+  // Start authenticated session on mount and attach profileId when it changes
   useEffect(() => {
-    if (!hasAnalyticsConsent()) return;
+    if (!hasAnalyticsConsent() || !userId) return;
     if (startingSessionRef.current) return;
     startingSessionRef.current = true;
     const isNew = !sessionIdRef.current;
@@ -87,6 +103,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
     (async () => {
       try {
         const headers = await authHeaders();
+        if (!headers) return;
         const res = await fetch('/api/analytics/session', {
           method: 'POST',
           headers,
@@ -96,7 +113,11 @@ export function useAnalytics(profileId: string | null, screenName: string) {
         const data = await res.json();
         if (data?.sessionId) {
           sessionIdRef.current = data.sessionId;
-          try { sessionStorage.setItem('inv_session_id', data.sessionId); } catch { /* ignore */ }
+          try { sessionStorage.setItem(SESSION_ID_KEY, data.sessionId); } catch { /* ignore */ }
+          if (typeof data.sessionEndToken === 'string' && data.sessionEndToken) {
+            sessionEndTokenRef.current = data.sessionEndToken;
+            try { sessionStorage.setItem(SESSION_END_TOKEN_KEY, data.sessionEndToken); } catch { /* ignore */ }
+          }
           if (isNew) {
             screenStartRef.current = Date.now();
             await postBatch({
@@ -113,7 +134,7 @@ export function useAnalytics(profileId: string | null, screenName: string) {
 
   // Track screen changes
   useEffect(() => {
-    if (!hasAnalyticsConsent()) return;
+    if (!hasAnalyticsConsent() || !userId) return;
     const now = Date.now();
     const prev = currentScreenRef.current;
     if (prev && prev !== screenName && sessionIdRef.current) {
@@ -125,15 +146,16 @@ export function useAnalytics(profileId: string | null, screenName: string) {
     }
     currentScreenRef.current = screenName;
     screenStartRef.current = now;
-  }, [screenName, postBatch]);
+  }, [screenName, postBatch, userId]);
 
-  // End session on unload
+  // End session on unload using HMAC-signed sessionEndToken so sendBeacon stays authenticated
   useEffect(() => {
     if (!hasAnalyticsConsent()) return;
     const end = () => {
-      if (!sessionIdRef.current) return;
+      if (!sessionIdRef.current || !sessionEndTokenRef.current) return;
       const body = JSON.stringify({
         sessionId: sessionIdRef.current,
+        sessionEndToken: sessionEndTokenRef.current,
         endedAt: Date.now(),
         durationMs: Math.max(0, Math.round(Date.now() - screenStartRef.current)),
       });

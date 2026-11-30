@@ -13,6 +13,8 @@ import { fetchDetails, fetchStreams, fetchCollectionDetails } from './lib/api.js
 import { ProfileGate } from './components/ProfileGate.js';
 import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
+import { LegalPage } from './components/LegalPage.js';
+import type { LegalDocId } from './lib/legalContent.js';
 import { filterForAudience } from './lib/maturity.js';
 import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
 import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
@@ -114,6 +116,7 @@ export function App() {
     };
   }, [authReady, isSignedIn, clerk, clerkGetToken]);
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
   const [settingsVersion, setSettingsVersion] = useState(0);
 
   // Subscribe to settings changes to refresh content languages
@@ -291,7 +294,7 @@ export function App() {
     if (media.id.includes('collection')) {
       try {
         const rawColId = media.id.replace('tmdb-collection-', '').replace('collection-', '');
-        const colRes = await fetchCollectionDetails(rawColId);
+        const colRes = await fetchCollectionDetails(rawColId, audience);
         if (colRes && colRes.parts && colRes.parts.length > 0) {
           targetMedia = colRes.parts[0];
         }
@@ -377,6 +380,16 @@ export function App() {
     );
   }
 
+  if (activeLegalDoc) {
+    return (
+      <LegalPage
+        activeDoc={activeLegalDoc}
+        onSelectDoc={setActiveLegalDoc}
+        onBack={() => setActiveLegalDoc(null)}
+      />
+    );
+  }
+
   return (
     <>
       <Layout
@@ -393,6 +406,7 @@ export function App() {
         audience={audience}
         onOpenProfileSelector={() => setShowProfileSelector(true)}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenLegal={setActiveLegalDoc}
         glassBackground={selectedCategory === 'movie' || selectedCategory === 'series' || !!selectedDetailsItem}
       >
         {selectedDetailsItem ? (

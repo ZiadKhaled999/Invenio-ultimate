@@ -36,6 +36,13 @@
       "when": 1795916000000,
       "tag": "0004_feedbacks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795916500000,
+      "tag": "0005_rls_and_fk_security",
+      "breakpoints": true
     }
   ]
 }

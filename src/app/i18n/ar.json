@@ -536,6 +536,11 @@
   "language.german": "الألمانية",
   "language.portuguese": "البرتغالية",
 
-  "footer.tagline": "© 2026 INVENIO • بث مباشر ومباشر",
-  "footer.brand": "إنفينيو"
+  "footer.tagline": "© 2026 INVENIO",
+  "footer.brand": "إنفينيو",
+  "footer.disclosure_body": "إنفينيو هو محرك بحث وفهرس بيانات تلقائي. لا يتم استضافة أو تخزين أي ملفات فيديو على خوادمنا.",
+  "footer.privacy": "سياسة الخصوصية",
+  "footer.terms_service": "شروط الخدمة",
+  "footer.terms_conditions": "الشروط والأحكام",
+  "footer.dmca": "DMCA"
 }

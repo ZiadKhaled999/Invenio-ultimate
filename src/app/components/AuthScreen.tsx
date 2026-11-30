@@ -21,6 +21,9 @@ import {
 } from '../lib/profiles.js';
 import { saveSettings } from '../lib/settings.js';
 import { MobilePWAInstallCard } from './MobilePWAInstallCard.js';
+import { LegalPage } from './LegalPage.js';
+import type { LegalDocId } from '../lib/legalContent.js';
+import { OfflineBanner } from './OfflineBanner.js';
 
 /* Error Boundary to prevent any blank screen crash */
 class AuthErrorBoundary extends Component<{ children: ReactNode; onReset: () => void }, { hasError: boolean; errorText: string }> {
@@ -77,9 +80,24 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const [view, setView] = useState<View>('landing');
   const [landingEmail, setLandingEmail] = useState('');
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
+
+  if (activeLegalDoc) {
+    return (
+      <div className="fixed inset-0 bg-[#000000] z-[99] overflow-y-auto antialiased">
+        <OfflineBanner />
+        <LegalPage
+          activeDoc={activeLegalDoc}
+          onSelectDoc={setActiveLegalDoc}
+          onBack={() => setActiveLegalDoc(null)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 bg-white z-[99] overflow-y-auto select-none font-['Plus_Jakarta_Sans',sans-serif] text-slate-900 antialiased">
+      <OfflineBanner />
       <style>{`
         .region-scroll::-webkit-scrollbar { width: 6px; }
         .region-scroll::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 8px; }
@@ -98,6 +116,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
                 setView('signup');
               }}
               onSignIn={() => setView('signin')}
+              onOpenLegal={setActiveLegalDoc}
             />
           )}
           {view === 'signup' && (
@@ -112,8 +131,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
           {view === 'signin' && (
             <SignInView
               key="signin"
+              initialEmail={landingEmail}
               onBack={() => setView('landing')}
               onSwitchToSignup={() => setView('signup')}
+              onOpenLegal={setActiveLegalDoc}
               onSuccess={onSuccess}
             />
           )}
@@ -484,7 +505,7 @@ function friendlySignInError(err: unknown): string {
     return 'This password has appeared in a known data breach. Please choose a different password.';
   }
 
-  // 7. Strategy mismatch (e.g. social login or password-less account)
+  // 7. Strategy mismatch (e.g. email code not enabled on account)
   if (
     codes.some(
       (c) =>
@@ -495,7 +516,7 @@ function friendlySignInError(err: unknown): string {
     rawBlob.includes('social login') ||
     rawBlob.includes('another method')
   ) {
-    return 'This account uses a different sign-in method. Try signing in with a verification code or reset password.';
+    return 'Email verification code sign-in is not currently enabled for this account. Please ensure email code authentication is active or create a new account.';
   }
 
   // 8. Session exists
@@ -519,12 +540,12 @@ function friendlySignInError(err: unknown): string {
     rawBlob.includes('code is incorrect') ||
     rawBlob.includes('incorrect code')
   ) {
-    return 'Incorrect verification code. Please check the code and try again.';
+    return 'Incorrect verification code. Please check the 6-digit code and try again.';
   }
 
   // 11. Code expired
   if (codes.some((c) => c.includes('code_expired')) || rawBlob.includes('expired')) {
-    return 'Verification code has expired. Please request a new code.';
+    return 'Verification code has expired. Please request a fresh code.';
   }
 
   // 12. Fallback
@@ -532,7 +553,7 @@ function friendlySignInError(err: unknown): string {
     return parsed.firstMessage;
   }
 
-  return 'Incorrect email or password. Please try again.';
+  return 'Could not sign in with that email address. Please verify the address or sign up.';
 }
 
 /* ---------------- Landing — Redesigned Netflix-style ---------------- */
@@ -542,11 +563,13 @@ function LandingView({
   onEmailChange,
   onGetStarted,
   onSignIn,
+  onOpenLegal,
 }: {
   initialEmail: string;
   onEmailChange: (v: string) => void;
   onGetStarted: (email: string) => void;
   onSignIn: () => void;
+  onOpenLegal: (doc: LegalDocId) => void;
 }) {
   const [email, setEmail] = useState(initialEmail);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -834,6 +857,45 @@ function LandingView({
           </article>
         </div>
       </section>
+
+      {/* Original large branding with subtle minimalist footer layer underneath */}
+      <footer className="relative z-10 w-full bg-[#000000] overflow-hidden pt-20 pb-20 sm:pb-24 mt-6">
+        <div className="absolute top-0 left-0 right-0 h-28 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none z-10" />
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[600px] h-[150px] bg-[#E50914]/5 rounded-full blur-[130px] pointer-events-none" />
+
+        <div className="w-full max-w-5xl mx-auto px-8 sm:px-16 md:px-24 flex items-center justify-center select-none pointer-events-none relative z-0 opacity-30 mix-blend-screen pt-4">
+          <img
+            src="/invenio-logo-CV1SI3oe.png"
+            alt="INVENIO"
+            className="w-full h-auto object-contain max-h-[12vh] sm:max-h-[18vh] filter brightness-110"
+          />
+        </div>
+
+        <div className="relative z-20 max-w-5xl mx-auto px-6 sm:px-16 md:px-24 mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-zinc-500">
+          <div className="space-y-1">
+            <p className="text-zinc-500 leading-relaxed max-w-md">
+              Invenio is an automated search index and metadata aggregator. No media files are hosted or stored.
+            </p>
+            <p className="text-[10px] tracking-[0.16em] uppercase text-zinc-600">
+              © 2026 INVENIO
+            </p>
+          </div>
+          <nav aria-label="Legal links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
+            <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-white transition-colors cursor-pointer py-1">
+              Privacy Policy
+            </button>
+            <button type="button" onClick={() => onOpenLegal('terms-of-service')} className="hover:text-white transition-colors cursor-pointer py-1">
+              Terms of Service
+            </button>
+            <button type="button" onClick={() => onOpenLegal('terms-and-conditions')} className="hover:text-white transition-colors cursor-pointer py-1">
+              Terms and Conditions
+            </button>
+            <button type="button" onClick={() => onOpenLegal('dmca')} className="hover:text-white transition-colors cursor-pointer py-1">
+              DMCA
+            </button>
+          </nav>
+        </div>
+      </footer>
 
       {/* Sticky Mobile PWA Install Card — Only visible on mobile devices */}
       <MobilePWAInstallCard />
@@ -2109,48 +2171,49 @@ function OtpBoxes({ code, setCode, disabled }: { code: string[]; setCode: (c: st
   );
 }
 
-/* ---------------- Sign in — exact light card ---------------- */
+/* ---------------- Sign in — passwordless email OTP ---------------- */
 
 function SignInView({
+  initialEmail = '',
   onBack,
   onSwitchToSignup,
+  onOpenLegal,
   onSuccess,
 }: {
+  initialEmail?: string;
   onBack: () => void;
   onSwitchToSignup: () => void;
+  onOpenLegal: (doc: LegalDocId) => void;
   onSuccess?: () => void;
 }) {
-  const { isLoaded: isSignInLoaded, signIn: legacySignIn, setActive: legacySignInActive } = useSignIn();
+  const { signIn: legacySignIn, setActive: legacySignInActive } = useSignIn();
   const clerk = useClerk();
   const signIn = legacySignIn || clerk.client?.signIn;
   const setActive = legacySignInActive || clerk.setActive;
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+
+  const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // States for unverified accounts hitting needs_first_factor
-  const [needsVerification, setNeedsVerification] = useState(false);
+  // Passwordless Email OTP verification state
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [code, setCode] = useState<string[]>(['', '', '', '', '', '']);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
-
-  // Password reset via Clerk's reset_password_email_code flow.
-  const [resetMode, setResetMode] = useState(false);
-  const [resetSent, setResetSent] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const codeString = code.join('');
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim();
-    if (!cleanEmail && !password) {
-      setError('Please enter your email address and password.');
-      return;
-    }
     if (!cleanEmail) {
       setError('Please enter your email address.');
       return;
@@ -2159,16 +2222,12 @@ function SignInView({
       setError('Please enter a valid email address.');
       return;
     }
-    if (!password) {
-      setError('Please enter your password.');
-      return;
-    }
+
     setLoading(true);
     setError(null);
-    setNeedsVerification(false);
     setInfoMessage(null);
 
-    // Fail closed: without Clerk there is no credential checker.
+    // Fail closed: without Clerk there is no credential/OTP issuer.
     if (!isClerkEnabled() || !signIn) {
       setError(AUTH_NOT_CONFIGURED_MESSAGE);
       setLoading(false);
@@ -2176,16 +2235,25 @@ function SignInView({
     }
 
     try {
-      const res = (await signIn.create({ identifier: cleanEmail, password })) as unknown as {
-        status?: string;
-        createdSessionId?: string;
+      const si = signIn as unknown as {
+        create: (opts: { identifier: string }) => Promise<{
+          status?: string;
+          createdSessionId?: string;
+          supportedFirstFactors?: Array<{
+            strategy: string;
+            emailAddressId?: string;
+            safeIdentifier?: string;
+          }>;
+        }>;
         supportedFirstFactors?: Array<{
           strategy: string;
           emailAddressId?: string;
-          phoneNumberId?: string;
           safeIdentifier?: string;
         }>;
+        prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
       };
+
+      const res = await si.create({ identifier: cleanEmail });
 
       const resolvedStatus =
         res?.status ||
@@ -2195,61 +2263,44 @@ function SignInView({
       const resolvedSessionId =
         res?.createdSessionId ||
         (signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
-        (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
-        clerk.session?.id;
+        (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId;
 
-      if (
-        (resolvedStatus === 'complete' || Boolean(resolvedSessionId)) &&
-        resolvedSessionId &&
-        setActive
-      ) {
+      if (resolvedStatus === 'complete' && resolvedSessionId && setActive) {
         await setActive({ session: resolvedSessionId });
         onSuccess?.();
-      } else if (resolvedStatus === 'needs_first_factor') {
-        // In Clerk, if an account was created but email was never verified with OTP,
-        // sign-in pauses at needs_first_factor.
-        setNeedsVerification(true);
-        setError('This account requires email verification before completing sign-in.');
-      } else if (
-        resolvedStatus === 'needs_second_factor' ||
-        resolvedStatus === 'needs_factor_two'
-      ) {
-        setError('Two-factor authentication is required for this account.');
-      } else {
-        setError('Could not complete sign-in. Please check your credentials.');
+        return;
       }
-    } catch (err: unknown) {
-      console.warn('Clerk sign-in failed:', err);
-      setError(friendlySignInError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const handleStartVerification = async () => {
-    if (!signIn) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const supported = signIn as unknown as {
-        supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }>;
-        prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
-      };
-      const emailFactor = supported.supportedFirstFactors?.find((f) => f.strategy === 'email_code');
-      if (emailFactor && typeof supported.prepareFirstFactor === 'function') {
-        await supported.prepareFirstFactor({
-          strategy: 'email_code',
-          emailAddressId: emailFactor.emailAddressId!,
-        });
-        setInfoMessage(`We sent a 6-digit confirmation code to ${email.trim()}.`);
-      } else {
-        setInfoMessage('Enter the 6-digit confirmation code sent to your email.');
+      const factors =
+        res?.supportedFirstFactors ||
+        si.supportedFirstFactors ||
+        (clerk.client?.signIn as unknown as { supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }> })?.supportedFirstFactors;
+
+      const emailFactor = factors?.find((f) => f.strategy === 'email_code' && Boolean(f.emailAddressId));
+
+      const prepareFn =
+        si.prepareFirstFactor ||
+        (clerk.client?.signIn as unknown as {
+          prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
+        })?.prepareFirstFactor;
+
+      if (!emailFactor?.emailAddressId || typeof prepareFn !== 'function') {
+        setError('Email verification code sign-in is not available for this account. Please ensure email code authentication is enabled or sign up.');
+        return;
       }
+
+      await prepareFn.call(si, {
+        strategy: 'email_code',
+        emailAddressId: emailFactor.emailAddressId,
+      });
+
+      setCode(['', '', '', '', '', '']);
       setVerifyingCode(true);
+      setResendCooldown(30);
+      setInfoMessage(`We sent a 6-digit one-time code to ${cleanEmail}.`);
     } catch (err: unknown) {
-      console.warn('Clerk prepare first factor failed:', err);
-      setVerifyingCode(true);
-      setInfoMessage('Enter the 6-digit confirmation code sent to your email.');
+      console.warn('Clerk passwordless sign-in failed:', err);
+      setError(friendlySignInError(err));
     } finally {
       setLoading(false);
     }
@@ -2261,7 +2312,11 @@ function SignInView({
       setError('Please enter the complete 6-digit verification code.');
       return;
     }
-    if (!signIn) return;
+    if (!isClerkEnabled() || !signIn) {
+      setError(AUTH_NOT_CONFIGURED_MESSAGE);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -2286,18 +2341,20 @@ function SignInView({
         (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
         clerk.session?.id;
 
-      if (
-        (resolvedStatus === 'complete' || Boolean(resolvedSessionId)) &&
-        resolvedSessionId &&
-        setActive
-      ) {
+      // Fail closed: require complete status + real session ID
+      if (resolvedStatus === 'complete' && resolvedSessionId && setActive) {
         await setActive({ session: resolvedSessionId });
         onSuccess?.();
+      } else if (
+        resolvedStatus === 'needs_second_factor' ||
+        resolvedStatus === 'needs_factor_two'
+      ) {
+        setError('Additional two-factor verification is required for this account.');
       } else {
-        setError('Verification could not be completed. Check the code and try again.');
+        setError('Verification could not be completed. Check the 6-digit code and try again.');
       }
     } catch (err: unknown) {
-      console.warn('Clerk attempt first factor failed:', err);
+      console.warn('Clerk OTP verification failed:', err);
       setError(friendlyVerificationError(err));
     } finally {
       setLoading(false);
@@ -2305,7 +2362,7 @@ function SignInView({
   };
 
   const handleResendFirstFactor = async () => {
-    if (!signIn || loading) return;
+    if (!signIn || loading || resendCooldown > 0) return;
     setLoading(true);
     setError(null);
     try {
@@ -2313,95 +2370,30 @@ function SignInView({
         supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }>;
         prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
       };
-      const emailFactor = supported.supportedFirstFactors?.find((f) => f.strategy === 'email_code');
-      if (emailFactor && typeof supported.prepareFirstFactor === 'function') {
-        await supported.prepareFirstFactor({
+      const factors =
+        supported.supportedFirstFactors ||
+        (clerk.client?.signIn as unknown as { supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }> })?.supportedFirstFactors;
+      const emailFactor = factors?.find((f) => f.strategy === 'email_code' && Boolean(f.emailAddressId));
+      const prepareFn =
+        supported.prepareFirstFactor ||
+        (clerk.client?.signIn as unknown as {
+          prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
+        })?.prepareFirstFactor;
+
+      if (emailFactor?.emailAddressId && typeof prepareFn === 'function') {
+        await prepareFn.call(supported, {
           strategy: 'email_code',
-          emailAddressId: emailFactor.emailAddressId!,
+          emailAddressId: emailFactor.emailAddressId,
         });
-        setInfoMessage('A fresh verification code has been sent.');
-      }
-    } catch (err: unknown) {
-      console.warn('Resend first factor failed:', err);
-      setError('Could not resend code. Please try again in a moment.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleStartReset = async () => {
-    const cleanEmail = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Enter your email address first so we can send a reset code.');
-      return;
-    }
-    if (!isClerkEnabled() || !signIn) {
-      setError(AUTH_NOT_CONFIGURED_MESSAGE);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setInfoMessage(null);
-    try {
-      const si = signIn as any;
-      await si.create({ identifier: cleanEmail });
-      const factor = si.supportedFirstFactors?.find(
-        (f: any) => f.strategy === 'reset_password_email_code'
-      );
-      if (!factor?.emailAddressId) {
-        setError('Password reset is not available for this account. Use another sign-in method.');
-        return;
-      }
-      await si.prepareFirstFactor({
-        strategy: 'reset_password_email_code',
-        emailAddressId: factor.emailAddressId,
-      });
-      setResetSent(true);
-      setInfoMessage(`We sent a 6-digit reset code to ${cleanEmail}.`);
-    } catch (err: unknown) {
-      console.warn('Clerk password reset start failed:', err);
-      setError(friendlySignInError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSubmitReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (codeString.length !== 6) {
-      setError('Please enter the complete 6-digit reset code.');
-      return;
-    }
-    if (newPassword.length < 8) {
-      setError('Your new password must be at least 8 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('The passwords do not match.');
-      return;
-    }
-    if (!signIn) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const si = signIn as any;
-      const res = await si.attemptFirstFactor({
-        strategy: 'reset_password_email_code',
-        code: codeString,
-        password: newPassword,
-      });
-      const sessionId = res?.createdSessionId || si.createdSessionId || clerk.session?.id;
-      if (sessionId && setActive) {
-        await setActive({ session: sessionId });
-        onSuccess?.();
+        setResendCooldown(30);
+        setCode(['', '', '', '', '', '']);
+        setInfoMessage(`A fresh 6-digit code was sent to ${email.trim()}.`);
       } else {
-        setError('Password was reset. Please sign in with your new password.');
-        setResetMode(false);
-        setResetSent(false);
+        setError('Session expired. Go back and re-enter your email to receive a fresh code.');
       }
     } catch (err: unknown) {
-      console.warn('Clerk password reset failed:', err);
-      setError(friendlySignInError(err));
+      console.warn('Resend OTP failed:', err);
+      setError('Could not resend verification code. Please try again in a moment.');
     } finally {
       setLoading(false);
     }
@@ -2412,95 +2404,14 @@ function SignInView({
       <MockHeader rightLabel="Sign Up" onRight={onSwitchToSignup} />
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:py-12 flex flex-col justify-center">
         <section className="flex flex-col space-y-6 max-w-xl mx-auto w-full">
-          {resetMode ? (
-            /* Forgot password — reset via email code */
+          {verifyingCode ? (
+            /* Step 2: 6-Digit Email OTP Verification */
             <div className="space-y-6">
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Account Recovery</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Reset your password</h1>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">One-Time Passcode</span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Enter your verification code</h1>
                 <p className="text-sm text-slate-500">
-                  {resetSent
-                    ? `Enter the 6-digit code sent to ${email.trim()} and choose a new password.`
-                    : `We'll send a 6-digit reset code to ${email.trim() || 'your email address'}.`}
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmitReset} className="space-y-4 pt-2">
-                {infoMessage && (
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
-                    <p className="text-xs font-medium text-emerald-800">{infoMessage}</p>
-                  </div>
-                )}
-
-                {!resetSent ? (
-                  <button
-                    type="button"
-                    onClick={handleStartReset}
-                    disabled={loading}
-                    className="w-full py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                    Send reset code
-                  </button>
-                ) : (
-                  <>
-                    <OtpBoxes code={code} setCode={setCode} disabled={loading} />
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700">New password</label>
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={newPassword}
-                        onChange={(e) => { setNewPassword(e.target.value); if (error) setError(null); }}
-                        placeholder="At least 8 characters"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700">Confirm new password</label>
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        value={confirmPassword}
-                        onChange={(e) => { setConfirmPassword(e.target.value); if (error) setError(null); }}
-                        placeholder="Repeat your new password"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={loading || codeString.length !== 6}
-                      className="w-full py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Reset password & sign in
-                    </button>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetMode(false);
-                    setResetSent(false);
-                    setNewPassword('');
-                    setConfirmPassword('');
-                    setCode(['', '', '', '', '', '']);
-                    setError(null);
-                    setInfoMessage(null);
-                  }}
-                  className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-                >
-                  ← Back to sign in
-                </button>
-              </form>
-            </div>
-          ) : verifyingCode ? (
-            /* First-factor email verification for unverified account */
-            <div className="space-y-6">
-              <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Verification Required</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Verify your email address</h1>
-                <p className="text-sm text-slate-500">
-                  Enter the 6-digit verification code to complete signing in with <span className="font-semibold text-slate-800">{email.trim()}</span>.
+                  Enter the 6-digit code sent to <span className="font-semibold text-slate-800">{email.trim()}</span> to sign in without a password.
                 </p>
               </div>
 
@@ -2510,16 +2421,22 @@ function SignInView({
                     <p className="text-xs font-medium text-emerald-800">{infoMessage}</p>
                   </div>
                 )}
+
                 <OtpBoxes code={code} setCode={setCode} disabled={loading} />
+
                 <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span>Didn&apos;t receive code?</span>
+                  <span>Didn&apos;t receive the code?</span>
                   <button
                     type="button"
-                    disabled={loading}
+                    disabled={loading || resendCooldown > 0}
                     onClick={handleResendFirstFactor}
-                    className="text-[#E50914] font-semibold hover:underline cursor-pointer"
+                    className={`font-semibold transition-colors ${
+                      resendCooldown > 0
+                        ? 'text-slate-400 cursor-not-allowed'
+                        : 'text-[#E50914] hover:underline cursor-pointer'
+                    }`}
                   >
-                    Resend code
+                    {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : 'Resend code'}
                   </button>
                 </div>
 
@@ -2528,86 +2445,50 @@ function SignInView({
                     type="button"
                     onClick={() => {
                       setVerifyingCode(false);
+                      setCode(['', '', '', '', '', '']);
                       setError(null);
+                      setInfoMessage(null);
                     }}
                     className="w-1/3 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm rounded-lg transition-all cursor-pointer"
                   >
-                    Back
+                    Change email
                   </button>
                   <button
                     type="submit"
                     disabled={codeString.length !== 6 || loading}
                     className="w-2/3 py-3 bg-[#E50914] hover:bg-[#C11119] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                   >
-                    {loading && <Loader2 className="w-4 h-4 animate-spin" />} Verify & Sign In
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {loading ? 'Verifying…' : 'Verify & Sign In'}
                   </button>
                 </div>
-
               </form>
             </div>
           ) : (
-            /* Strict Email & Password Sign-in */
+            /* Step 1: Passwordless Email Address Entry */
             <>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Welcome back • Sign In</span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Sign in to your account</h1>
-                <p className="text-sm text-slate-500">Pick up right where you left off.</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Passwordless Sign In</span>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Sign in with your email</h1>
+                <p className="text-sm text-slate-500">
+                  No password needed. Enter your email address and we&apos;ll send a 6-digit one-time verification code to your inbox.
+                </p>
               </div>
               <form onSubmit={submit} className="space-y-4 pt-2">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700">Email address</label>
                   <input
                     type="email"
+                    autoComplete="email"
+                    autoFocus
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       if (error) setError(null);
-                      if (needsVerification) setNeedsVerification(false);
                     }}
                     placeholder="you@example.com"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">Password</label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        if (error) setError(null);
-                        if (needsVerification) setNeedsVerification(false);
-                      }}
-                      placeholder="Your password"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
-                    >
-                      {showPassword ? 'Hide' : 'Show'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex justify-end -mt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setResetMode(true);
-                      setResetSent(false);
-                      setCode(['', '', '', '', '', '']);
-                      setNewPassword('');
-                      setConfirmPassword('');
-                      setInfoMessage(null);
-                      setError(null);
-                    }}
-                    className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
-                  >
-                    Forgot your password?
-                  </button>
                 </div>
 
                 <button
@@ -2616,27 +2497,8 @@ function SignInView({
                   className="w-full mt-2 py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {loading ? 'Signing in…' : 'Sign In'}
+                  {loading ? 'Sending code…' : 'Send verification code'}
                 </button>
-
-                {needsVerification && (
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={handleStartVerification}
-                      className="w-full sm:w-auto px-4 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-semibold rounded-lg transition-all cursor-pointer shadow-sm"
-                    >
-                      Verify email with code
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onSwitchToSignup}
-                      className="w-full sm:w-auto px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg transition-all cursor-pointer"
-                    >
-                      Go to Sign Up
-                    </button>
-                  </div>
-                )}
               </form>
             </>
           )}
@@ -2644,6 +2506,21 @@ function SignInView({
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <button onClick={onBack} className="font-semibold hover:text-slate-900 cursor-pointer">← Back</button>
             <span>New here? <button onClick={onSwitchToSignup} className="font-semibold text-[#E50914] hover:underline cursor-pointer">Sign up now</button></span>
+          </div>
+
+          <div className="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 text-[11px] text-slate-400">
+            <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-slate-700 underline underline-offset-2 cursor-pointer">
+              Privacy Policy
+            </button>
+            <button type="button" onClick={() => onOpenLegal('terms-of-service')} className="hover:text-slate-700 underline underline-offset-2 cursor-pointer">
+              Terms of Service
+            </button>
+            <button type="button" onClick={() => onOpenLegal('terms-and-conditions')} className="hover:text-slate-700 underline underline-offset-2 cursor-pointer">
+              Terms &amp; Conditions
+            </button>
+            <button type="button" onClick={() => onOpenLegal('dmca')} className="hover:text-slate-700 underline underline-offset-2 cursor-pointer">
+              DMCA
+            </button>
           </div>
         </section>
       </main>

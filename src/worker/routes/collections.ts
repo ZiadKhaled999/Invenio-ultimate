@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { cachedResponse } from '../lib/cache.js';
-import type { MovieCollection, MediaItem } from '../../shared/types.js';
+import { filterForAudience } from '../lib/maturity.js';
+import type { MovieCollection, MediaItem, MaturityAudience } from '../../shared/types.js';
 import { TOP_MOVIE_COLLECTIONS } from '../../app/lib/collections.js';
 
 const TOP_COLLECTION_IDS = [
@@ -161,6 +162,9 @@ export function registerCollectionsRoute(app: Express): void {
     try {
       const reqUrl = req.originalUrl || req.url;
       const countryIso = ((req.query.countryIso as string) || '').toUpperCase();
+      const audience: MaturityAudience =
+        req.query.audience === 'kids' || req.query.kids === '1' ? 'kids' : 'mature';
+
       const response = await cachedResponse(reqUrl, 600, async () => {
         const collections: MovieCollection[] = [];
         
@@ -170,7 +174,14 @@ export function registerCollectionsRoute(app: Express): void {
         );
 
         for (const col of fetched) {
-          if (col && col.parts.length > 0) collections.push(col);
+          if (!col || col.parts.length === 0) continue;
+          if (audience === 'kids') {
+            const safeParts = filterForAudience(col.parts, 'kids');
+            if (safeParts.length === 0) continue;
+            collections.push({ ...col, parts: safeParts, partsCount: safeParts.length });
+          } else {
+            collections.push(col);
+          }
         }
 
         // Prefer collections whose films originate from the user's region.
@@ -202,12 +213,21 @@ export function registerCollectionsRoute(app: Express): void {
     try {
       const rawId = req.params.id.replace('tmdb-collection-', '');
       const collectionId = parseInt(rawId, 10);
+      const audience: MaturityAudience =
+        req.query.audience === 'kids' || req.query.kids === '1' ? 'kids' : 'mature';
       if (isNaN(collectionId)) {
         return res.status(400).json({ error: 'Invalid collection id' });
       }
 
       const collection = await fetchTMDBCollection(collectionId);
       if (collection) {
+        if (audience === 'kids') {
+          const safeParts = filterForAudience(collection.parts, 'kids');
+          if (safeParts.length === 0) {
+            return res.status(404).json({ error: 'Collection unavailable for kids profile' });
+          }
+          return res.json({ ...collection, parts: safeParts, partsCount: safeParts.length });
+        }
         return res.json(collection);
       }
       res.status(404).json({ error: 'Collection not found' });
