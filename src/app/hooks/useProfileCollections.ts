@@ -11,6 +11,8 @@ import {
   removeItemFromList,
   getListItems,
   getAllLists,
+  toggleWatchlistRemote,
+  saveProfileSettingsRemote,
   type Profile,
   type ProfileData,
   type ProfileSettings,
@@ -53,6 +55,7 @@ export function useProfileCollections(profileId: string | null | undefined) {
         ...fresh,
         watchlist: exists ? fresh.watchlist.filter((i) => i.id !== item.id) : [item, ...fresh.watchlist],
       });
+      void toggleWatchlistRemote(profileId, item);
     },
     [persist, profileId]
   );
@@ -62,6 +65,7 @@ export function useProfileCollections(profileId: string | null | undefined) {
       if (!profileId) return;
       const fresh = getProfileData(profileId);
       persist({ ...fresh, settings: { ...fresh.settings, ...patch } });
+      void saveProfileSettingsRemote(profileId, patch);
     },
     [persist, profileId]
   );
@@ -71,6 +75,7 @@ export function useProfileCollections(profileId: string | null | undefined) {
       if (!profileId) return;
       const fresh = getProfileData(profileId);
       persist({ ...fresh, watchlist: fresh.watchlist.filter((i) => i.id !== id) });
+      void toggleWatchlistRemote(profileId, { id, provider: 'tmdb', title: '', type: 'movie' });
     },
     [persist, profileId]
   );

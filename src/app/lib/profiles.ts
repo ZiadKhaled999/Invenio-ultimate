@@ -617,10 +617,146 @@ export function saveProfileData(profileId: string, data: ProfileData): void {
   scheduleCloudSync();
 }
 
+export async function saveProfileRemote(profile: Profile, settings?: ProfileSettings): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/profiles/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profile, settings }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteProfileRemote(profileId: string): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/profiles/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function saveProfileSettingsRemote(profileId: string, settings: Partial<ProfileSettings>): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/profiles/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, settings }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleWatchlistRemote(profileId: string, media: MediaItem): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/watchlist/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, media: slimMedia(media) }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function createListRemote(profileId: string, list: MediaList): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/lists/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, id: list.id, name: list.name }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function renameListRemote(profileId: string, listId: string, name: string): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/lists/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, listId, name }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteListRemote(profileId: string, listId: string): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/lists/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, listId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function addListItemRemote(profileId: string, listId: string, media: MediaItem, position = 0): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/lists/item/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, listId, media: slimMedia(media), position }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function removeListItemRemote(profileId: string, listId: string, mediaId: string): Promise<boolean> {
+  try {
+    const token = await getCloudToken();
+    if (!token) return false;
+    const res = await fetch('/api/lists/item/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profileId, listId, mediaId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function updateProfileSettings(profileId: string, patch: Partial<ProfileSettings>): ProfileSettings {
   const current = getProfileData(profileId);
   const settings = { ...current.settings, ...patch };
   saveProfileData(profileId, { ...current, settings });
+  void saveProfileSettingsRemote(profileId, patch);
   return settings;
 }
 
@@ -641,6 +777,7 @@ export function toggleWatchlistItem(profileId: string, item: MediaItem): MediaIt
   const data = getProfileData(profileId);
   const watchlist = toggleInList(data.watchlist, item);
   saveProfileData(profileId, { ...data, watchlist });
+  void toggleWatchlistRemote(profileId, item);
   return watchlist;
 }
 
@@ -654,6 +791,7 @@ export function createList(profileId: string, name: string): MediaList {
     createdAt: Date.now(),
   };
   saveProfileData(profileId, { ...data, lists: [...data.lists, newList] });
+  void createListRemote(profileId, newList);
   return newList;
 }
 
@@ -661,6 +799,7 @@ export function deleteList(profileId: string, listId: string): MediaList[] {
   const data = getProfileData(profileId);
   const lists = data.lists.filter((l) => l.id !== listId);
   saveProfileData(profileId, { ...data, lists });
+  void deleteListRemote(profileId, listId);
   return lists;
 }
 
@@ -668,6 +807,7 @@ export function renameList(profileId: string, listId: string, name: string): Med
   const data = getProfileData(profileId);
   const lists = data.lists.map((l) => (l.id === listId ? { ...l, name } : l));
   saveProfileData(profileId, { ...data, lists });
+  void renameListRemote(profileId, listId, name);
   return lists;
 }
 
@@ -696,6 +836,9 @@ export function addItemToList(profileId: string, listId: string, item: MediaItem
     return { ...l, itemIds, items };
   });
   saveProfileData(profileId, { ...data, lists });
+  if (snapshot) {
+    void addListItemRemote(profileId, listId, snapshot);
+  }
   return lists;
 }
 
@@ -711,6 +854,7 @@ export function removeItemFromList(profileId: string, listId: string, itemId: st
       : l
   );
   saveProfileData(profileId, { ...data, lists });
+  void removeListItemRemote(profileId, listId, itemId);
   return lists;
 }
 

@@ -8,6 +8,8 @@ import {
   nextProfileId,
   saveProfiles,
   subscribeToProfiles,
+  saveProfileRemote,
+  deleteProfileRemote,
   type Profile,
 } from '../lib/profiles.js';
 import { ProfileCustomizationScreen } from './ProfileCustomizationScreen.js';
@@ -135,6 +137,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
     const current = getProfiles();
     const next = current.filter((p) => p.id !== id);
     commit(next);
+    void deleteProfileRemote(id);
     if (activeProfile?.id === id && next.length > 0) {
       onSelectProfile(next[0]);
     }
@@ -194,6 +197,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
       avatar: AVATARS[current.length % AVATARS.length],
     };
     setProfiles(saveProfiles([...current, profile]));
+    void saveProfileRemote(profile);
     setIsManageMode(true);
     // Drop straight into the editor so the new profile gets a mascot and PIN.
     setCustomizingProfile(profile);
@@ -211,6 +215,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
         ? current.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
         : [...current, updatedProfile]
     );
+    void saveProfileRemote(updatedProfile);
     setCustomizingProfile(null);
   };
 

@@ -698,6 +698,385 @@ export function registerDataRoute(app: Express): void {
     }
   });
 
+  // ---- server-authoritative granular routes ----
+
+  // Profile save (create or update)
+  app.post('/api/profiles/save', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const p = body.profile;
+      const cleanProfileId = boundedStr(p?.id);
+      if (!cleanProfileId) return res.status(400).json({ error: 'Valid profile id is required' });
+
+      const cleanName = optBoundedStr(p?.name, 80) || 'Profile';
+      const safeAvatar = optBoundedAvatar(p?.avatar);
+      const tasteFavorites = Array.isArray(p?.tasteFavorites)
+        ? p.tasteFavorites.slice(0, 50).map((x: unknown) => String(x).slice(0, MAX_ID_LEN)).filter(Boolean)
+        : undefined;
+
+      await withUserDb(userId, async (db) => {
+        await db.insert(users).values({ id: userId }).onConflictDoNothing();
+
+        await db.insert(profiles).values({
+          id: cleanProfileId,
+          userId,
+          name: cleanName,
+          avatar: safeAvatar,
+          avatarConfig: p?.avatarConfig ?? null,
+          tasteFavorites: tasteFavorites ?? null,
+          isKids: !!p?.isKids,
+          pinHash: optBoundedStr(p?.pinHash, 256) ?? null,
+        }).onConflictDoUpdate({
+          target: [profiles.userId, profiles.id],
+          set: {
+            name: cleanName,
+            avatar: safeAvatar,
+            avatarConfig: p?.avatarConfig ?? null,
+            ...(tasteFavorites !== undefined ? { tasteFavorites } : {}),
+            isKids: !!p?.isKids,
+            pinHash: optBoundedStr(p?.pinHash, 256) ?? null,
+            updatedAt: new Date(),
+          },
+        });
+
+        const s = body.settings as ProfileSettings | undefined;
+        if (s && typeof s === 'object') {
+          await db.insert(profileSettings).values({
+            userId,
+            profileId: cleanProfileId,
+            autoplay: s.autoplay ?? true,
+            autoplayNext: s.autoplayNext ?? true,
+            matureAudio: s.matureAudio ?? false,
+            language: optBoundedStr(s.language, 64) ?? 'English',
+            subtitles: s.subtitles ?? false,
+          }).onConflictDoUpdate({
+            target: [profileSettings.userId, profileSettings.profileId],
+            set: {
+              autoplay: s.autoplay ?? true,
+              autoplayNext: s.autoplayNext ?? true,
+              matureAudio: s.matureAudio ?? false,
+              language: optBoundedStr(s.language, 64) ?? 'English',
+              subtitles: s.subtitles ?? false,
+              updatedAt: new Date(),
+            },
+          });
+        }
+      });
+
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/profiles/save failed:', err);
+      return res.status(500).json({ error: 'Failed to save profile' });
+    }
+  });
+
+  // Profile delete
+  app.post('/api/profiles/delete', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      if (!profileId) return res.status(400).json({ error: 'profileId is required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        const owned = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.userId, userId));
+        if (owned.length <= 1) {
+          return 400 as const;
+        }
+        if (!owned.some((p) => p.id === profileId)) {
+          return 404 as const;
+        }
+
+        await db.delete(profiles).where(and(eq(profiles.userId, userId), eq(profiles.id, profileId)));
+
+        await db.update(users)
+          .set({ activeProfileId: null, updatedAt: new Date() })
+          .where(and(eq(users.id, userId), eq(users.activeProfileId, profileId)));
+
+        return 200 as const;
+      });
+
+      if (status === 400) return res.status(400).json({ error: 'Cannot delete only profile' });
+      if (status === 404) return res.status(404).json({ error: 'Profile not found' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/profiles/delete failed:', err);
+      return res.status(500).json({ error: 'Failed to delete profile' });
+    }
+  });
+
+  // Profile settings update
+  app.post('/api/profiles/settings', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const s = body.settings as Partial<ProfileSettings> | undefined;
+      if (!profileId || !s || typeof s !== 'object') {
+        return res.status(400).json({ error: 'profileId and settings required' });
+      }
+
+      const status = await withUserDb(userId, async (db) => {
+        if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
+
+        await db.insert(profileSettings).values({
+          userId,
+          profileId,
+          autoplay: s.autoplay ?? true,
+          autoplayNext: s.autoplayNext ?? true,
+          matureAudio: s.matureAudio ?? false,
+          language: optBoundedStr(s.language, 64) ?? 'English',
+          subtitles: s.subtitles ?? false,
+        }).onConflictDoUpdate({
+          target: [profileSettings.userId, profileSettings.profileId],
+          set: {
+            ...(s.autoplay !== undefined ? { autoplay: s.autoplay } : {}),
+            ...(s.autoplayNext !== undefined ? { autoplayNext: s.autoplayNext } : {}),
+            ...(s.matureAudio !== undefined ? { matureAudio: s.matureAudio } : {}),
+            ...(s.language !== undefined ? { language: optBoundedStr(s.language, 64) ?? 'English' } : {}),
+            ...(s.subtitles !== undefined ? { subtitles: s.subtitles } : {}),
+            updatedAt: new Date(),
+          },
+        });
+
+        return 200 as const;
+      });
+
+      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/profiles/settings failed:', err);
+      return res.status(500).json({ error: 'Failed to save profile settings' });
+    }
+  });
+
+  // Watchlist toggle
+  app.post('/api/watchlist/toggle', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const mediaId = boundedStr(body.media?.id);
+      if (!profileId || !mediaId) return res.status(400).json({ error: 'profileId and media.id required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
+
+        const existing = await db.select({ mediaId: watchlistItems.mediaId })
+          .from(watchlistItems)
+          .where(and(
+            eq(watchlistItems.userId, userId),
+            eq(watchlistItems.profileId, profileId),
+            eq(watchlistItems.mediaId, mediaId),
+          ))
+          .then((r) => r[0]);
+
+        if (existing) {
+          await db.delete(watchlistItems).where(and(
+            eq(watchlistItems.userId, userId),
+            eq(watchlistItems.profileId, profileId),
+            eq(watchlistItems.mediaId, mediaId),
+          ));
+          return { status: 200 as const, inWatchlist: false };
+        } else {
+          const media = slimMedia(body.media);
+          await db.insert(watchlistItems).values({
+            userId,
+            profileId,
+            mediaId,
+            media,
+            addedAt: nowMs(),
+          });
+          return { status: 200 as const, inWatchlist: true };
+        }
+      });
+
+      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      return res.json({ ok: true, inWatchlist: status.inWatchlist });
+    } catch (err) {
+      console.error('[data] POST /api/watchlist/toggle failed:', err);
+      return res.status(500).json({ error: 'Failed to toggle watchlist item' });
+    }
+  });
+
+  // Media list create
+  app.post('/api/lists/create', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listName = optBoundedStr(body.name, 120) || 'Untitled list';
+      const listId = boundedStr(body.id) || `list_${nowMs()}_${Math.random().toString(36).substring(2, 9)}`;
+      if (!profileId) return res.status(400).json({ error: 'profileId required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
+
+        await db.insert(mediaLists).values({
+          id: listId,
+          userId,
+          profileId,
+          name: listName,
+          createdAt: nowMs(),
+        }).onConflictDoNothing();
+
+        return 200 as const;
+      });
+
+      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      return res.json({ ok: true, listId });
+    } catch (err) {
+      console.error('[data] POST /api/lists/create failed:', err);
+      return res.status(500).json({ error: 'Failed to create list' });
+    }
+  });
+
+  // Media list rename
+  app.post('/api/lists/rename', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listId = boundedStr(body.listId);
+      const name = optBoundedStr(body.name, 120);
+      if (!profileId || !listId || !name) return res.status(400).json({ error: 'profileId, listId and name required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
+
+        const updated = await db.update(mediaLists)
+          .set({ name })
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .returning({ id: mediaLists.id });
+
+        return updated.length > 0 ? 200 as const : 404 as const;
+      });
+
+      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      if (status === 404) return res.status(404).json({ error: 'List not found' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/lists/rename failed:', err);
+      return res.status(500).json({ error: 'Failed to rename list' });
+    }
+  });
+
+  // Media list delete
+  app.post('/api/lists/delete', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listId = boundedStr(body.listId);
+      if (!profileId || !listId) return res.status(400).json({ error: 'profileId and listId required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
+
+        await db.delete(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)));
+
+        return 200 as const;
+      });
+
+      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/lists/delete failed:', err);
+      return res.status(500).json({ error: 'Failed to delete list' });
+    }
+  });
+
+  // Media list item add
+  app.post('/api/lists/item/add', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listId = boundedStr(body.listId);
+      const mediaId = boundedStr(body.media?.id);
+      if (!profileId || !listId || !mediaId) return res.status(400).json({ error: 'profileId, listId and media.id required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        const listRow = await db.select({ id: mediaLists.id })
+          .from(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .then((r) => r[0]);
+        if (!listRow) return 404 as const;
+
+        const media = slimMedia(body.media);
+        await db.insert(mediaListItems).values({
+          listId,
+          mediaId,
+          position: toInt(body.position, 0),
+          media,
+          addedAt: nowMs(),
+        }).onConflictDoUpdate({
+          target: [mediaListItems.listId, mediaListItems.mediaId],
+          set: { media, position: toInt(body.position, 0) },
+        });
+
+        return 200 as const;
+      });
+
+      if (status === 404) return res.status(404).json({ error: 'List not found or not owned' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/lists/item/add failed:', err);
+      return res.status(500).json({ error: 'Failed to add item to list' });
+    }
+  });
+
+  // Media list item remove
+  app.post('/api/lists/item/remove', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listId = boundedStr(body.listId);
+      const mediaId = boundedStr(body.mediaId);
+      if (!profileId || !listId || !mediaId) return res.status(400).json({ error: 'profileId, listId and mediaId required' });
+
+      const status = await withUserDb(userId, async (db) => {
+        const listRow = await db.select({ id: mediaLists.id })
+          .from(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .then((r) => r[0]);
+        if (!listRow) return 404 as const;
+
+        await db.delete(mediaListItems)
+          .where(and(eq(mediaListItems.listId, listId), eq(mediaListItems.mediaId, mediaId)));
+
+        return 200 as const;
+      });
+
+      if (status === 404) return res.status(404).json({ error: 'List not found or not owned' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[data] POST /api/lists/item/remove failed:', err);
+      return res.status(500).json({ error: 'Failed to remove item from list' });
+    }
+  });
+
   // ---- analytics: session start or attach user/profile (authenticated + RLS) ----
   app.post('/api/analytics/session', async (req: Request, res: Response) => {
     try {
