@@ -2192,6 +2192,9 @@ function SignInView({
   const setActive = legacySignInActive || clerk.setActive;
 
   const [email, setEmail] = useState(initialEmail);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordFallback, setPasswordFallback] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -2235,7 +2238,7 @@ function SignInView({
     }
 
     try {
-      const si = signIn as unknown as {
+      const si = (clerk.client?.signIn || signIn) as unknown as {
         create: (opts: { identifier: string }) => Promise<{
           status?: string;
           createdSessionId?: string;
@@ -2244,26 +2247,66 @@ function SignInView({
             emailAddressId?: string;
             safeIdentifier?: string;
           }>;
+          prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
+          attemptFirstFactor?: (opts: { strategy: string; password?: string; code?: string }) => Promise<{
+            status?: string;
+            createdSessionId?: string;
+          }>;
         }>;
         supportedFirstFactors?: Array<{
           strategy: string;
           emailAddressId?: string;
           safeIdentifier?: string;
         }>;
+        status?: string;
+        createdSessionId?: string;
         prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
+        attemptFirstFactor?: (opts: { strategy: string; password?: string; code?: string }) => Promise<{
+          status?: string;
+          createdSessionId?: string;
+        }>;
       };
 
+      // If Clerk Dashboard only allows password and user already entered it in fallback mode
+      if (passwordFallback) {
+        if (!password) {
+          setError('Please enter your password.');
+          return;
+        }
+        await si.create({ identifier: cleanEmail });
+        const attemptTarget = (clerk.client?.signIn || si) as typeof si;
+        const pwRes = await attemptTarget.attemptFirstFactor?.({
+          strategy: 'password',
+          password,
+        });
+        const pwStatus =
+          pwRes?.status ||
+          (clerk.client?.signIn as unknown as { status?: string })?.status;
+        const pwSessionId =
+          pwRes?.createdSessionId ||
+          (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId;
+
+        if (pwStatus === 'complete' && pwSessionId && setActive) {
+          await setActive({ session: pwSessionId });
+          onSuccess?.();
+          return;
+        }
+        setError('Sign-in could not be completed. Please check your password and try again.');
+        return;
+      }
+
       const res = await si.create({ identifier: cleanEmail });
+      const liveSignIn = (clerk.client?.signIn || res || si) as typeof si;
 
       const resolvedStatus =
         res?.status ||
-        (signIn as unknown as { status?: string })?.status ||
-        (clerk.client?.signIn as unknown as { status?: string })?.status;
+        liveSignIn?.status ||
+        (signIn as unknown as { status?: string })?.status;
 
       const resolvedSessionId =
         res?.createdSessionId ||
-        (signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
-        (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId;
+        (liveSignIn as unknown as { createdSessionId?: string })?.createdSessionId ||
+        (signIn as unknown as { createdSessionId?: string })?.createdSessionId;
 
       if (resolvedStatus === 'complete' && resolvedSessionId && setActive) {
         await setActive({ session: resolvedSessionId });
@@ -2273,23 +2316,37 @@ function SignInView({
 
       const factors =
         res?.supportedFirstFactors ||
-        si.supportedFirstFactors ||
-        (clerk.client?.signIn as unknown as { supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }> })?.supportedFirstFactors;
+        (liveSignIn as unknown as { supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }> })?.supportedFirstFactors ||
+        si.supportedFirstFactors;
 
       const emailFactor = factors?.find((f) => f.strategy === 'email_code' && Boolean(f.emailAddressId));
 
-      const prepareFn =
-        si.prepareFirstFactor ||
-        (clerk.client?.signIn as unknown as {
-          prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
-        })?.prepareFirstFactor;
+      if (!emailFactor?.emailAddressId) {
+        const supportsPassword = Boolean(factors?.some((f) => f.strategy === 'password'));
+        if (supportsPassword) {
+          setPasswordFallback(true);
+          setInfoMessage(
+            'Email OTP sign-in is currently disabled in your Clerk Dashboard (only password sign-in is active). Enter your password below, or enable "Sign-in with email verification code" in Clerk.'
+          );
+          return;
+        }
+        setError('Email verification code sign-in is not enabled on this Clerk instance. Enable "Sign-in with email verification code" in Clerk Dashboard or sign up.');
+        return;
+      }
 
-      if (!emailFactor?.emailAddressId || typeof prepareFn !== 'function') {
+      const prepareOwner =
+        typeof res?.prepareFirstFactor === 'function'
+          ? res
+          : typeof liveSignIn?.prepareFirstFactor === 'function'
+            ? liveSignIn
+            : si;
+
+      if (typeof prepareOwner.prepareFirstFactor !== 'function') {
         setError('Email verification code sign-in is not available for this account. Please ensure email code authentication is enabled or sign up.');
         return;
       }
 
-      await prepareFn.call(si, {
+      await prepareOwner.prepareFirstFactor({
         strategy: 'email_code',
         emailAddressId: emailFactor.emailAddressId,
       });
@@ -2320,7 +2377,7 @@ function SignInView({
     setLoading(true);
     setError(null);
     try {
-      const si = signIn as unknown as {
+      const si = (clerk.client?.signIn || signIn) as unknown as {
         attemptFirstFactor: (opts: { strategy: string; code: string }) => Promise<{
           status?: string;
           createdSessionId?: string;
@@ -2332,13 +2389,13 @@ function SignInView({
       });
       const resolvedStatus =
         res?.status ||
-        (signIn as unknown as { status?: string })?.status ||
-        (clerk.client?.signIn as unknown as { status?: string })?.status;
+        (clerk.client?.signIn as unknown as { status?: string })?.status ||
+        (signIn as unknown as { status?: string })?.status;
 
       const resolvedSessionId =
         res?.createdSessionId ||
-        (signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
         (clerk.client?.signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
+        (signIn as unknown as { createdSessionId?: string })?.createdSessionId ||
         clerk.session?.id;
 
       // Fail closed: require complete status + real session ID
@@ -2366,22 +2423,17 @@ function SignInView({
     setLoading(true);
     setError(null);
     try {
-      const supported = signIn as unknown as {
+      const supported = (clerk.client?.signIn || signIn) as unknown as {
         supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }>;
         prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
       };
       const factors =
         supported.supportedFirstFactors ||
-        (clerk.client?.signIn as unknown as { supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }> })?.supportedFirstFactors;
+        (signIn as unknown as { supportedFirstFactors?: Array<{ strategy: string; emailAddressId?: string }> })?.supportedFirstFactors;
       const emailFactor = factors?.find((f) => f.strategy === 'email_code' && Boolean(f.emailAddressId));
-      const prepareFn =
-        supported.prepareFirstFactor ||
-        (clerk.client?.signIn as unknown as {
-          prepareFirstFactor?: (opts: { strategy: string; emailAddressId: string }) => Promise<unknown>;
-        })?.prepareFirstFactor;
 
-      if (emailFactor?.emailAddressId && typeof prepareFn === 'function') {
-        await prepareFn.call(supported, {
+      if (emailFactor?.emailAddressId && typeof supported.prepareFirstFactor === 'function') {
+        await supported.prepareFirstFactor({
           strategy: 'email_code',
           emailAddressId: emailFactor.emailAddressId,
         });
@@ -2465,16 +2517,26 @@ function SignInView({
               </form>
             </div>
           ) : (
-            /* Step 1: Passwordless Email Address Entry */
+            /* Step 1: Passwordless Email Address Entry (with automatic password fallback if Clerk OTP isn't enabled) */
             <>
               <div className="space-y-2 text-center sm:text-left">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">Passwordless Sign In</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E50914]">
+                  {passwordFallback ? 'Account Sign In' : 'Passwordless Sign In'}
+                </span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Sign in with your email</h1>
                 <p className="text-sm text-slate-500">
-                  No password needed. Enter your email address and we&apos;ll send a 6-digit one-time verification code to your inbox.
+                  {passwordFallback
+                    ? 'Enter your account password below to continue.'
+                    : 'No password needed. Enter your email address and we\u2019ll send a 6-digit one-time verification code to your inbox.'}
                 </p>
               </div>
               <form onSubmit={submit} className="space-y-4 pt-2">
+                {infoMessage && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                    <p className="text-xs font-medium text-amber-900 leading-relaxed">{infoMessage}</p>
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700">Email address</label>
                   <input
@@ -2484,6 +2546,11 @@ function SignInView({
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
+                      if (passwordFallback) {
+                        setPasswordFallback(false);
+                        setPassword('');
+                        setInfoMessage(null);
+                      }
                       if (error) setError(null);
                     }}
                     placeholder="you@example.com"
@@ -2491,13 +2558,61 @@ function SignInView({
                   />
                 </div>
 
+                {passwordFallback && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-slate-700">Password</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPasswordFallback(false);
+                          setPassword('');
+                          setInfoMessage(null);
+                          setError(null);
+                        }}
+                        className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
+                      >
+                        Try OTP instead
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        autoFocus
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        placeholder="Enter your password"
+                        className="w-full px-3.5 py-2.5 pr-10 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E50914]/20 focus:border-[#E50914] transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={loading}
                   className="w-full mt-2 py-3 bg-[#E50914] hover:bg-[#C11119] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {loading ? 'Sending code…' : 'Send verification code'}
+                  {loading
+                    ? passwordFallback
+                      ? 'Signing in…'
+                      : 'Sending code…'
+                    : passwordFallback
+                      ? 'Sign In'
+                      : 'Send verification code'}
                 </button>
               </form>
             </>
