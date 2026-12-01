@@ -3,10 +3,10 @@ import { withUserDb, type DbTx } from '../../db/client.js';
 import { getAuthUserId, mintSessionEndToken, verifySessionEndToken } from '../lib/auth.js';
 import {
   users, profiles, profileSettings, watchlistItems,
-  continueWatching, mediaLists, mediaListItems, sessions, screenEvents, activityEvents,
+  continueWatching, mediaLists, mediaListItems, listRemixes, sessions, screenEvents, activityEvents,
   ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings, notes, feedbacks,
 } from '../../db/schema.js';
-import { eq, and, lt, inArray, notInArray } from 'drizzle-orm';
+import { eq, and, asc, lt, inArray, notInArray, sql } from 'drizzle-orm';
 import type { Profile, ProfileData, ProfileSettings, MediaList } from '../../app/lib/profiles.js';
 
 async function readBody(req: any): Promise<any> {
@@ -150,6 +150,70 @@ function slimMedia(m: any): any {
   return slim;
 }
 
+function generateShareSlug(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = new Uint8Array(7);
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
+async function allocateUniqueShareSlug(tx: DbTx): Promise<string> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = generateShareSlug();
+    const existing = await tx
+      .select({ id: mediaLists.id })
+      .from(mediaLists)
+      .where(eq(mediaLists.shareSlug, candidate))
+      .then((r) => r[0]);
+    if (!existing) return candidate;
+  }
+  return `${generateShareSlug()}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+function serializeMediaList(
+  row: typeof mediaLists.$inferSelect,
+  itemsRows: (typeof mediaListItems.$inferSelect)[],
+  viewerProfileId?: string | null,
+): MediaList {
+  const sorted = [...itemsRows].sort((a, b) => a.position - b.position);
+  const isAuthorViewing = Boolean(viewerProfileId && row.profileId && row.profileId === viewerProfileId);
+  return {
+    id: row.id,
+    name: row.name,
+    itemIds: sorted.map((i) => i.mediaId),
+    items: sorted.map((i) => i.media as any),
+    createdAt: Number(row.createdAt),
+    isPublic: Boolean(row.isPublic),
+    isFrozen: Boolean(row.isFrozen),
+    shareSlug: row.shareSlug ?? null,
+    authorProfileId: row.authorProfileId ?? null,
+    authorName: row.authorName ?? null,
+    authorAvatar: row.authorAvatar ?? null,
+    remixedFromListId: row.remixedFromListId ?? null,
+    remixedFromSlug: row.remixedFromSlug ?? null,
+    remixedFromAuthorName: row.remixedFromAuthorName ?? null,
+    remixedSourceSnapshot: Array.isArray(row.remixedSourceSnapshot) ? row.remixedSourceSnapshot : null,
+    ...(isAuthorViewing ? { remixCount: Number(row.remixCount ?? 0) } : {}),
+    publishedAt: row.publishedAt != null ? Number(row.publishedAt) : null,
+  };
+}
+
+function arraysEqualExact(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export function registerDataRoute(app: Express): void {
   // ---- account state ----
   app.get('/api/account/state', async (req: Request, res: Response) => {
@@ -222,16 +286,8 @@ export function registerDataRoute(app: Express): void {
             lists: listRows
               .filter((l) => l.profileId === p.id)
               .map((l) => {
-                const itemsForList = listItemRows
-                  .filter((i) => i.listId === l.id)
-                  .sort((a, b) => a.position - b.position);
-                return {
-                  id: l.id,
-                  name: l.name,
-                  itemIds: itemsForList.map((i) => i.mediaId),
-                  items: itemsForList.map((i) => i.media as any),
-                  createdAt: Number(l.createdAt),
-                };
+                const itemsForList = listItemRows.filter((i) => i.listId === l.id);
+                return serializeMediaList(l, itemsForList, p.id);
               }),
           };
         }
@@ -382,10 +438,10 @@ export function registerDataRoute(app: Express): void {
           await db.delete(watchedEpisodes).where(and(eq(watchedEpisodes.userId, userId), notInArray(watchedEpisodes.profileId, keepIds)));
           await db.delete(notInterested).where(and(eq(notInterested.userId, userId), notInArray(notInterested.profileId, keepIds)));
           await db.delete(playbackPositions).where(and(eq(playbackPositions.userId, userId), notInArray(playbackPositions.profileId, keepIds)));
-          const staleLists = await db.select({ id: mediaLists.id }).from(mediaLists)
-            .where(and(eq(mediaLists.userId, userId), notInArray(mediaLists.profileId, keepIds)));
-          if (staleLists.length > 0) {
-            await db.delete(mediaLists).where(inArray(mediaLists.id, staleLists.map((l) => l.id)));
+          const stalePrivateLists = await db.select({ id: mediaLists.id }).from(mediaLists)
+            .where(and(eq(mediaLists.userId, userId), eq(mediaLists.isPublic, false), notInArray(mediaLists.profileId, keepIds)));
+          if (stalePrivateLists.length > 0) {
+            await db.delete(mediaLists).where(inArray(mediaLists.id, stalePrivateLists.map((l) => l.id)));
           }
           await db.delete(profiles).where(and(eq(profiles.userId, userId), notInArray(profiles.id, keepIds)));
         }
@@ -522,66 +578,45 @@ export function registerDataRoute(app: Express): void {
             }
           }
 
-          // 4. Lists: check ownership (app + RLS) so another user's listId can never be overwritten
-          if (Array.isArray(data.lists)) {
-            const validLists = (data.lists as MediaList[])
-              .slice(0, MAX_LISTS_PER_PROFILE)
-              .filter((l) => l && typeof l.id === 'string' && l.id.trim().length > 0 && l.id.trim().length <= MAX_ID_LEN);
+          // 4. Lists are server-authoritative via direct /api/lists/* endpoints.
+          //    /api/account/sync only seeds legacy lists if this profile has zero server lists yet.
+          if (Array.isArray(data.lists) && data.lists.length > 0) {
             const existingLists = await db.select({ id: mediaLists.id })
               .from(mediaLists)
               .where(and(eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)));
-            const keepListIds = new Set(validLists.map((l) => l.id.trim()));
+            if (existingLists.length === 0) {
+              const validLists = (data.lists as MediaList[])
+                .slice(0, MAX_LISTS_PER_PROFILE)
+                .filter((l) => l && typeof l.id === 'string' && l.id.trim().length > 0 && l.id.trim().length <= MAX_ID_LEN);
 
-            for (const existing of existingLists) {
-              if (!keepListIds.has(existing.id)) {
-                await db.delete(mediaLists).where(and(eq(mediaLists.id, existing.id), eq(mediaLists.userId, userId)));
-              }
-            }
+              for (const l of validLists) {
+                const listId = l.id.trim();
+                const existingById = await db.select({ id: mediaLists.id, userId: mediaLists.userId })
+                  .from(mediaLists)
+                  .where(eq(mediaLists.id, listId))
+                  .then((r) => r[0]);
+                if (existingById) continue;
 
-            for (const l of validLists) {
-              const listId = l.id.trim();
-              const existingById = await db.select({ id: mediaLists.id, userId: mediaLists.userId })
-                .from(mediaLists)
-                .where(eq(mediaLists.id, listId))
-                .then((r) => r[0]);
-              if (existingById && existingById.userId !== userId) {
-                continue;
-              }
-
-              const createdAt = toBigInt(l.createdAt, nowMs());
-              const listName = optBoundedStr(l.name, 120) ?? 'Untitled list';
-              await db.insert(mediaLists).values({
-                id: listId,
-                userId,
-                profileId,
-                name: listName,
-                createdAt,
-              }).onConflictDoUpdate({
-                target: mediaLists.id,
-                set: {
+                const createdAt = toBigInt(l.createdAt, nowMs());
+                const listName = optBoundedStr(l.name, 120) ?? 'Untitled list';
+                await db.insert(mediaLists).values({
+                  id: listId,
+                  userId,
                   profileId,
                   name: listName,
-                },
-              });
+                  createdAt,
+                }).onConflictDoNothing();
 
-              const dedupItems = new Map<string, { position: number; media: any }>();
-              const rawItems = Array.isArray(l.items) ? l.items.slice(0, MAX_ITEMS_PER_LIST) : [];
-              for (let i = 0; i < rawItems.length; i++) {
-                const m = rawItems[i];
-                const mediaId = boundedStr(m?.id);
-                if (!mediaId) continue;
-                if (!dedupItems.has(mediaId)) {
-                  dedupItems.set(mediaId, { position: i, media: slimMedia(m) });
+                const dedupItems = new Map<string, { position: number; media: any }>();
+                const rawItems = Array.isArray(l.items) ? l.items.slice(0, MAX_ITEMS_PER_LIST) : [];
+                for (let i = 0; i < rawItems.length; i++) {
+                  const m = rawItems[i];
+                  const mediaId = boundedStr(m?.id);
+                  if (!mediaId) continue;
+                  if (!dedupItems.has(mediaId)) {
+                    dedupItems.set(mediaId, { position: i, media: slimMedia(m) });
+                  }
                 }
-              }
-              const keepMediaIds = [...dedupItems.keys()];
-              if (keepMediaIds.length === 0) {
-                await db.delete(mediaListItems).where(eq(mediaListItems.listId, listId));
-              } else {
-                await db.delete(mediaListItems).where(and(
-                  eq(mediaListItems.listId, listId),
-                  notInArray(mediaListItems.mediaId, keepMediaIds),
-                ));
                 for (const [mediaId, entry] of dedupItems) {
                   await db.insert(mediaListItems).values({
                     listId,
@@ -589,10 +624,7 @@ export function registerDataRoute(app: Express): void {
                     position: toInt(entry.position, 0),
                     media: entry.media,
                     addedAt: createdAt,
-                  }).onConflictDoUpdate({
-                    target: [mediaListItems.listId, mediaListItems.mediaId],
-                    set: { position: toInt(entry.position, 0), media: entry.media },
-                  });
+                  }).onConflictDoNothing();
                 }
               }
             }
@@ -764,6 +796,19 @@ export function registerDataRoute(app: Express): void {
             },
           });
         }
+
+        // Keep active (non-frozen) public list author attribution synced with profile name/avatar edits
+        await db.update(mediaLists)
+          .set({
+            authorName: cleanName,
+            authorAvatar: safeAvatar,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(mediaLists.userId, userId),
+            eq(mediaLists.profileId, cleanProfileId),
+            eq(mediaLists.isFrozen, false),
+          ));
       });
 
       return res.json({ ok: true });
@@ -908,7 +953,45 @@ export function registerDataRoute(app: Express): void {
     }
   });
 
-  // Media list create
+  // Server-authoritative list fetch for active profile (zero localStorage dependency)
+  app.get('/api/lists', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const profileId = boundedStr(req.query.profileId);
+      if (!profileId) return res.status(400).json({ error: 'profileId required' });
+
+      const result = await withUserDb(userId, async (db) => {
+        if (!(await isProfileOwned(db, userId, profileId))) return { status: 403 as const };
+
+        const rows = await db
+          .select()
+          .from(mediaLists)
+          .where(and(eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .orderBy(asc(mediaLists.createdAt));
+
+        const listIds = rows.map((r) => r.id);
+        const itemRows = listIds.length > 0
+          ? await db.select().from(mediaListItems).where(inArray(mediaListItems.listId, listIds))
+          : [];
+
+        const lists = rows.map((row) =>
+          serializeMediaList(row, itemRows.filter((i) => i.listId === row.id), profileId),
+        );
+        return { status: 200 as const, lists };
+      });
+
+      if (result.status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ lists: result.lists });
+    } catch (err) {
+      console.error('[data] GET /api/lists failed:', err);
+      return res.status(500).json({ error: 'Failed to load custom lists' });
+    }
+  });
+
+  // Media list create (supports isPublic + optional initialItem)
   app.post('/api/lists/create', async (req: Request, res: Response) => {
     try {
       const userId = await getAuthUserId(req);
@@ -918,27 +1001,197 @@ export function registerDataRoute(app: Express): void {
       const profileId = boundedStr(body.profileId);
       const listName = optBoundedStr(body.name, 120) || 'Untitled list';
       const listId = boundedStr(body.id) || `list_${nowMs()}_${Math.random().toString(36).substring(2, 9)}`;
+      const wantPublic = Boolean(body.isPublic);
       if (!profileId) return res.status(400).json({ error: 'profileId required' });
 
-      const status = await withUserDb(userId, async (db) => {
-        if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
+      const result = await withUserDb(userId, async (db) => {
+        const profileRow = await db
+          .select()
+          .from(profiles)
+          .where(and(eq(profiles.userId, userId), eq(profiles.id, profileId)))
+          .then((r) => r[0]);
+        if (!profileRow) return { status: 403 as const, error: 'Profile not owned by user' };
+        if (wantPublic && profileRow.isKids) {
+          return { status: 403 as const, error: 'Kids profiles cannot create public lists' };
+        }
 
-        await db.insert(mediaLists).values({
-          id: listId,
-          userId,
-          profileId,
-          name: listName,
-          createdAt: nowMs(),
-        }).onConflictDoNothing();
+        const existingCount = await db
+          .select({ id: mediaLists.id })
+          .from(mediaLists)
+          .where(and(eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)));
+        if (existingCount.length >= MAX_LISTS_PER_PROFILE) {
+          return { status: 400 as const, error: 'List limit reached for this profile' };
+        }
 
-        return 200 as const;
+        const ts = nowMs();
+        const shareSlug = wantPublic ? await allocateUniqueShareSlug(db) : null;
+
+        const [inserted] = await db
+          .insert(mediaLists)
+          .values({
+            id: listId,
+            userId,
+            profileId,
+            name: listName,
+            isPublic: wantPublic,
+            isFrozen: false,
+            shareSlug,
+            authorProfileId: profileRow.id,
+            authorName: profileRow.name,
+            authorAvatar: profileRow.avatar,
+            publishedAt: wantPublic ? ts : null,
+            createdAt: ts,
+            updatedAt: new Date(),
+          })
+          .onConflictDoNothing()
+          .returning();
+
+        const createdRow = inserted ?? (await db.select().from(mediaLists).where(eq(mediaLists.id, listId)).then((r) => r[0]));
+        if (!createdRow) return { status: 500 as const, error: 'Failed to persist list' };
+
+        const insertedItems: (typeof mediaListItems.$inferSelect)[] = [];
+        const initMediaId = boundedStr(body.initialItem?.id);
+        if (initMediaId) {
+          const media = slimMedia(body.initialItem);
+          const [itemRow] = await db
+            .insert(mediaListItems)
+            .values({
+              listId: createdRow.id,
+              mediaId: initMediaId,
+              position: 0,
+              media,
+              addedAt: ts,
+            })
+            .onConflictDoNothing()
+            .returning();
+          if (itemRow) insertedItems.push(itemRow);
+        }
+
+        return {
+          status: 200 as const,
+          list: serializeMediaList(createdRow, insertedItems, profileId),
+        };
       });
 
-      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
-      return res.json({ ok: true, listId });
+      if (result.status !== 200) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      return res.json({ ok: true, listId: result.list.id, list: result.list });
     } catch (err) {
       console.error('[data] POST /api/lists/create failed:', err);
       return res.status(500).json({ error: 'Failed to create list' });
+    }
+  });
+
+  // Media list visibility toggle (Public <-> Private with anti-spam remix edit gate & strict 2-step name confirmation)
+  app.post('/api/lists/visibility', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listId = boundedStr(body.listId);
+      const isPublic = typeof body.isPublic === 'boolean' ? body.isPublic : null;
+      if (!profileId || !listId || isPublic === null) {
+        return res.status(400).json({ error: 'profileId, listId, and boolean isPublic required' });
+      }
+
+      const result = await withUserDb(userId, async (db) => {
+        const profileRow = await db
+          .select()
+          .from(profiles)
+          .where(and(eq(profiles.userId, userId), eq(profiles.id, profileId)))
+          .then((r) => r[0]);
+        if (!profileRow) return { status: 403 as const, code: 'FORBIDDEN', error: 'Profile not owned by user' };
+
+        const listRow = await db
+          .select()
+          .from(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .then((r) => r[0]);
+        if (!listRow) return { status: 404 as const, code: 'NOT_FOUND', error: 'List not found' };
+        if (listRow.isFrozen) {
+          return { status: 403 as const, code: 'LIST_FROZEN', error: 'This list is permanently read-only.' };
+        }
+
+        const itemRows = await db
+          .select()
+          .from(mediaListItems)
+          .where(eq(mediaListItems.listId, listId))
+          .orderBy(asc(mediaListItems.position));
+
+        if (isPublic) {
+          if (profileRow.isKids) {
+            return { status: 403 as const, code: 'KIDS_FORBIDDEN', error: 'Kids profiles cannot publish public lists.' };
+          }
+          // Anti-spam remix gate: remixed lists must have real content or order changes vs original snapshot
+          if (Array.isArray(listRow.remixedSourceSnapshot)) {
+            const currentOrderedIds = itemRows.map((i) => i.mediaId);
+            if (arraysEqualExact(currentOrderedIds, listRow.remixedSourceSnapshot)) {
+              return {
+                status: 409 as const,
+                code: 'REMIX_UNMODIFIED',
+                error: 'You have not modified this remixed list yet. Add, remove, or reorder titles before making it public.',
+              };
+            }
+          }
+
+          const shareSlug = listRow.shareSlug || (await allocateUniqueShareSlug(db));
+          const [updated] = await db
+            .update(mediaLists)
+            .set({
+              isPublic: true,
+              shareSlug,
+              authorProfileId: listRow.authorProfileId || profileRow.id,
+              authorName: profileRow.name,
+              authorAvatar: profileRow.avatar,
+              publishedAt: listRow.publishedAt ?? nowMs(),
+              updatedAt: new Date(),
+            })
+            .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+            .returning();
+
+          return {
+            status: 200 as const,
+            list: serializeMediaList(updated ?? listRow, itemRows, profileId),
+          };
+        } else {
+          // Strict exact case-sensitive match (no trim, no case folding)
+          if (listRow.isPublic) {
+            const confirmName = typeof body.confirmName === 'string' ? body.confirmName : '';
+            if (confirmName !== listRow.name) {
+              return {
+                status: 400 as const,
+                code: 'NAME_MISMATCH',
+                error: 'List name does not match exactly. Check capitalization and spaces.',
+              };
+            }
+          }
+
+          const [updated] = await db
+            .update(mediaLists)
+            .set({
+              isPublic: false,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+            .returning();
+
+          return {
+            status: 200 as const,
+            list: serializeMediaList(updated ?? listRow, itemRows, profileId),
+          };
+        }
+      });
+
+      if (result.status !== 200) {
+        return res.status(result.status).json({ error: result.error, code: result.code });
+      }
+      return res.json({ ok: true, list: result.list });
+    } catch (err) {
+      console.error('[data] POST /api/lists/visibility failed:', err);
+      return res.status(500).json({ error: 'Failed to update list visibility' });
     }
   });
 
@@ -957,15 +1210,22 @@ export function registerDataRoute(app: Express): void {
       const status = await withUserDb(userId, async (db) => {
         if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
 
-        const updated = await db.update(mediaLists)
-          .set({ name })
+        const existing = await db
+          .select({ id: mediaLists.id, isFrozen: mediaLists.isFrozen })
+          .from(mediaLists)
           .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
-          .returning({ id: mediaLists.id });
+          .then((r) => r[0]);
+        if (!existing) return 404 as const;
+        if (existing.isFrozen) return 403 as const;
 
-        return updated.length > 0 ? 200 as const : 404 as const;
+        await db.update(mediaLists)
+          .set({ name, updatedAt: new Date() })
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)));
+
+        return 200 as const;
       });
 
-      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      if (status === 403) return res.status(403).json({ error: 'Action not allowed for this list or profile' });
       if (status === 404) return res.status(404).json({ error: 'List not found' });
       return res.json({ ok: true });
     } catch (err) {
@@ -988,13 +1248,20 @@ export function registerDataRoute(app: Express): void {
       const status = await withUserDb(userId, async (db) => {
         if (!(await isProfileOwned(db, userId, profileId))) return 403 as const;
 
+        const existing = await db
+          .select({ id: mediaLists.id, isFrozen: mediaLists.isFrozen })
+          .from(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .then((r) => r[0]);
+        if (existing?.isFrozen) return 403 as const;
+
         await db.delete(mediaLists)
           .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)));
 
         return 200 as const;
       });
 
-      if (status === 403) return res.status(403).json({ error: 'Profile not owned by user' });
+      if (status === 403) return res.status(403).json({ error: 'Action not allowed for this list or profile' });
       return res.json({ ok: true });
     } catch (err) {
       console.error('[data] POST /api/lists/delete failed:', err);
@@ -1015,27 +1282,41 @@ export function registerDataRoute(app: Express): void {
       if (!profileId || !listId || !mediaId) return res.status(400).json({ error: 'profileId, listId and media.id required' });
 
       const status = await withUserDb(userId, async (db) => {
-        const listRow = await db.select({ id: mediaLists.id })
+        const listRow = await db.select({ id: mediaLists.id, isFrozen: mediaLists.isFrozen })
           .from(mediaLists)
           .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
           .then((r) => r[0]);
         if (!listRow) return 404 as const;
+        if (listRow.isFrozen) return 403 as const;
+
+        const existingItems = await db
+          .select({ mediaId: mediaListItems.mediaId, position: mediaListItems.position })
+          .from(mediaListItems)
+          .where(eq(mediaListItems.listId, listId));
+        const maxPos = existingItems.reduce((max, item) => Math.max(max, item.position), -1);
+        const already = existingItems.find((i) => i.mediaId === mediaId);
+        const nextPos = typeof body.position === 'number'
+          ? toInt(body.position, maxPos + 1)
+          : (already ? already.position : maxPos + 1);
 
         const media = slimMedia(body.media);
         await db.insert(mediaListItems).values({
           listId,
           mediaId,
-          position: toInt(body.position, 0),
+          position: nextPos,
           media,
           addedAt: nowMs(),
         }).onConflictDoUpdate({
           target: [mediaListItems.listId, mediaListItems.mediaId],
-          set: { media, position: toInt(body.position, 0) },
+          set: { media, position: nextPos },
         });
+
+        await db.update(mediaLists).set({ updatedAt: new Date() }).where(eq(mediaLists.id, listId));
 
         return 200 as const;
       });
 
+      if (status === 403) return res.status(403).json({ error: 'This list is frozen read-only' });
       if (status === 404) return res.status(404).json({ error: 'List not found or not owned' });
       return res.json({ ok: true });
     } catch (err) {
@@ -1057,23 +1338,136 @@ export function registerDataRoute(app: Express): void {
       if (!profileId || !listId || !mediaId) return res.status(400).json({ error: 'profileId, listId and mediaId required' });
 
       const status = await withUserDb(userId, async (db) => {
-        const listRow = await db.select({ id: mediaLists.id })
+        const listRow = await db.select({ id: mediaLists.id, isFrozen: mediaLists.isFrozen })
           .from(mediaLists)
           .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
           .then((r) => r[0]);
         if (!listRow) return 404 as const;
+        if (listRow.isFrozen) return 403 as const;
 
         await db.delete(mediaListItems)
           .where(and(eq(mediaListItems.listId, listId), eq(mediaListItems.mediaId, mediaId)));
 
+        await db.update(mediaLists).set({ updatedAt: new Date() }).where(eq(mediaLists.id, listId));
+
         return 200 as const;
       });
 
+      if (status === 403) return res.status(403).json({ error: 'This list is frozen read-only' });
       if (status === 404) return res.status(404).json({ error: 'List not found or not owned' });
       return res.json({ ok: true });
     } catch (err) {
       console.error('[data] POST /api/lists/item/remove failed:', err);
       return res.status(500).json({ error: 'Failed to remove item from list' });
+    }
+  });
+
+  // Media list items reorder (persists drag-and-drop position order directly to Neon)
+  app.post('/api/lists/reorder', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const body = await readBody(req);
+      const profileId = boundedStr(body.profileId);
+      const listId = boundedStr(body.listId);
+      const orderedIdsRaw: unknown[] = Array.isArray(body.orderedMediaIds) ? body.orderedMediaIds : [];
+      if (!profileId || !listId || orderedIdsRaw.length === 0) {
+        return res.status(400).json({ error: 'profileId, listId and orderedMediaIds required' });
+      }
+
+      const orderedIds: string[] = [];
+      const seen = new Set<string>();
+      for (const raw of orderedIdsRaw.slice(0, MAX_ITEMS_PER_LIST)) {
+        const clean = boundedStr(raw);
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          orderedIds.push(clean);
+        }
+      }
+
+      const result = await withUserDb(userId, async (db) => {
+        const listRow = await db
+          .select({ id: mediaLists.id, isFrozen: mediaLists.isFrozen })
+          .from(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .then((r) => r[0]);
+        if (!listRow) return { status: 404 as const };
+        if (listRow.isFrozen) return { status: 403 as const };
+
+        const existingItems = await db
+          .select()
+          .from(mediaListItems)
+          .where(eq(mediaListItems.listId, listId))
+          .orderBy(asc(mediaListItems.position));
+
+        const existingSet = new Set(existingItems.map((i) => i.mediaId));
+        const finalOrder: string[] = [];
+        for (const id of orderedIds) {
+          if (existingSet.has(id)) finalOrder.push(id);
+        }
+        for (const item of existingItems) {
+          if (!finalOrder.includes(item.mediaId)) finalOrder.push(item.mediaId);
+        }
+
+        for (let idx = 0; idx < finalOrder.length; idx++) {
+          await db
+            .update(mediaListItems)
+            .set({ position: idx })
+            .where(and(eq(mediaListItems.listId, listId), eq(mediaListItems.mediaId, finalOrder[idx])));
+        }
+
+        await db.update(mediaLists).set({ updatedAt: new Date() }).where(eq(mediaLists.id, listId));
+        return { status: 200 as const, itemIds: finalOrder };
+      });
+
+      if (result.status === 403) return res.status(403).json({ error: 'This list is frozen read-only' });
+      if (result.status === 404) return res.status(404).json({ error: 'List not found or not owned' });
+      return res.json({ ok: true, itemIds: result.itemIds });
+    } catch (err) {
+      console.error('[data] POST /api/lists/reorder failed:', err);
+      return res.status(500).json({ error: 'Failed to reorder list items' });
+    }
+  });
+
+  // Author-only remix count stats endpoint (open/focus + 60s light polling)
+  app.get('/api/lists/:listId/stats', async (req: Request, res: Response) => {
+    try {
+      const userId = await getAuthUserId(req);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const listId = boundedStr(req.params.listId);
+      const profileId = boundedStr(req.query.profileId);
+      if (!listId || !profileId) return res.status(400).json({ error: 'listId and profileId required' });
+
+      const result = await withUserDb(userId, async (db) => {
+        const listRow = await db
+          .select({
+            id: mediaLists.id,
+            profileId: mediaLists.profileId,
+            remixCount: mediaLists.remixCount,
+            isPublic: mediaLists.isPublic,
+            isFrozen: mediaLists.isFrozen,
+            shareSlug: mediaLists.shareSlug,
+          })
+          .from(mediaLists)
+          .where(and(eq(mediaLists.id, listId), eq(mediaLists.userId, userId), eq(mediaLists.profileId, profileId)))
+          .then((r) => r[0]);
+        if (!listRow) return null;
+        return listRow;
+      });
+
+      if (!result) return res.status(404).json({ error: 'List not found' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        remixCount: Number(result.remixCount ?? 0),
+        isPublic: Boolean(result.isPublic),
+        isFrozen: Boolean(result.isFrozen),
+        shareSlug: result.shareSlug ?? null,
+      });
+    } catch (err) {
+      console.error('[data] GET /api/lists/:listId/stats failed:', err);
+      return res.status(500).json({ error: 'Failed to load list stats' });
     }
   });
 

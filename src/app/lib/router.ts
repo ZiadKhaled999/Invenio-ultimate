@@ -17,7 +17,8 @@ export type AppRoute =
   | { kind: 'person'; personId: string }
   | { kind: 'settings' }
   | { kind: 'legal'; doc: LegalDocId }
-  | { kind: 'profiles' };
+  | { kind: 'profiles' }
+  | { kind: 'sharedList'; slug: string };
 
 export type MediaSnapshot = Pick<
   MediaItem,
@@ -135,6 +136,8 @@ export function routeToPath(route: AppRoute): string {
       return `/legal/${encodeURIComponent(route.doc)}`;
     case 'profiles':
       return '/profiles';
+    case 'sharedList':
+      return `/l/${encodeURIComponent(route.slug)}`;
   }
 }
 
@@ -207,6 +210,9 @@ export function parseLocationToRoute(loc: {
   }
   if (first === 'legal' && rawSegments[1] && LEGAL_DOCS.has(rawSegments[1] as LegalDocId)) {
     return { kind: 'legal', doc: rawSegments[1] as LegalDocId };
+  }
+  if (first === 'l' && rawSegments[1]) {
+    return { kind: 'sharedList', slug: rawSegments[1] };
   }
 
   // Details & Watch routes:

@@ -5,8 +5,9 @@
  * settings, its own maturity gate. Nothing is shared between profiles —
  * switching profiles swaps the entire data set.
  */
-import type { MediaItem, MaturityAudience } from '../types.js';
+import type { MediaItem, MaturityAudience, MediaList } from '../types.js';
 import type { AvatarConfig } from './dicebear.js';
+import { getInMemoryLists, clearInMemoryLists } from './listsApi.js';
 
 export interface Profile {
   id: string;
@@ -36,14 +37,7 @@ export interface ProfileSettings {
   subtitles: boolean;
 }
 
-export interface MediaList {
-  id: string;
-  name: string;
-  itemIds: string[];
-  /** Full item snapshots — lists are independent from the watchlist. */
-  items: MediaItem[];
-  createdAt: number;
-}
+export type { MediaList };
 
 export interface ProfileData {
   watchlist: MediaItem[];
@@ -230,13 +224,9 @@ function buildSyncPayload(opts: { pruneMissingProfiles?: boolean } = {}): Record
       return [
         p.id,
         {
-          ...d,
           watchlist: (d.watchlist ?? []).map((m) => slimMedia(m)),
           continueWatching: (d.continueWatching ?? []).map((m) => slimMedia(m)),
-          lists: (d.lists ?? []).map((l) => ({
-            ...l,
-            items: (l.items ?? []).map((m) => slimMedia(m)),
-          })),
+          settings: d.settings,
         },
       ];
     })
@@ -404,6 +394,7 @@ export function cancelPendingCloudSync(): void {
   hasUnsyncedMutation = false;
   cloudHydrated = false;
   clearProfilesDirty();
+  clearInMemoryLists();
 }
 
 /** Subscribers are notified so every mounted profile surface stays in sync. */
@@ -555,44 +546,7 @@ export function getProfileData(profileId: string | null): ProfileData {
     ? stored!.watchlist!
     : legacyWatchlist;
   const continueWatching = Array.isArray(stored?.continueWatching) ? stored!.continueWatching! : [];
-  const rawLists = Array.isArray(stored?.lists) ? stored!.lists! : [];
-
-  // Normalize lists: ensure `items` exists and backfill snapshots from
-  // watchlist/continue watching so legacy id-only lists become visible.
-  const catalog = new Map<string, MediaItem>();
-  [...watchlist, ...continueWatching].forEach((m) => {
-    if (m && !catalog.has(m.id)) catalog.set(m.id, m);
-  });
-  rawLists.forEach((l: any) => {
-    (Array.isArray(l?.items) ? l.items : []).forEach((m: MediaItem) => {
-      if (m?.id && !catalog.has(m.id)) catalog.set(m.id, m);
-    });
-  });
-  const lists: MediaList[] = rawLists.map((l: any) => {
-    const items: MediaItem[] = Array.isArray(l?.items)
-      ? [...l.items]
-      : [];
-    const ids: string[] = Array.isArray(l?.itemIds) ? [...l.itemIds] : [];
-    // Backfill missing snapshots from catalog
-    ids.forEach((id) => {
-      if (!items.some((m) => m?.id === id)) {
-        const found = catalog.get(id);
-        if (found) items.push(found);
-      }
-    });
-    // Rebuild id list from union (items first, then legacy ids)
-    const mergedIds = [...items.map((m) => m.id)];
-    ids.forEach((id) => {
-      if (!mergedIds.includes(id)) mergedIds.push(id);
-    });
-    return {
-      id: String(l?.id ?? ''),
-      name: String(l?.name ?? 'Untitled list'),
-      itemIds: mergedIds,
-      items,
-      createdAt: typeof l?.createdAt === 'number' ? l.createdAt : Date.now(),
-    };
-  });
+  const lists = getInMemoryLists(profileId);
 
   return {
     watchlist,
@@ -603,14 +557,11 @@ export function getProfileData(profileId: string | null): ProfileData {
 }
 
 export function saveProfileData(profileId: string, data: ProfileData): void {
-  const compact: ProfileData = {
-    ...data,
+  // Custom lists are strictly server-authoritative and NEVER written to localStorage.
+  const compact = {
     watchlist: (data.watchlist ?? []).map((m) => slimMedia(m)),
     continueWatching: (data.continueWatching ?? []).map((m) => slimMedia(m)),
-    lists: (data.lists ?? []).map((l) => ({
-      ...l,
-      items: (l.items ?? []).map((m) => slimMedia(m)),
-    })),
+    settings: data.settings,
   };
   writeJSON(`${DATA_PREFIX}${profileId}`, compact);
   emit();

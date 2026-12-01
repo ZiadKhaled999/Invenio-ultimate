@@ -4,33 +4,67 @@ import {
   getProfileData,
   saveProfileData,
   subscribeToProfiles,
-  createList,
-  deleteList,
-  renameList,
-  addItemToList,
-  removeItemFromList,
-  getListItems,
-  getAllLists,
   toggleWatchlistRemote,
   saveProfileSettingsRemote,
   type Profile,
   type ProfileData,
   type ProfileSettings,
 } from '../lib/profiles.js';
+import {
+  addItemToListRemoteApi,
+  createListRemoteApi,
+  deleteListRemoteApi,
+  fetchListStatsRemoteApi,
+  fetchProfileListsRemoteApi,
+  getInMemoryLists,
+  removeItemFromListRemoteApi,
+  renameListRemoteApi,
+  reorderListRemoteApi,
+  setListVisibilityRemoteApi,
+  subscribeToLists,
+  type ApiResult,
+} from '../lib/listsApi.js';
 
 /**
- * Per-profile collections. Every hook instance is scoped to one profile id, so
- * two profiles watching at once can never see each other's watchlist.
+ * Per-profile collections. Custom lists are 100% server-authoritative in React state
+ * (zero localStorage persistence or offline queue).
  */
 export function useProfileCollections(profileId: string | null | undefined) {
   const [data, setData] = useState<ProfileData>(() => getProfileData(profileId ?? null));
+  const [lists, setLists] = useState<MediaList[]>(() => getInMemoryLists(profileId));
+  const [listsLoading, setListsLoading] = useState<boolean>(false);
 
   useEffect(() => {
     setData(getProfileData(profileId ?? null));
+    setLists(getInMemoryLists(profileId));
   }, [profileId]);
 
-  // Another surface (profile gate, another tab) mutated this profile's data.
+  const refreshLists = useCallback(async (): Promise<MediaList[]> => {
+    if (!profileId) return [];
+    setListsLoading(true);
+    try {
+      const res = await fetchProfileListsRemoteApi(profileId);
+      if (res.ok && res.data) {
+        setLists(res.data);
+        return res.data;
+      }
+      return getInMemoryLists(profileId);
+    } finally {
+      setListsLoading(false);
+    }
+  }, [profileId]);
+
+  // Fetch custom lists live from Neon whenever active profileId changes
+  useEffect(() => {
+    if (!profileId) {
+      setLists([]);
+      return;
+    }
+    void refreshLists();
+  }, [profileId, refreshLists]);
+
   useEffect(() => subscribeToProfiles(() => setData(getProfileData(profileId ?? null))), [profileId]);
+  useEffect(() => subscribeToLists(() => setLists(getInMemoryLists(profileId))), [profileId]);
 
   const persist = useCallback(
     (next: ProfileData) => {
@@ -48,7 +82,6 @@ export function useProfileCollections(profileId: string | null | undefined) {
   const toggleWatchlist = useCallback(
     (item: MediaItem) => {
       if (!profileId) return;
-      // Re-read fresh data to avoid lost updates from stale closure `data`.
       const fresh = getProfileData(profileId);
       const exists = fresh.watchlist.some((i) => i.id === item.id);
       persist({
@@ -80,49 +113,89 @@ export function useProfileCollections(profileId: string | null | undefined) {
     [persist, profileId]
   );
 
-  // List management (guard null profileId — no-ops without an active profile)
-  const lists = data.lists;
+  // ---- Server-authoritative Custom List actions ----
   const createNewList = useCallback(
-    (name: string) => {
-      if (!profileId) throw new Error('No active profile');
-      return createList(profileId, name);
+    async (
+      name: string,
+      opts?: { isPublic?: boolean; initialItem?: MediaItem },
+    ): Promise<ApiResult<MediaList>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await createListRemoteApi(profileId, {
+        name,
+        isPublic: opts?.isPublic,
+        initialItem: opts?.initialItem,
+      });
     },
     [profileId]
   );
+
+  const setListVisibility = useCallback(
+    async (
+      listId: string,
+      isPublic: boolean,
+      confirmName?: string,
+    ): Promise<ApiResult<MediaList>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await setListVisibilityRemoteApi(profileId, listId, isPublic, confirmName);
+    },
+    [profileId]
+  );
+
   const deleteListById = useCallback(
-    (listId: string) => {
-      if (!profileId) return [];
-      return deleteList(profileId, listId);
+    async (listId: string): Promise<ApiResult<MediaList[]>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await deleteListRemoteApi(profileId, listId);
     },
     [profileId]
   );
+
   const renameListById = useCallback(
-    (listId: string, name: string) => {
-      if (!profileId) return [];
-      return renameList(profileId, listId, name);
+    async (listId: string, name: string): Promise<ApiResult<MediaList[]>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await renameListRemoteApi(profileId, listId, name);
     },
     [profileId]
   );
+
   const addItemToListById = useCallback(
-    (listId: string, item: MediaItem | string) => {
-      if (!profileId) return [];
-      return addItemToList(profileId, listId, item);
+    async (listId: string, item: MediaItem): Promise<ApiResult<MediaList[]>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await addItemToListRemoteApi(profileId, listId, item);
     },
     [profileId]
   );
+
   const removeItemFromListById = useCallback(
-    (listId: string, itemId: string) => {
-      if (!profileId) return [];
-      return removeItemFromList(profileId, listId, itemId);
+    async (listId: string, itemId: string): Promise<ApiResult<MediaList[]>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await removeItemFromListRemoteApi(profileId, listId, itemId);
     },
     [profileId]
   );
-  const getItemsInList = useCallback(
-    (listId: string) => {
-      if (!profileId) return [];
-      return getListItems(profileId, listId);
+
+  const reorderListItemsById = useCallback(
+    async (listId: string, orderedItems: MediaItem[]): Promise<ApiResult<MediaList[]>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await reorderListRemoteApi(profileId, listId, orderedItems);
     },
     [profileId]
+  );
+
+  const refreshListStatsById = useCallback(
+    async (listId: string): Promise<ApiResult<{ remixCount: number; isPublic: boolean; isFrozen: boolean }>> => {
+      if (!profileId) return { ok: false, status: 400, error: 'No active profile' };
+      return await fetchListStatsRemoteApi(listId, profileId);
+    },
+    [profileId]
+  );
+
+  const getItemsInList = useCallback(
+    (listId: string): MediaItem[] => {
+      const list = lists.find((l) => l.id === listId);
+      if (!list) return [];
+      return Array.isArray(list.items) ? [...list.items] : [];
+    },
+    [lists]
   );
 
   return {
@@ -130,15 +203,20 @@ export function useProfileCollections(profileId: string | null | undefined) {
     settings: data.settings,
     continueWatching: data.continueWatching,
     lists,
+    listsLoading,
+    refreshLists,
     isInWatchlist,
     toggleWatchlist,
     updateSettings,
     removeFromWatchlist,
     createNewList,
+    setListVisibility,
     deleteListById,
     renameListById,
     addItemToListById,
     removeItemFromListById,
+    reorderListItemsById,
+    refreshListStatsById,
     getItemsInList,
   };
 }

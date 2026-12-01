@@ -11,6 +11,8 @@ import {
 import { hasPin } from './pin.js';
 import { notifySettingsSubscribers } from './settings.js';
 import { markMigrated } from './migrateToCloud.js';
+import { setInMemoryLists } from './listsApi.js';
+import type { MediaList } from '../types.js';
 
 const PROFILES_KEY = 'invenio_profiles';
 const ACTIVE_KEY = 'invenio_active_profile';
@@ -135,23 +137,22 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
     if (state.profileData && typeof state.profileData === 'object') {
       for (const [pid, data] of Object.entries(state.profileData as Record<string, any>)) {
         if (!data || typeof data !== 'object') continue;
+        // Custom lists live strictly in server-fetched React/in-memory state (never localStorage)
+        const cloudLists = Array.isArray(data.lists) ? (data.lists as MediaList[]) : [];
+        setInMemoryLists(pid, cloudLists);
+
         const key = `${DATA_PREFIX}${pid}`;
-        let next = data;
         const local = readJSON<Record<string, any> | null>(key, null);
-        if (local && typeof local === 'object') {
-          const cloudWatch = Array.isArray(data.watchlist) ? data.watchlist : [];
-          const localWatch = Array.isArray(local.watchlist) ? local.watchlist : [];
-          const cloudLists = Array.isArray(data.lists) ? data.lists : [];
-          const localLists = Array.isArray(local.lists) ? local.lists : [];
-          next = {
-            ...local,
-            ...data,
-            watchlist: cloudWatch.length > 0 || localWatch.length === 0 ? cloudWatch : localWatch,
-            lists: cloudLists.length > 0 || localLists.length === 0 ? cloudLists : localLists,
-            continueWatching: mergeContinueWatching(local.continueWatching, data.continueWatching),
-          };
-        }
-        writeJSON(key, next);
+        const cloudWatch = Array.isArray(data.watchlist) ? data.watchlist : [];
+        const localWatch = Array.isArray(local?.watchlist) ? local!.watchlist : [];
+        const nextLocalOnly = {
+          ...(local && typeof local === 'object' ? local : {}),
+          settings: data.settings ?? local?.settings,
+          watchlist: cloudWatch.length > 0 || localWatch.length === 0 ? cloudWatch : localWatch,
+          continueWatching: mergeContinueWatching(local?.continueWatching, data.continueWatching),
+        };
+        delete (nextLocalOnly as any).lists;
+        writeJSON(key, nextLocalOnly);
       }
     }
 

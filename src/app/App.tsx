@@ -7,6 +7,7 @@ import { DetailsRoute } from './routes/Details.js';
 import { PlayerRoute } from './routes/Player.js';
 import { WatchlistRoute } from './routes/Watchlist.js';
 import { PersonRoute } from './routes/Person.js';
+import { PublicListRoute } from './routes/PublicListRoute.js';
 import { useSearch } from './hooks/useSearch.js';
 import { useProfileCollections } from './hooks/useProfileCollections.js';
 import { fetchDetails, fetchStreams, fetchCollectionDetails } from './lib/api.js';
@@ -62,6 +63,15 @@ export function App() {
       : { kind: 'home', category: 'all' }
   );
   const didApplyInitialRouteRef = useRef<boolean>(false);
+  const pendingSharedSlugRef = useRef<string | null>(
+    initialRouteRef.current.kind === 'sharedList' ? initialRouteRef.current.slug : null
+  );
+
+  const [sharedListSlug, setSharedListSlug] = useState<string | null>(() => {
+    const r = initialRouteRef.current;
+    return r.kind === 'sharedList' ? r.slug : null;
+  });
+  const [visitorForceAuth, setVisitorForceAuth] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -99,6 +109,9 @@ export function App() {
       setActiveProfileState(null);
       setIsHydratingCloud(false);
       setCloudHydrated(false);
+      didApplyInitialRouteRef.current = false;
+    } else if (authReady && isSignedIn) {
+      setVisitorForceAuth(false);
     }
   }, [authReady, isSignedIn]);
 
@@ -203,7 +216,24 @@ export function App() {
     contentLanguages,
     contentCountryISO
   );
-  const { watchlist, continueWatching, isInWatchlist, toggleWatchlist, lists, createNewList, addItemToListById, deleteListById, renameListById, removeItemFromListById, getItemsInList } = useProfileCollections(activeProfile?.id);
+  const {
+    watchlist,
+    continueWatching,
+    isInWatchlist,
+    toggleWatchlist,
+    lists,
+    listsLoading,
+    refreshLists,
+    createNewList,
+    setListVisibility,
+    addItemToListById,
+    deleteListById,
+    renameListById,
+    removeItemFromListById,
+    reorderListItemsById,
+    refreshListStatsById,
+    getItemsInList,
+  } = useProfileCollections(activeProfile?.id);
   useAnalytics(activeProfile?.id ?? null, activeTab);
   // A kids profile must never see a mature title, no matter where it came from.
   const visibleWatchlist = filterForAudience(watchlist, audience);
@@ -254,6 +284,8 @@ export function App() {
       setShowSettings(false);
       setActiveLegalDoc(null);
       setShowProfileSelector(false);
+      setSharedListSlug(null);
+      pendingSharedSlugRef.current = null;
       replaceAppRoute({ kind: 'home', category: 'all' });
       window.scrollTo({ top: 0 });
     }
@@ -447,6 +479,7 @@ export function App() {
         setSelectedDetailsItem(null);
         setDetailsData(null);
         setIsSearchOpen(false);
+        setSharedListSlug(null);
         setActiveTab('home');
         setSelectedCategory(route.category || 'all');
         return;
@@ -462,7 +495,22 @@ export function App() {
         setSelectedDetailsItem(null);
         setDetailsData(null);
         setIsSearchOpen(false);
+        setSharedListSlug(null);
         setActiveTab('watchlist');
+        return;
+      }
+
+      if (route.kind === 'sharedList') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(null);
+        setSelectedDetailsItem(null);
+        setDetailsData(null);
+        setIsSearchOpen(false);
+        setSharedListSlug(route.slug);
         return;
       }
 
@@ -475,6 +523,7 @@ export function App() {
         setSelectedPersonId(null);
         setSelectedDetailsItem(null);
         setDetailsData(null);
+        setSharedListSlug(null);
         setActiveTab('home');
         setIsSearchOpen(true);
         setSearchQuery(route.query);
@@ -578,29 +627,43 @@ export function App() {
     [selectedDetailsItem, detailsData, loadDetailsTarget, startPlayback]
   );
 
-  // Restore deep-linked URL once user is authenticated and a profile is active
+  // Restore deep-linked URL (or visitor pending shared list) once user is authenticated and a profile is active
   useEffect(() => {
     if (!isSignedIn || !activeProfile || didApplyInitialRouteRef.current) return;
     didApplyInitialRouteRef.current = true;
-    const initial = initialRouteRef.current;
-    if (initial.kind !== 'home' || initial.category !== 'all') {
+    const targetRoute = pendingSharedSlugRef.current
+      ? ({ kind: 'sharedList', slug: pendingSharedSlugRef.current } as AppRoute)
+      : initialRouteRef.current;
+    pendingSharedSlugRef.current = null;
+    if (targetRoute.kind !== 'home' || targetRoute.category !== 'all') {
       // Normalize legacy hash URLs to clean paths without adding a history step
-      replaceAppRoute(initial);
-      applyRouteFromBrowser(initial, (window.history.state as InvenioHistoryState | null) ?? null);
+      replaceAppRoute(targetRoute);
+      applyRouteFromBrowser(targetRoute, (window.history.state as InvenioHistoryState | null) ?? null);
     }
   }, [isSignedIn, activeProfile, applyRouteFromBrowser]);
 
-  // Listen to browser Back / Forward buttons
+  // Listen to browser Back / Forward buttons (supports both signed-in and visitor funnel routes)
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
-      if (!isSignedIn || !activeProfile) return;
       const route = parseLocationToRoute(window.location);
       const st = (event.state as InvenioHistoryState | null) ?? null;
+      if (!isSignedIn || !activeProfile) {
+        if (route.kind === 'sharedList') {
+          setVisitorForceAuth(false);
+          setSelectedDetailsItem(null);
+          setDetailsData(null);
+          setSharedListSlug(route.slug);
+        } else if (route.kind === 'details' && sharedListSlug) {
+          setVisitorForceAuth(false);
+          applyRouteFromBrowser(route, st);
+        }
+        return;
+      }
       applyRouteFromBrowser(route, st);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [isSignedIn, activeProfile, applyRouteFromBrowser]);
+  }, [isSignedIn, activeProfile, sharedListSlug, applyRouteFromBrowser]);
 
   // Keep document title, meta description, canonical URL, OpenGraph, and JSON-LD synced with the active screen
   useEffect(() => {
@@ -648,6 +711,12 @@ export function App() {
         ogType: mediaSeg === 'tv' ? 'video.tv_show' : 'video.movie',
         ogImage: target?.backdrop || target?.banner || target?.poster,
       });
+    } else if (sharedListSlug) {
+      updateDocumentSeo({
+        title: 'Shared Collection — INVENIO',
+        description: 'Browse curated movies and series shared via INVENIO Dynamic Custom Lists.',
+        canonicalPath: `/l/${encodeURIComponent(sharedListSlug)}`,
+      });
     } else if (isSearchOpen) {
       updateDocumentSeo({
         title: searchQuery.trim() ? `Search "${searchQuery.trim()}" — INVENIO` : 'Search Movies, TV Series & Cast | INVENIO',
@@ -688,6 +757,7 @@ export function App() {
     selectedPersonId,
     detailsData,
     selectedDetailsItem,
+    sharedListSlug,
     isSearchOpen,
     searchQuery,
     activeTab,
@@ -713,6 +783,8 @@ export function App() {
     setShowSettings(false);
     setActiveLegalDoc(null);
     setShowProfileSelector(false);
+    setSharedListSlug(null);
+    pendingSharedSlugRef.current = null;
 
     if (target === 'home') {
       setActiveTab('home');
@@ -790,21 +862,90 @@ export function App() {
     );
   }
 
-  // Auth gate is fail-closed: only a live Clerk session grants access.
-  // (A previous localStorage flag, `invenio_local_auth`, was accepted as
-  // full authentication and could be set by hand — it is no longer read
-  // anywhere. Access also requires Clerk's own session, so clearing site
-  // data or signing out always returns here.)
+  const startVisitorSignIn = () => {
+    if (sharedListSlug) {
+      pendingSharedSlugRef.current = sharedListSlug;
+    }
+    setSelectedDetailsItem(null);
+    setDetailsData(null);
+    setVisitorForceAuth(true);
+  };
+
+  // Auth gate is fail-closed: only a live Clerk session grants access to account surfaces.
+  // Public shared list links (/l/<slug>) allow frictionless visitor browsing of the list
+  // and limited title details (trailers/info) without a login wall.
   const authenticated = Boolean(isSignedIn);
 
-  // Auth check
+  // Auth / Visitor Funnel check
   if (!authenticated) {
+    if (sharedListSlug && !visitorForceAuth) {
+      if (selectedDetailsItem) {
+        return (
+          <div className="min-h-screen bg-black text-white">
+            <DetailsRoute
+              details={detailsData}
+              loading={isLoadingDetails}
+              onClose={() =>
+                navigateBackOrFallback(
+                  () => {
+                    setSelectedDetailsItem(null);
+                    setDetailsData(null);
+                  },
+                  { kind: 'sharedList', slug: sharedListSlug }
+                )
+              }
+              onPlay={startVisitorSignIn}
+              onOpenDetails={handleOpenDetails}
+              onOpenPerson={startVisitorSignIn}
+              onToggleWatchlist={startVisitorSignIn}
+              isInWatchlist={false}
+              isInWatchlistFn={() => false}
+              onSwitchSeason={handleSwitchSeason}
+              audience={audience}
+              profileId={null}
+              lists={[]}
+              isVisitorMode={true}
+              onVisitorSignIn={startVisitorSignIn}
+            />
+          </div>
+        );
+      }
+
+      return (
+        <PublicListRoute
+          slug={sharedListSlug}
+          isAuthenticated={false}
+          onOpenTitle={(item) => void handleOpenDetails(item)}
+          onSignInPrompt={startVisitorSignIn}
+          onSelectSharedSlug={(slug) => {
+            setSharedListSlug(slug);
+            pushAppRoute({ kind: 'sharedList', slug });
+          }}
+        />
+      );
+    }
+
     return (
-      <AuthScreen
-        onSuccess={() => {
-          setActiveProfileState(getActiveProfile());
-        }}
-      />
+      <>
+        <AuthScreen
+          onSuccess={() => {
+            setVisitorForceAuth(false);
+            setActiveProfileState(getActiveProfile());
+          }}
+        />
+        {visitorForceAuth && sharedListSlug && (
+          <button
+            type="button"
+            onClick={() => {
+              setVisitorForceAuth(false);
+              replaceAppRoute({ kind: 'sharedList', slug: sharedListSlug });
+            }}
+            className="fixed bottom-5 left-5 z-[110] px-4 py-2.5 rounded-full bg-slate-900/95 hover:bg-slate-800 text-white text-xs font-bold shadow-xl border border-white/15 backdrop-blur-md transition-all cursor-pointer"
+          >
+            ← Back to shared list
+          </button>
+        )}
+      </>
     );
   }
 
@@ -852,6 +993,32 @@ export function App() {
     );
   }
 
+  if (
+    sharedListSlug &&
+    !selectedDetailsItem &&
+    !isSearchOpen &&
+    !selectedPersonId &&
+    !showSettings &&
+    !showProfileSelector
+  ) {
+    return (
+      <PublicListRoute
+        slug={sharedListSlug}
+        isAuthenticated={true}
+        viewerProfileId={activeProfile.id}
+        viewerIsKids={Boolean(activeProfile.isKids)}
+        onOpenTitle={handleOpenDetails}
+        onSignInPrompt={() => {}}
+        onNavigateHome={() => handleDockNavigate('home')}
+        onSelectSharedSlug={(slug) => {
+          setSharedListSlug(slug);
+          pushAppRoute({ kind: 'sharedList', slug });
+        }}
+        onAfterRemixToActiveProfile={() => void refreshLists()}
+      />
+    );
+  }
+
   return (
     <>
       <Layout
@@ -877,10 +1044,13 @@ export function App() {
             details={detailsData}
             loading={isLoadingDetails}
             onClose={() =>
-              navigateBackOrFallback(() => {
-                setSelectedDetailsItem(null);
-                setDetailsData(null);
-              })
+              navigateBackOrFallback(
+                () => {
+                  setSelectedDetailsItem(null);
+                  setDetailsData(null);
+                },
+                sharedListSlug ? { kind: 'sharedList', slug: sharedListSlug } : { kind: 'home', category: 'all' }
+              )
             }
             onPlay={handlePlayMedia}
             onOpenDetails={handleOpenDetails}
@@ -915,16 +1085,26 @@ export function App() {
             watchlist={visibleWatchlist}
             profileName={activeProfile.name}
             profileAvatar={activeProfile.avatar}
+            isKids={Boolean(activeProfile.isKids)}
+            activeProfileId={activeProfile.id}
             onPlay={handlePlayMedia}
             onOpenDetails={handleOpenDetails}
             onToggleWatchlist={toggleWatchlist}
             isInWatchlist={isInWatchlist}
             lists={lists}
+            listsLoading={listsLoading}
             getItemsInList={getItemsInList}
             createNewList={createNewList}
+            setListVisibility={setListVisibility}
             deleteListById={deleteListById}
             renameListById={renameListById}
             removeItemFromListById={removeItemFromListById}
+            reorderListItemsById={reorderListItemsById}
+            refreshListStatsById={refreshListStatsById}
+            onOpenSharedSlug={(slug) => {
+              setSharedListSlug(slug);
+              pushAppRoute({ kind: 'sharedList', slug });
+            }}
           />
         ) : (
           <HomeRoute

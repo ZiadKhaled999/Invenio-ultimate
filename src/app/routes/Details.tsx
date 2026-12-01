@@ -4,7 +4,7 @@ import {
   X, Play, Tv, ChevronDown, ChevronLeft, ChevronRight, Volume2, VolumeX,
   ThumbsUp, ThumbsDown, Heart, MoreHorizontal, Star, Film,
   Plus, ArrowLeft, RefreshCw, ListPlus, Eye, EyeOff, Share2, Link2, Ban,
-  FolderPlus, FolderOpen, Trash2, Edit2, Info, NotebookPen
+  FolderPlus, FolderOpen, Trash2, Edit2, Info, NotebookPen, LogIn, Globe
 } from 'lucide-react';
 import type { MediaDetails, MediaItem, Episode, VideoItem, MaturityAudience, MediaList, MovieCollection } from '../types.js';
 import { filterForAudience } from '../lib/maturity.js';
@@ -13,6 +13,8 @@ import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScrollNavButtons, useScrollRow } from '../../components/ui/ScrollNavButtons.js';
 import { GlassPlayButton } from '../../components/ui/GlassPlayButton.js';
+import { CreateListModal } from '../components/CreateListModal.js';
+import type { ApiResult } from '../lib/listsApi.js';
 import { useTranslation } from '../i18n/index.js';
 import { NotesSheet } from '../components/NotesSheet.js';
 import { getCloudToken } from '../lib/profiles.js';
@@ -430,12 +432,18 @@ interface DetailsRouteProps {
   audience?: MaturityAudience;
   /** Active profile ID for list operations */
   profileId?: string | null;
-  /** List management functions — lists are independent from watchlist. */
+  /** List management functions — 100% server-authoritative in React state. */
   lists?: MediaList[];
-  createNewList?: (name: string) => MediaList;
-  addItemToListById?: (listId: string, item: MediaItem | string) => MediaList[];
-  deleteListById?: (listId: string) => MediaList[];
-  renameListById?: (listId: string, name: string) => MediaList[];
+  createNewList?: (
+    name: string,
+    opts?: { isPublic?: boolean; initialItem?: MediaItem },
+  ) => Promise<ApiResult<MediaList>>;
+  addItemToListById?: (listId: string, item: MediaItem) => Promise<ApiResult<MediaList[]>>;
+  deleteListById?: (listId: string) => Promise<ApiResult<MediaList[]>>;
+  renameListById?: (listId: string, name: string) => Promise<ApiResult<MediaList[]>>;
+  /** Logged-out visitor funnel preview mode (trailer + details only, no watch/save). */
+  isVisitorMode?: boolean;
+  onVisitorSignIn?: () => void;
 }
 
 export const DetailsRoute: React.FC<DetailsRouteProps> = ({
@@ -454,13 +462,13 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   lists = [],
   createNewList,
   addItemToListById,
-  deleteListById,
-  renameListById
+  isVisitorMode = false,
+  onVisitorSignIn,
 }) => {
   const { t } = useTranslation();
   const { getToken } = useAuth();
   const syncDetail = (path: string, body: any) => {
-    if (!profileId) return;
+    if (isVisitorMode || !profileId) return;
     void (async () => {
       try {
         let token = await getToken();
@@ -625,7 +633,6 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   // Add to List popup state
   const [showAddToListPopup, setShowAddToListPopup] = useState(false);
   const [showNewListPopup, setShowNewListPopup] = useState(false);
-  const [newListName, setNewListName] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const readStore = (key: string): Record<string, any> => {
@@ -1421,162 +1428,191 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
                 {/* Action Buttons Row */}
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5 mt-2 relative">
-                  {/* 1. Play Button */}
-                  {(() => {
-                    const isUpcoming = Boolean(activeDetails.releaseDate && new Date(activeDetails.releaseDate) > new Date());
-                    const buttonText = isUpcoming ? 'Upcoming' : (isSeries ? `Play S${activeSeason} E1` : 'Play Movie');
-
-                    return (
-                      <button
-                        onClick={() => {
-                          if (isUpcoming) return;
-                          if (isSeries && currentEpisodesList[0]) onPlay(activeDetails, currentEpisodesList[0]);
-                          else onPlay(activeDetails);
-                        }}
-                        disabled={isUpcoming}
-                        className={`h-11 sm:h-12 px-6 sm:px-8 font-black text-xs sm:text-sm rounded-full shadow-xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 hover:scale-[1.02] cursor-pointer ${
-                          isUpcoming
-                            ? 'bg-zinc-800 text-zinc-500 border border-white/5 cursor-default'
-                            : 'bg-white hover:bg-zinc-200 text-black'
-                        }`}
-                      >
-                        {isUpcoming ? <Film className="w-4 h-4" /> : <Play className="w-4 h-4 fill-black text-black" />}
-                        <span className="whitespace-nowrap">{buttonText}</span>
-                      </button>
-                    );
-                  })()}
-
-                  {/* 2. Trailer Button */}
-                  {trailerKey && (
-                    <button
-                      onClick={() => setActiveLightbox({ type: 'video', url: `https://www.youtube.com/watch?v=${trailerKey}`, title: `${activeDetails.title} Official Trailer` })}
-                      className="h-11 sm:h-12 px-5 sm:px-6 bg-zinc-800/40 hover:bg-zinc-700/60 border border-white/15 text-white font-black text-xs sm:text-sm rounded-full shadow-xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md"
-                    >
-                      <Play className="w-4 h-4" />
-                      <span className="whitespace-nowrap">Trailer</span>
-                    </button>
-                  )}
-
-                  {/* 3. Watchlist Toggle Button (+) */}
-                  <button
-                    onClick={() => onToggleWatchlist(activeDetails)}
-                    className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full border flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md ${
-                      isInWatchlist
-                        ? 'bg-[#E50914] border-[#E50914] text-white shadow-lg'
-                        : 'bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60'
-                    }`}
-                    title={isInWatchlist ? t('details.remove_from_watchlist') : t('details.add_to_watchlist')}
-                  >
-                    {isInWatchlist ? <Check className="w-5 h-5 stroke-[2.5]" /> : <Plus className="w-5 h-5" />}
-                  </button>
-
-                  {/* Notes — markdown breakdown for this title */}
-                  <button
-                    type="button"
-                    onClick={() => setShowNotes(true)}
-                    className="h-11 sm:h-12 px-4 sm:px-5 rounded-full border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer backdrop-blur-md"
-                    title="Notes"
-                  >
-                    <NotebookPen className="w-4 h-4" />
-                    <span>Notes</span>
-                  </button>
-
-                  {/* 4. Add to Custom List Button */}
-                  <button
-                    type="button"
-                    onClick={() => setShowAddToListPopup(true)}
-                    className="h-11 sm:h-12 px-4 sm:px-5 rounded-full border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer backdrop-blur-md"
-                    title={t('details.add_to_custom_list')}
-                  >
-                    <ListPlus className="w-4 h-4" />
-                    <span>{t('details.add_to_list')}</span>
-                  </button>
-
-                  {/* 5. Rate Button (ThumbsUp / Love / Dislike icon) */}
-                  <div className="relative" ref={ratePopoverRef}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowRatePopover((prev) => !prev);
-                      }}
-                      className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full border flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md ${
-                        selectedRate
-                          ? 'bg-zinc-200 text-black border-white shadow-lg'
-                          : 'bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60'
-                      }`}
-                      title="Rate this title"
-                    >
-                      {selectedRate === 'love' ? (
-                        <Heart className="w-5 h-5 fill-red-500 text-red-500" />
-                      ) : selectedRate === 'not' ? (
-                        <ThumbsDown className="w-5 h-5 text-zinc-900 fill-zinc-900" />
-                      ) : (
-                        <ThumbsUp className={`w-5 h-5 ${selectedRate ? 'fill-black text-black' : ''}`} />
+                  {isVisitorMode ? (
+                    <>
+                      {/* Visitor Funnel: Sign in CTA + Trailer preview ONLY */}
+                      {onVisitorSignIn && (
+                        <button
+                          type="button"
+                          onClick={onVisitorSignIn}
+                          className="h-11 sm:h-12 px-6 sm:px-8 bg-[#E50914] hover:bg-red-700 text-white font-black text-xs sm:text-sm rounded-full shadow-xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 hover:scale-[1.02] cursor-pointer"
+                        >
+                          <LogIn className="w-4 h-4" />
+                          <span className="whitespace-nowrap">{t('details.visitor_signin_cta')}</span>
+                        </button>
                       )}
-                    </button>
 
-                    {/* Floating Rate Popover */}
-                    {showRatePopover && (
-                      <div
-                        className="absolute bottom-14 left-0 sm:left-1/2 sm:-translate-x-1/2 z-50 bg-[#1d191c]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-3 sm:p-4 shadow-[0_20px_50px_rgba(0,0,0,0.9)] flex items-center gap-3 sm:gap-5 animate-scaleUp whitespace-nowrap select-none"
-                        onClick={(e) => e.stopPropagation()}
+                      {trailerKey && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveLightbox({ type: 'video', url: `https://www.youtube.com/watch?v=${trailerKey}`, title: `${activeDetails.title} Official Trailer` })}
+                          className="h-11 sm:h-12 px-5 sm:px-6 bg-zinc-800/60 hover:bg-zinc-700/70 border border-white/15 text-white font-black text-xs sm:text-sm rounded-full shadow-xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md"
+                        >
+                          <Play className="w-4 h-4" />
+                          <span className="whitespace-nowrap">Trailer</span>
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* 1. Play Button */}
+                      {(() => {
+                        const isUpcoming = Boolean(activeDetails.releaseDate && new Date(activeDetails.releaseDate) > new Date());
+                        const buttonText = isUpcoming ? 'Upcoming' : (isSeries ? `Play S${activeSeason} E1` : 'Play Movie');
+
+                        return (
+                          <button
+                            onClick={() => {
+                              if (isUpcoming) return;
+                              if (isSeries && currentEpisodesList[0]) onPlay(activeDetails, currentEpisodesList[0]);
+                              else onPlay(activeDetails);
+                            }}
+                            disabled={isUpcoming}
+                            className={`h-11 sm:h-12 px-6 sm:px-8 font-black text-xs sm:text-sm rounded-full shadow-xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 hover:scale-[1.02] cursor-pointer ${
+                              isUpcoming
+                                ? 'bg-zinc-800 text-zinc-500 border border-white/5 cursor-default'
+                                : 'bg-white hover:bg-zinc-200 text-black'
+                            }`}
+                          >
+                            {isUpcoming ? <Film className="w-4 h-4" /> : <Play className="w-4 h-4 fill-black text-black" />}
+                            <span className="whitespace-nowrap">{buttonText}</span>
+                          </button>
+                        );
+                      })()}
+
+                      {/* 2. Trailer Button */}
+                      {trailerKey && (
+                        <button
+                          onClick={() => setActiveLightbox({ type: 'video', url: `https://www.youtube.com/watch?v=${trailerKey}`, title: `${activeDetails.title} Official Trailer` })}
+                          className="h-11 sm:h-12 px-5 sm:px-6 bg-zinc-800/40 hover:bg-zinc-700/60 border border-white/15 text-white font-black text-xs sm:text-sm rounded-full shadow-xl flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md"
+                        >
+                          <Play className="w-4 h-4" />
+                          <span className="whitespace-nowrap">Trailer</span>
+                        </button>
+                      )}
+
+                      {/* 3. Watchlist Toggle Button (+) */}
+                      <button
+                        onClick={() => onToggleWatchlist(activeDetails)}
+                        className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full border flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md ${
+                          isInWatchlist
+                            ? 'bg-[#E50914] border-[#E50914] text-white shadow-lg'
+                            : 'bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60'
+                        }`}
+                        title={isInWatchlist ? t('details.remove_from_watchlist') : t('details.add_to_watchlist')}
                       >
+                        {isInWatchlist ? <Check className="w-5 h-5 stroke-[2.5]" /> : <Plus className="w-5 h-5" />}
+                      </button>
+
+                      {/* Notes — markdown breakdown for this title */}
+                      <button
+                        type="button"
+                        onClick={() => setShowNotes(true)}
+                        className="h-11 sm:h-12 px-4 sm:px-5 rounded-full border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer backdrop-blur-md"
+                        title="Notes"
+                      >
+                        <NotebookPen className="w-4 h-4" />
+                        <span>Notes</span>
+                      </button>
+
+                      {/* 4. Add to Custom List Button */}
+                      <button
+                        type="button"
+                        onClick={() => setShowAddToListPopup(true)}
+                        className="h-11 sm:h-12 px-4 sm:px-5 rounded-full border flex items-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer backdrop-blur-md"
+                        title={t('details.add_to_custom_list')}
+                      >
+                        <ListPlus className="w-4 h-4" />
+                        <span>{t('details.add_to_list')}</span>
+                      </button>
+
+                      {/* 5. Rate Button (ThumbsUp / Love / Dislike icon) */}
+                      <div className="relative" ref={ratePopoverRef}>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            persistRate(selectedRate === 'not' ? null : 'not');
+                            setShowRatePopover((prev) => !prev);
                           }}
-                          className={`flex flex-col items-center gap-1.5 p-2 sm:p-2.5 rounded-2xl transition-all cursor-pointer group ${
-                            selectedRate === 'not' ? 'bg-white/20 text-white scale-105' : 'hover:bg-white/10 text-zinc-300'
+                          className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full border flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer backdrop-blur-md ${
+                            selectedRate
+                              ? 'bg-zinc-200 text-black border-white shadow-lg'
+                              : 'bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60'
                           }`}
+                          title="Rate this title"
                         >
-                          <ThumbsDown className="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" />
-                          <span className="text-[10px] sm:text-xs font-bold">Not for me</span>
+                          {selectedRate === 'love' ? (
+                            <Heart className="w-5 h-5 fill-red-500 text-red-500" />
+                          ) : selectedRate === 'not' ? (
+                            <ThumbsDown className="w-5 h-5 text-zinc-900 fill-zinc-900" />
+                          ) : (
+                            <ThumbsUp className={`w-5 h-5 ${selectedRate ? 'fill-black text-black' : ''}`} />
+                          )}
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            persistRate(selectedRate === 'like' ? null : 'like');
-                          }}
-                          className={`flex flex-col items-center gap-1.5 p-2 sm:p-2.5 rounded-2xl transition-all cursor-pointer group ${
-                            selectedRate === 'like' ? 'bg-white/20 text-white scale-105' : 'hover:bg-white/10 text-zinc-300'
-                          }`}
-                        >
-                          <ThumbsUp className="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" />
-                          <span className="text-[10px] sm:text-xs font-bold">I like this</span>
-                        </button>
+                        {/* Floating Rate Popover */}
+                        {showRatePopover && (
+                          <div
+                            className="absolute bottom-14 left-0 sm:left-1/2 sm:-translate-x-1/2 z-50 bg-[#1d191c]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-3 sm:p-4 shadow-[0_20px_50px_rgba(0,0,0,0.9)] flex items-center gap-3 sm:gap-5 animate-scaleUp whitespace-nowrap select-none"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                persistRate(selectedRate === 'not' ? null : 'not');
+                              }}
+                              className={`flex flex-col items-center gap-1.5 p-2 sm:p-2.5 rounded-2xl transition-all cursor-pointer group ${
+                                selectedRate === 'not' ? 'bg-white/20 text-white scale-105' : 'hover:bg-white/10 text-zinc-300'
+                              }`}
+                            >
+                              <ThumbsDown className="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" />
+                              <span className="text-[10px] sm:text-xs font-bold">Not for me</span>
+                            </button>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            persistRate(selectedRate === 'love' ? null : 'love');
-                          }}
-                          className={`flex flex-col items-center gap-1.5 p-2 sm:p-2.5 rounded-2xl transition-all cursor-pointer group ${
-                            selectedRate === 'love' ? 'bg-red-500/25 text-red-500 scale-105' : 'hover:bg-white/10 text-zinc-300'
-                          }`}
-                        >
-                          <Heart className={`w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform ${selectedRate === 'love' ? 'fill-red-500 text-red-500' : ''}`} />
-                          <span className="text-[10px] sm:text-xs font-bold">Love this!</span>
-                        </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                persistRate(selectedRate === 'like' ? null : 'like');
+                              }}
+                              className={`flex flex-col items-center gap-1.5 p-2 sm:p-2.5 rounded-2xl transition-all cursor-pointer group ${
+                                selectedRate === 'like' ? 'bg-white/20 text-white scale-105' : 'hover:bg-white/10 text-zinc-300'
+                              }`}
+                            >
+                              <ThumbsUp className="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" />
+                              <span className="text-[10px] sm:text-xs font-bold">I like this</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                persistRate(selectedRate === 'love' ? null : 'love');
+                              }}
+                              className={`flex flex-col items-center gap-1.5 p-2 sm:p-2.5 rounded-2xl transition-all cursor-pointer group ${
+                                selectedRate === 'love' ? 'bg-red-500/25 text-red-500 scale-105' : 'hover:bg-white/10 text-zinc-300'
+                              }`}
+                            >
+                              <Heart className={`w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform ${selectedRate === 'love' ? 'fill-red-500 text-red-500' : ''}`} />
+                              <span className="text-[10px] sm:text-xs font-bold">Love this!</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  {/* 6. Three Dots Options Button (...) */}
-                  <button
-                    type="button"
-                    onClick={openHeroMenuFromButton}
-                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-full border flex items-center justify-center transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer shadow-lg shrink-0 backdrop-blur-md"
-                    title="More Options"
-                    aria-label="More Options"
-                  >
-                    <MoreHorizontal className="w-5 h-5" />
-                  </button>
+                      {/* 6. Three Dots Options Button (...) */}
+                      <button
+                        type="button"
+                        onClick={openHeroMenuFromButton}
+                        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full border flex items-center justify-center transition-all duration-200 active:scale-95 bg-zinc-900/40 border-white/15 text-zinc-200 hover:border-white hover:bg-zinc-800/60 cursor-pointer shadow-lg shrink-0 backdrop-blur-md"
+                        title="More Options"
+                        aria-label="More Options"
+                      >
+                        <MoreHorizontal className="w-5 h-5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1608,7 +1644,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
           <div className="relative flex flex-1 flex-col bg-white/5 backdrop-blur-md">
 
               {/* Add to List Glassmorphic Modal (Portaled to document.body) */}
-              {showAddToListPopup && createPortal(
+              {!isVisitorMode && showAddToListPopup && createPortal(
                 <div
                   className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4 animate-fadeIn"
                   onClick={() => setShowAddToListPopup(false)}
@@ -1623,7 +1659,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                     {/* Ambient glow */}
                     <div className="absolute -top-24 -left-24 w-60 h-60 bg-[#E50914]/15 rounded-full blur-3xl pointer-events-none" />
 
-                    {/* Close Button in 50% border radius glassmorphism */}
+                    {/* Close Button */}
                     <button
                       onClick={() => setShowAddToListPopup(false)}
                       className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer z-10"
@@ -1645,14 +1681,14 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
                     {/* Lists Container */}
                     <div className="flex flex-col gap-3 relative z-10 overflow-hidden">
-                      {lists.length === 0 ? (
+                      {lists.filter((l) => !l.isFrozen).length === 0 ? (
                         <div className="text-center py-6 px-4 bg-white/[0.02] border border-white/5 rounded-2xl text-zinc-400">
                           <FolderIcon className="w-10 h-10 mx-auto text-zinc-600 mb-2" />
                           <p className="font-bold text-sm text-white mb-1">{t('lists.subtitle')}</p>
                         </div>
                       ) : (
                         <div className="space-y-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
-                          {lists.map((list) => {
+                          {lists.filter((l) => !l.isFrozen).map((list) => {
                             const count = Array.isArray(list.items) && list.items.length > 0 ? list.items.length : (list.itemIds?.length ?? 0);
                             const alreadyAdded = activeDetails
                               ? (Array.isArray(list.items) && list.items.some((i) => i.id === activeDetails.id || `${i.provider}-${i.id}` === `${activeDetails.provider}-${activeDetails.id}`)) ||
@@ -1664,16 +1700,24 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                                 key={list.id}
                                 onClick={() => {
                                   if (activeDetails && addItemToListById) {
-                                    addItemToListById(list.id, activeDetails);
-                                    setShowAddToListPopup(false);
-                                    setToastMessage(`Added "${activeDetails.title}" to ${list.name}`);
-                                    setTimeout(() => setToastMessage(null), 3000);
+                                    void addItemToListById(list.id, activeDetails).then((res) => {
+                                      setShowAddToListPopup(false);
+                                      if (res.ok) {
+                                        setToastMessage(`Added "${activeDetails.title}" to ${list.name}`);
+                                      } else {
+                                        setToastMessage(res.error || 'Could not add item to list');
+                                      }
+                                      setTimeout(() => setToastMessage(null), 3000);
+                                    });
                                   }
                                 }}
                                 className="w-full px-4 py-3 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 flex items-center gap-3.5 text-zinc-200 transition-all text-left cursor-pointer group active:scale-[0.99]"
                               >
-                                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 group-hover:text-white group-hover:bg-[#E50914]/20 group-hover:border-[#E50914]/30 shrink-0 transition-all">
+                                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 group-hover:text-white group-hover:bg-[#E50914]/20 group-hover:border-[#E50914]/30 shrink-0 transition-all relative">
                                   <FolderIcon className="w-5 h-5" />
+                                  {list.isPublic && (
+                                    <Globe className="w-3 h-3 text-[#E50914] absolute -bottom-1 -right-1" />
+                                  )}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <p className="font-bold text-sm text-white truncate">{list.name}</p>
@@ -1702,7 +1746,6 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         onClick={() => {
                           setShowAddToListPopup(false);
                           setShowNewListPopup(true);
-                          setNewListName('');
                         }}
                         className="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-white/15 hover:border-white/35 bg-white/[0.02] hover:bg-white/5 flex items-center justify-center gap-2 text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition-all cursor-pointer active:scale-98"
                       >
@@ -1715,102 +1758,23 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                 document.body
               )}
 
-              {/* Create New List Modal (Portaled to document.body) */}
-              {showNewListPopup && createPortal(
-                <div
-                  className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn"
-                  onClick={() => { setShowNewListPopup(false); setNewListName(''); }}
-                >
-                  <div
-                    className="relative w-full max-w-md bg-[#181514]/95 sm:bg-[#181514]/90 backdrop-blur-3xl border-t sm:border border-white/15 rounded-t-[32px] sm:rounded-3xl p-6 pb-10 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.95)] flex flex-col gap-5 animate-slideUp sm:animate-scaleUp overflow-hidden"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {/* Mobile drag handle */}
-                    <div className="w-10 h-1 bg-white/25 rounded-full mx-auto mb-1 shrink-0 sm:hidden" />
-
-                    {/* Ambient glow */}
-                    <div className="absolute -top-24 -left-24 w-60 h-60 bg-[#E50914]/15 rounded-full blur-3xl pointer-events-none" />
-
-                    {/* Close Button in 50% border radius glassmorphism */}
-                    <button
-                      onClick={() => { setShowNewListPopup(false); setNewListName(''); }}
-                      className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer z-10"
-                      title={t('common.close')}
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-
-                    {/* Header / Icon */}
-                    <div className="flex items-center gap-3.5 relative z-10">
-                      <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center text-white shrink-0 shadow-inner">
-                        <FolderIcon className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-black font-['Outfit'] text-white">{t('actions.create_new_list')}</h3>
-                        <p className="text-xs text-slate-400">{t('lists.new_list_prompt')}</p>
-                      </div>
-                    </div>
-
-                    {/* Form Input */}
-                    <div className="flex flex-col gap-2 relative z-10">
-                      <input
-                        value={newListName}
-                        onChange={(e) => setNewListName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            const name = newListName.trim();
-                            if (name && createNewList && activeDetails && addItemToListById) {
-                              const created = createNewList(name);
-                              if (created) addItemToListById(created.id, activeDetails);
-                              setNewListName('');
-                              setShowNewListPopup(false);
-                              setToastMessage(`Created "${name}" and added "${activeDetails.title}"`);
-                              setTimeout(() => setToastMessage(null), 3000);
-                            }
-                          }
-                          if (e.key === 'Escape') { setShowNewListPopup(false); setNewListName(''); }
-                        }}
-                        placeholder={t('actions.new_list_placeholder')}
-                        className="w-full bg-black/50 border border-white/15 focus:border-white/40 rounded-2xl px-4 py-3.5 text-white placeholder:text-slate-500 font-medium text-base focus:outline-none focus:ring-2 focus:ring-red-500/40 transition-all shadow-inner"
-                        autoFocus
-                      />
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center justify-end gap-3 pt-2 relative z-10">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowNewListPopup(false);
-                          setShowAddToListPopup(true);
-                          setNewListName('');
-                        }}
-                        className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-bold transition-all cursor-pointer"
-                      >
-                        {t('common.back')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const name = newListName.trim();
-                          if (name && createNewList && activeDetails && addItemToListById) {
-                            const created = createNewList(name);
-                            if (created) addItemToListById(created.id, activeDetails);
-                            setNewListName('');
-                            setShowNewListPopup(false);
-                            setToastMessage(`Created "${name}" and added "${activeDetails.title}"`);
-                            setTimeout(() => setToastMessage(null), 3000);
-                          }
-                        }}
-                        disabled={!newListName.trim() || !createNewList}
-                        className="px-6 py-2.5 rounded-xl bg-[#E50914] hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-lg shadow-red-950/50 transition-all active:scale-95 cursor-pointer"
-                      >
-                        {t('actions.create_list_button')}
-                      </button>
-                    </div>
-                  </div>
-                </div>,
-                document.body
+              {/* Shared Create New List Modal with Make it public toggle + Info Guide */}
+              {!isVisitorMode && createNewList && (
+                <CreateListModal
+                  isOpen={showNewListPopup}
+                  onClose={() => setShowNewListPopup(false)}
+                  onBack={() => {
+                    setShowNewListPopup(false);
+                    setShowAddToListPopup(true);
+                  }}
+                  isKids={audience === 'kids'}
+                  initialItem={activeDetails}
+                  onCreate={createNewList}
+                  onCreated={(created) => {
+                    setToastMessage(`Created "${created.name}" and added "${activeDetails.title}"`);
+                    setTimeout(() => setToastMessage(null), 3000);
+                  }}
+                />
               )}
 
           {/* Episodes — only for series, fully API-driven */}
@@ -1873,10 +1837,12 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                             ) : (
                               <div className="w-full h-full flex items-center justify-center bg-zinc-800 text-zinc-500 text-xs font-bold">No image</div>
                             )}
-                            <div onClick={() => onPlay(activeDetails, ep)} className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer">
-                              <GlassPlayButton size="md" />
-                            </div>
-                            {isWatched && (
+                            {!isVisitorMode && (
+                              <div onClick={() => onPlay(activeDetails, ep)} className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer">
+                                <GlassPlayButton size="md" />
+                              </div>
+                            )}
+                            {!isVisitorMode && isWatched && (
                               <div className="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white text-black flex items-center justify-center shadow-lg font-black" title="Watched">
                                 <Check className="w-3.5 h-3.5 stroke-[3]" />
                               </div>
@@ -1884,14 +1850,16 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                           </div>
 
                           {/* 3 Dots Options Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => openEpisodeMenuFromButton(e, epId, isMenuOpen)}
-                            className={`absolute top-2 z-30 w-7 h-7 rounded-full bg-black/80 hover:bg-black/95 text-white flex items-center justify-center border border-white/20 backdrop-blur-md transition-all active:scale-90 cursor-pointer shadow-lg ${isWatched ? 'right-10' : 'right-2'}`}
-                            title="Options"
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </button>
+                          {!isVisitorMode && (
+                            <button
+                              type="button"
+                              onClick={(e) => openEpisodeMenuFromButton(e, epId, isMenuOpen)}
+                              className={`absolute top-2 z-30 w-7 h-7 rounded-full bg-black/80 hover:bg-black/95 text-white flex items-center justify-center border border-white/20 backdrop-blur-md transition-all active:scale-90 cursor-pointer shadow-lg ${isWatched ? 'right-10' : 'right-2'}`}
+                              title="Options"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                         <div className="flex-1 flex flex-col gap-1.5 self-start">
                           <div className="flex items-center gap-2">
@@ -1899,7 +1867,13 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                               EPISODE {ep.episodeNumber || ep.number}{ep.duration ? ` · ${ep.duration}` : ''}
                             </span>
                           </div>
-                          <h3 onClick={() => onPlay(activeDetails, ep)} className="text-sm sm:text-base font-black text-white hover:text-red-500 transition-colors leading-snug cursor-pointer font-['Outfit']">
+                          <h3
+                            onClick={() => {
+                              if (isVisitorMode) onVisitorSignIn?.();
+                              else onPlay(activeDetails, ep);
+                            }}
+                            className="text-sm sm:text-base font-black text-white hover:text-red-500 transition-colors leading-snug cursor-pointer font-['Outfit']"
+                          >
                             {ep.title}
                           </h3>
                           {ep.overview && <p className="text-xs text-zinc-400 leading-relaxed font-normal line-clamp-3">{ep.overview}</p>}
@@ -1933,7 +1907,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                       return (
                         <button
                           key={ep.id}
-                          onClick={() => onPlay(activeDetails, ep)}
+                          onClick={() => {
+                            if (isVisitorMode) onVisitorSignIn?.();
+                            else onPlay(activeDetails, ep);
+                          }}
                           title={`E${epNum}: ${ep.title} — ★ ${score.toFixed(1)}`}
                           className="group flex flex-col items-center gap-1.5 shrink-0 w-10 sm:w-12"
                         >
@@ -2016,15 +1993,17 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                             </div>
 
                             {/* Play overlay */}
-                            <div
-                              onClick={() => onPlay(part)}
-                              className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer"
-                            >
-                              <GlassPlayButton size="md" />
-                            </div>
+                            {!isVisitorMode && (
+                              <div
+                                onClick={() => onPlay(part)}
+                                className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 cursor-pointer"
+                              >
+                                <GlassPlayButton size="md" />
+                              </div>
+                            )}
 
                             {/* Watched Indicator */}
-                            {isWatched && (
+                            {!isVisitorMode && isWatched && (
                               <div className="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white text-black flex items-center justify-center shadow-lg font-black" title="Watched">
                                 <Check className="w-3.5 h-3.5 stroke-[3]" />
                               </div>
@@ -2032,14 +2011,16 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                           </div>
 
                           {/* 3 Dots Options Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => openCollectionMenuFromButton(e, part.id, isMenuOpen)}
-                            className={`absolute top-2 z-30 w-7 h-7 rounded-full bg-black/80 hover:bg-black/95 text-white flex items-center justify-center border border-white/20 backdrop-blur-md transition-all active:scale-90 cursor-pointer shadow-lg ${isWatched ? 'right-10' : 'right-2'}`}
-                            title="Options"
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </button>
+                          {!isVisitorMode && (
+                            <button
+                              type="button"
+                              onClick={(e) => openCollectionMenuFromButton(e, part.id, isMenuOpen)}
+                              className={`absolute top-2 z-30 w-7 h-7 rounded-full bg-black/80 hover:bg-black/95 text-white flex items-center justify-center border border-white/20 backdrop-blur-md transition-all active:scale-90 cursor-pointer shadow-lg ${isWatched ? 'right-10' : 'right-2'}`}
+                              title="Options"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </button>
+                          )}
 
                         </div>
 
@@ -2059,6 +2040,8 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                             onClick={() => {
                               if (!isCurrent && onOpenDetails) {
                                 onOpenDetails(part);
+                              } else if (isVisitorMode) {
+                                onVisitorSignIn?.();
                               } else {
                                 onPlay(part);
                               }
@@ -2444,6 +2427,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
                         key={`${item.id}-${idx}`}
                         onClick={() => {
                           if (onOpenDetails) onOpenDetails(item);
+                          else if (isVisitorMode) onVisitorSignIn?.();
                           else onPlay(item);
                         }}
                         className="group/card relative shrink-0 cursor-pointer transition-all duration-300 select-none w-[230px] sm:w-[280px] lg:w-[310px]"
@@ -2483,45 +2467,49 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
 
                           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-60 group-hover/card:opacity-100 transition-opacity duration-300" />
 
-                          {/* Center play — Trailers & Extras inspiration */}
-                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 z-10">
-                            <GlassPlayButton
-                              size="lg"
-                              onClick={(e) => { e.stopPropagation(); onPlay(item); }}
-                              title="Watch Now"
-                            />
-                          </div>
+                          {!isVisitorMode && (
+                            <>
+                              {/* Center play — Trailers & Extras inspiration */}
+                              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 z-10">
+                                <GlassPlayButton
+                                  size="lg"
+                                  onClick={(e) => { e.stopPropagation(); onPlay(item); }}
+                                  title="Watch Now"
+                                />
+                              </div>
 
-                          {/* Home-row hover action panel */}
-                          <div className="absolute inset-x-0 bottom-0 p-3 flex items-center justify-between opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 z-20">
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                onClick={(e) => { e.stopPropagation(); onPlay(item); }}
-                                className="w-7 h-7 rounded-full bg-white hover:bg-slate-200 text-black flex items-center justify-center shadow transition-transform hover:scale-110 active:scale-95"
-                                title="Watch Now"
-                              >
-                                <Play className="w-3.5 h-3.5 fill-black ml-0.5" />
-                              </button>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); onToggleWatchlist(item); }}
-                                className={`w-7 h-7 rounded-full flex items-center justify-center border transition-transform hover:scale-110 active:scale-95 ${
-                                  isSaved
-                                    ? 'bg-[#E50914] border-[#E50914] text-white'
-                                    : 'bg-black/40 border-white/30 text-white hover:bg-black/60'
-                                }`}
-                                title={isSaved ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                              >
-                                {isSaved ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : <Plus className="w-3.5 h-3.5" />}
-                              </button>
-                            </div>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); if (onOpenDetails) onOpenDetails(item); else onPlay(item); }}
-                              className="w-7 h-7 rounded-full bg-black/40 border border-white/30 hover:border-white/60 text-white flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
-                              title="Open Details"
-                            >
-                              <ChevronDown className="w-4 h-4" />
-                            </button>
-                          </div>
+                              {/* Home-row hover action panel */}
+                              <div className="absolute inset-x-0 bottom-0 p-3 flex items-center justify-between opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 z-20">
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); onPlay(item); }}
+                                    className="w-7 h-7 rounded-full bg-white hover:bg-slate-200 text-black flex items-center justify-center shadow transition-transform hover:scale-110 active:scale-95"
+                                    title="Watch Now"
+                                  >
+                                    <Play className="w-3.5 h-3.5 fill-black ml-0.5" />
+                                  </button>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); onToggleWatchlist(item); }}
+                                    className={`w-7 h-7 rounded-full flex items-center justify-center border transition-transform hover:scale-110 active:scale-95 ${
+                                      isSaved
+                                        ? 'bg-[#E50914] border-[#E50914] text-white'
+                                        : 'bg-black/40 border-white/30 text-white hover:bg-black/60'
+                                    }`}
+                                    title={isSaved ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                                  >
+                                    {isSaved ? <Check className="w-3.5 h-3.5 stroke-[3px]" /> : <Plus className="w-3.5 h-3.5" />}
+                                  </button>
+                                </div>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); if (onOpenDetails) onOpenDetails(item); else onPlay(item); }}
+                                  className="w-7 h-7 rounded-full bg-black/40 border border-white/30 hover:border-white/60 text-white flex items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                                  title="Open Details"
+                                >
+                                  <ChevronDown className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </>
+                          )}
                         </div>
 
                         {/* Persistent title + meta below — Trailers & Extras inspiration */}
@@ -2554,7 +2542,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     </div>
 
     {/* Portaled Hero Action Sheet / Power Menu for Main Title (Series / Collection / Movie) */}
-    {activeDetails && (
+    {!isVisitorMode && activeDetails && (
       <HeroMediaActionSheet
         isOpen={showHeroMenu}
         onClose={() => { setShowHeroMenu(false); setHeroMenuAnchor(null); }}
@@ -2588,7 +2576,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     )}
 
     {/* Portaled Item Action Sheet for Selected Episode */}
-    {activeEpisode && (
+    {!isVisitorMode && activeEpisode && (
       <ItemActionSheet
         isOpen={!!activeEpisode}
         onClose={() => { setActiveEpisodeMenuId(null); setEpisodeMenuAnchor(null); }}
@@ -2608,7 +2596,7 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     )}
 
     {/* Portaled Item Action Sheet for Selected Collection Part */}
-    {activeCollectionPart && (
+    {!isVisitorMode && activeCollectionPart && (
       <ItemActionSheet
         isOpen={!!activeCollectionPart}
         onClose={() => { setActiveCollectionMenuId(null); setCollectionMenuAnchor(null); }}
@@ -2628,12 +2616,14 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     )}
 
     {/* Markdown Notes — bottom sheet on mobile, popup on desktop */}
-    <NotesSheet
-      isOpen={showNotes}
-      onClose={() => setShowNotes(false)}
-      media={activeDetails}
-      profileId={profileId}
-    />
+    {!isVisitorMode && (
+      <NotesSheet
+        isOpen={showNotes}
+        onClose={() => setShowNotes(false)}
+        media={activeDetails}
+        profileId={profileId}
+      />
+    )}
 
     {/* Floating Toast Notification */}
     {toastMessage && createPortal(

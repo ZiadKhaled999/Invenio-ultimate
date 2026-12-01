@@ -206,9 +206,56 @@ export interface MediaList {
   id: string;
   name: string;
   itemIds: string[];
-  /** Full snapshots so a list is independent from the watchlist. */
+  /** Full item snapshots — lists are independent from the watchlist. */
   items: MediaItem[];
   createdAt: number;
+  isPublic?: boolean;
+  isFrozen?: boolean;
+  shareSlug?: string | null;
+  authorProfileId?: string | null;
+  authorName?: string | null;
+  authorAvatar?: string | null;
+  remixedFromListId?: string | null;
+  remixedFromSlug?: string | null;
+  remixedFromAuthorName?: string | null;
+  remixedSourceSnapshot?: string[] | null;
+  /** Exclusively populated for the creating author profile. */
+  remixCount?: number;
+  publishedAt?: number | null;
+}
+
+export interface PublicListResponse {
+  id: string;
+  name: string;
+  shareSlug: string;
+  isPublic: boolean;
+  isFrozen: boolean;
+  authorProfileId: string | null;
+  authorName: string;
+  authorAvatar: string;
+  items: MediaItem[];
+  itemCount: number;
+  isOwnerAccount: boolean;
+  isCreatingProfile: boolean;
+  canRemix: boolean;
+  viewerIsKids: boolean;
+  createdAt: number;
+}
+
+export interface PublicAuthorListSummary {
+  id: string;
+  name: string;
+  shareSlug: string;
+  itemCount: number;
+  previewPosters: string[];
+  createdAt: number;
+}
+
+export interface PublicAuthorListsResponse {
+  authorProfileId: string;
+  authorName: string;
+  authorAvatar: string;
+  lists: PublicAuthorListSummary[];
 }
 
 export interface ApiError {

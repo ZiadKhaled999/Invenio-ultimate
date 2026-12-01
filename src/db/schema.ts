@@ -109,16 +109,27 @@ export const continueWatching = pgTable('continue_watching', {
 export const mediaLists = pgTable('media_lists', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
-  profileId: text('profile_id').notNull(),
+  /** Nullable so public lists survive profile deletion as frozen read-only snapshots. */
+  profileId: text('profile_id'),
   name: text('name').notNull(),
+  isPublic: boolean('is_public').default(false).notNull(),
+  isFrozen: boolean('is_frozen').default(false).notNull(),
+  shareSlug: text('share_slug').unique(),
+  authorProfileId: text('author_profile_id'),
+  authorName: text('author_name'),
+  authorAvatar: text('author_avatar'),
+  remixedFromListId: text('remixed_from_list_id'),
+  remixedFromSlug: text('remixed_from_slug'),
+  remixedFromAuthorName: text('remixed_from_author_name'),
+  remixedSourceSnapshot: jsonb('remixed_source_snapshot').$type<string[] | null>(),
+  remixCount: integer('remix_count').default(0).notNull(),
+  publishedAt: bigint('published_at', { mode: 'number' }),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   userIdx: index('media_lists_user_idx').on(t.userId, t.profileId),
-  profileFk: foreignKey({
-    columns: [t.userId, t.profileId],
-    foreignColumns: [profiles.userId, profiles.id],
-    name: 'media_lists_profile_fk',
-  }).onDelete('cascade'),
+  slugIdx: index('media_lists_slug_idx').on(t.shareSlug),
+  authorIdx: index('media_lists_author_idx').on(t.authorProfileId, t.isPublic),
 }));
 
 export const mediaListItems = pgTable('media_list_items', {
@@ -129,6 +140,17 @@ export const mediaListItems = pgTable('media_list_items', {
   addedAt: bigint('added_at', { mode: 'number' }).notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.listId, t.mediaId] }),
+}));
+
+export const listRemixes = pgTable('list_remixes', {
+  sourceListId: text('source_list_id').notNull().references(() => mediaLists.id, { onDelete: 'cascade' }),
+  remixerUserId: text('remixer_user_id').notNull(),
+  remixerProfileId: text('remixer_profile_id').notNull(),
+  clonedListId: text('cloned_list_id').references(() => mediaLists.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.sourceListId, t.remixerProfileId] }),
+  remixerIdx: index('list_remixes_remixer_idx').on(t.remixerUserId, t.remixerProfileId),
 }));
 
 /* ---------- details-screen state ---------- */

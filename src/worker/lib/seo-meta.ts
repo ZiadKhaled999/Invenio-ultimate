@@ -1,5 +1,8 @@
 import { TMDBProvider } from '../providers/tmdb.js';
-import type { MediaDetails, PersonDetails } from '../../shared/types.js';
+import { withPublicDb } from '../../db/client.js';
+import { mediaLists, mediaListItems } from '../../db/schema.js';
+import { eq, and, asc } from 'drizzle-orm';
+import type { MediaDetails, MediaItem, PersonDetails } from '../../shared/types.js';
 
 export const CANONICAL_ORIGIN = 'https://invenio-ultimate.pages.dev';
 export const SITE_NAME = 'INVENIO';
@@ -613,6 +616,66 @@ export async function resolveSeoForPath(
         },
       };
     }
+  }
+
+  // Shared Dynamic Custom List route: /l/:slug
+  if (first === 'l' && segments[1]) {
+    const slug = segments[1];
+    const canonicalUrl = `${origin}/l/${encodeURIComponent(slug)}`;
+    const listLookup = await withTimeout(
+      withPublicDb(async (db) => {
+        const listRow = await db
+          .select()
+          .from(mediaLists)
+          .where(and(eq(mediaLists.shareSlug, slug), eq(mediaLists.isPublic, true)))
+          .then((r) => r[0]);
+        if (!listRow) return null;
+        const firstItems = await db
+          .select()
+          .from(mediaListItems)
+          .where(eq(mediaListItems.listId, listRow.id))
+          .orderBy(asc(mediaListItems.position));
+        return { listRow, firstItems };
+      }),
+      1800,
+    );
+
+    if (listLookup?.listRow) {
+      const { listRow, firstItems } = listLookup;
+      const author = listRow.authorName || 'Curator';
+      const firstMedia = (firstItems[0]?.media as MediaItem | undefined) ?? undefined;
+      const image = firstMedia?.backdrop || firstMedia?.banner || firstMedia?.poster || ogImage;
+      const countLabel = `${firstItems.length} ${firstItems.length === 1 ? 'title' : 'titles'}`;
+      const title = `${listRow.name} — Curated List by ${author} | INVENIO`;
+      const description = `Browse "${listRow.name}" (${countLabel}) curated by ${author} on INVENIO. Watch official trailers and details instantly or remix into your watchlist.`;
+      return {
+        title,
+        description,
+        canonicalUrl,
+        robots: 'index, follow, max-image-preview:large',
+        ogType: 'website',
+        ogImage: image,
+        ogImageAlt: `${listRow.name} — Curated List on INVENIO`,
+        bodyHtml: buildPreRenderedShell({
+          h1: listRow.name,
+          lead: `${countLabel} curated by ${author} on INVENIO.`,
+        }),
+      };
+    }
+
+    return {
+      title: 'Shared Custom List — INVENIO',
+      description: 'Open this curated Dynamic Custom List on INVENIO to preview titles, trailers, and details.',
+      canonicalUrl,
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage,
+      ogImageAlt: DEFAULT_TITLE,
+      bodyHtml: buildPreRenderedShell({
+        h1: 'Shared Custom List — INVENIO',
+        lead: 'Loading curated collection on INVENIO.',
+      }),
+    };
   }
 
   // Unknown path -> true HTTP 404 (prevents Soft 404 index pollution)
