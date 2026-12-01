@@ -10,9 +10,18 @@
   function markTried() {
     try { sessionStorage.setItem(RECOVERY_KEY, '1'); } catch (e) {}
   }
+  function revealFallback() {
+    // The static home shell is hidden by `html.invenio-booting` (see
+    // index.html) so the landing page is what visitors see first. If boot
+    // ultimately fails, reveal that shell instead of an empty black page.
+    try { document.documentElement.classList.remove('invenio-booting'); } catch (e) {}
+  }
   function recover(reason) {
     if (navigator.onLine === false) return;
     if (window.__invenioBooted || alreadyTried()) return;
+    // The home shell is hidden until the app boots; never leave the visitor
+    // on a black page while the recovery reload is prepared.
+    revealFallback();
     markTried();
     if (window.console && console.warn) console.warn('[invenio] boot recovery:', reason);
     var finished = false;
@@ -92,6 +101,7 @@
       if (window.__invenioBooted) return;
       var root = document.getElementById('root');
       if (!root) return;
+      revealFallback();
       if (!alreadyTried()) {
         recover('app did not mount');
         return;

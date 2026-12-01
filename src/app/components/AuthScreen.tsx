@@ -139,7 +139,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   }
 
   return (
-    <div key="auth-main-shell" className="fixed inset-0 bg-white z-[99] overflow-y-auto select-none font-['Plus_Jakarta_Sans',sans-serif] text-slate-900 antialiased">
+    <div key="auth-main-shell" className="fixed inset-0 bg-black z-[99] overflow-y-auto select-none font-['Plus_Jakarta_Sans',sans-serif] text-slate-900 antialiased">
       <OfflineBanner />
       <style>{`
         .region-scroll::-webkit-scrollbar { width: 6px; }

@@ -970,15 +970,6 @@ export function App() {
     }
   };
 
-  // Loading state
-  if (!isLoaded && !authReady) {
-    return (
-      <div className="fixed inset-0 bg-black flex items-center justify-center">
-        <LoaderOne size="lg" />
-      </div>
-    );
-  }
-
   const startVisitorSignIn = () => {
     if (sharedListSlug) {
       pendingSharedSlugRef.current = sharedListSlug;
