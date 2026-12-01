@@ -86,32 +86,6 @@ export const LoaderOne: React.FC<LoaderOneProps> = ({ className = '', size = 'md
           strokeLinecap="round"
         />
       </svg>
-
-      {/* Soft offset shadow layer */}
-      <svg
-        className="w-full h-full absolute inset-0 blur-[5px] opacity-30 translate-x-[2px] translate-y-[2px] pointer-events-none"
-        viewBox="0 0 200 200"
-        aria-hidden="true"
-      >
-        <path
-          className="loader15-halvan"
-          d={SPIRAL_PATH}
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth="23"
-          strokeLinecap="round"
-        />
-        <circle
-          className="loader15-strecken"
-          cx="100"
-          cy="100"
-          r="64"
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth="23"
-          strokeLinecap="round"
-        />
-      </svg>
     </div>
   );
 };
