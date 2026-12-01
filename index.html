@@ -3,13 +3,103 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>INVENIO — Media Discovery & Streaming</title>
-    <meta name="description" content="Next-generation media discovery and streaming hub with multi-provider HLS playback." />
+    <title>INVENIO — Free Movies, Series & Media Discovery</title>
+    <meta
+      name="description"
+      content="Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback."
+    />
+    <meta
+      name="keywords"
+      content="INVENIO, stream movies online, watch TV series, media discovery hub, HLS streaming, world cinema, custom watchlists, kids streaming mode, progressive web app"
+    />
+    <meta name="author" content="INVENIO" />
+    <meta name="application-name" content="INVENIO" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="google-site-verification" content="nKgtmfmvXY6zrTeTK97ctXOteHaCYNoIfx54PYmdgh8" />
-    <meta property="og:title" content="INVENIO — Media Discovery & Streaming" />
-    <meta property="og:description" content="Next-generation media discovery and streaming hub with multi-provider HLS playback." />
+    <link rel="canonical" href="https://invenio-ultimate.pages.dev/" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+    <!-- OpenGraph Social Share Metadata -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="INVENIO" />
+    <meta property="og:url" content="https://invenio-ultimate.pages.dev/" />
+    <meta property="og:title" content="INVENIO — Free Movies, Series & Media Discovery" />
+    <meta
+      property="og:description"
+      content="Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback."
+    />
+    <meta property="og:image" content="https://invenio-ultimate.pages.dev/og-cover.jpg" />
+    <meta property="og:image:secure_url" content="https://invenio-ultimate.pages.dev/og-cover.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="675" />
+    <meta property="og:image:alt" content="INVENIO — Media Discovery & Streaming Hub" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ar_SA" />
+
+    <!-- Twitter / X Social Card -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://invenio-ultimate.pages.dev/" />
+    <meta name="twitter:title" content="INVENIO — Free Movies, Series & Media Discovery" />
+    <meta
+      name="twitter:description"
+      content="Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback."
+    />
+    <meta name="twitter:image" content="https://invenio-ultimate.pages.dev/og-cover.jpg" />
+    <meta name="twitter:image:alt" content="INVENIO — Media Discovery & Streaming Hub" />
+
+    <!-- Schema.org Structured Data (JSON-LD) -->
+    <script id="invenio-seo-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://invenio-ultimate.pages.dev/#website",
+            "url": "https://invenio-ultimate.pages.dev/",
+            "name": "INVENIO",
+            "description": "Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.",
+            "inLanguage": ["en", "ar"],
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://invenio-ultimate.pages.dev/search?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://invenio-ultimate.pages.dev/#organization",
+            "name": "INVENIO",
+            "url": "https://invenio-ultimate.pages.dev/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://invenio-ultimate.pages.dev/pwa-512x512.png",
+              "width": 512,
+              "height": 512
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://invenio-ultimate.pages.dev/#webapp",
+            "name": "INVENIO — Media Discovery & Streaming",
+            "url": "https://invenio-ultimate.pages.dev/",
+            "applicationCategory": "EntertainmentApplication",
+            "operatingSystem": "Web, iOS, Android, Windows, macOS",
+            "description": "Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.",
+            "screenshot": "https://invenio-ultimate.pages.dev/og-cover.jpg",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          }
+        ]
+      }
+    </script>
+
     <meta name="theme-color" content="#0b0f19" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -152,6 +242,20 @@
       </div>
     </div>
     <div id="clerk-captcha" class="empty:hidden"></div>
+    <noscript>
+      <main style="max-width:720px;margin:64px auto;padding:24px;color:#e2e8f0;font-family:system-ui,sans-serif;">
+        <h1>INVENIO — Free Movies, Series &amp; Media Discovery</h1>
+        <p>Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free Progressive Web App with multi-provider HLS playback, custom watchlists, Kids Mode profiles, and English/Arabic RTL support.</p>
+        <nav aria-label="Primary links">
+          <a href="/">Home</a> ·
+          <a href="/movies">Movies</a> ·
+          <a href="/tv">TV Series</a> ·
+          <a href="/legal/privacy">Privacy Policy</a> ·
+          <a href="/legal/terms-of-service">Terms of Service</a> ·
+          <a href="/legal/dmca">DMCA</a>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

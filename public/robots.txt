@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /movies
+Allow: /tv
+Allow: /browse/
+Allow: /movie/
+Allow: /tv/
+Allow: /person/
+Allow: /legal/
+
+Disallow: /api/
+Disallow: /settings
+Disallow: /profiles
+Disallow: /watchlist
+Disallow: /search?
+
+Sitemap: https://invenio-ultimate.pages.dev/sitemap.xml

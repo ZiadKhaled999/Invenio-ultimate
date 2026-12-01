@@ -1,6 +1,6 @@
 {
   "name": "INVENIO",
-  "description": "Next-generation media discovery and streaming hub with multi-provider HLS playback.",
+  "description": "Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

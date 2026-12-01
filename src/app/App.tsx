@@ -14,7 +14,8 @@ import { ProfileGate } from './components/ProfileGate.js';
 import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { LegalPage } from './components/LegalPage.js';
-import type { LegalDocId } from './lib/legalContent.js';
+import { LEGAL_DOCUMENTS, type LegalDocId } from './lib/legalContent.js';
+import { updateDocumentSeo, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from './lib/seo.js';
 import { filterForAudience } from './lib/maturity.js';
 import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
 import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
@@ -601,33 +602,89 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [isSignedIn, activeProfile, applyRouteFromBrowser]);
 
-  // Keep browser tab title synced with the active screen for clear history entries
+  // Keep document title, meta description, canonical URL, OpenGraph, and JSON-LD synced with the active screen
   useEffect(() => {
     if (playingMedia?.title) {
-      document.title = `Watching ${playingMedia.title} — INVENIO`;
+      updateDocumentSeo({
+        title: `Watching ${playingMedia.title} — INVENIO`,
+        description: playingMedia.overview || DEFAULT_DESCRIPTION,
+        robots: 'noindex, follow',
+        ogImage: playingMedia.backdrop || playingMedia.banner || playingMedia.poster,
+      });
     } else if (activeLegalDoc) {
-      document.title = 'Legal — INVENIO';
+      const legalDoc = LEGAL_DOCUMENTS[activeLegalDoc];
+      updateDocumentSeo({
+        title: `${legalDoc?.title || 'Legal'} — INVENIO`,
+        description: legalDoc?.subtitle || DEFAULT_DESCRIPTION,
+        canonicalPath: `/legal/${activeLegalDoc}`,
+        robots: 'index, follow',
+      });
     } else if (showSettings) {
-      document.title = 'Settings — INVENIO';
+      updateDocumentSeo({
+        title: 'Settings — INVENIO',
+        canonicalPath: '/settings',
+        robots: 'noindex, nofollow',
+      });
+    } else if (showProfileSelector) {
+      updateDocumentSeo({
+        title: 'Profiles — INVENIO',
+        canonicalPath: '/profiles',
+        robots: 'noindex, nofollow',
+      });
     } else if (selectedPersonId) {
-      document.title = 'Credits — INVENIO';
-    } else if (detailsData?.title || selectedDetailsItem?.title) {
-      document.title = `${detailsData?.title || selectedDetailsItem?.title} — INVENIO`;
+      updateDocumentSeo({
+        title: 'Credits & Filmography — INVENIO',
+        canonicalPath: `/person/${encodeURIComponent(String(selectedPersonId))}`,
+        ogType: 'profile',
+      });
+    } else if (detailsData || selectedDetailsItem) {
+      const target = detailsData || selectedDetailsItem;
+      const mediaSeg = target?.type === 'series' ? 'tv' : 'movie';
+      const titleText = target?.title ? `${target.title}${target.year ? ` (${target.year})` : ''} — Stream & Details | INVENIO` : DEFAULT_TITLE;
+      updateDocumentSeo({
+        title: titleText,
+        description: target?.overview || detailsData?.description || DEFAULT_DESCRIPTION,
+        canonicalPath: target?.id ? `/${mediaSeg}/${encodeURIComponent(target.id)}/details` : '/',
+        ogType: mediaSeg === 'tv' ? 'video.tv_show' : 'video.movie',
+        ogImage: target?.backdrop || target?.banner || target?.poster,
+      });
     } else if (isSearchOpen) {
-      document.title = searchQuery.trim() ? `Search: ${searchQuery.trim()} — INVENIO` : 'Search — INVENIO';
+      updateDocumentSeo({
+        title: searchQuery.trim() ? `Search "${searchQuery.trim()}" — INVENIO` : 'Search Movies, TV Series & Cast | INVENIO',
+        description: 'Search trending movies, TV series, collections, and actors on INVENIO.',
+        canonicalPath: '/search',
+        robots: 'noindex, follow',
+      });
     } else if (activeTab === 'watchlist') {
-      document.title = 'Watchlist — INVENIO';
+      updateDocumentSeo({
+        title: 'Watchlist — INVENIO',
+        canonicalPath: '/watchlist',
+        robots: 'noindex, nofollow',
+      });
     } else if (selectedCategory === 'movie') {
-      document.title = 'Movies — INVENIO';
+      updateDocumentSeo({
+        title: 'Movies — Watch Trending & Popular Films | INVENIO',
+        description: 'Explore trending movies, top-rated cinema, action blockbusters, and regional film collections on INVENIO.',
+        canonicalPath: '/movies',
+      });
     } else if (selectedCategory === 'series') {
-      document.title = 'TV Shows — INVENIO';
+      updateDocumentSeo({
+        title: 'TV Series — Stream Trending Shows & Seasons | INVENIO',
+        description: 'Browse trending TV series, binge-worthy dramas, anime, and full episode guides on INVENIO.',
+        canonicalPath: '/tv',
+      });
     } else {
-      document.title = 'INVENIO — Media Discovery & Streaming';
+      updateDocumentSeo({
+        title: DEFAULT_TITLE,
+        description: DEFAULT_DESCRIPTION,
+        canonicalPath: '/',
+      });
     }
   }, [
     playingMedia,
     activeLegalDoc,
     showSettings,
+    showProfileSelector,
     selectedPersonId,
     detailsData,
     selectedDetailsItem,

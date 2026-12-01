@@ -23,7 +23,8 @@ import { saveSettings } from '../lib/settings.js';
 import { markMigrated } from '../lib/migrateToCloud.js';
 import { MobilePWAInstallCard } from './MobilePWAInstallCard.js';
 import { LegalPage } from './LegalPage.js';
-import type { LegalDocId } from '../lib/legalContent.js';
+import { LEGAL_DOCUMENTS, type LegalDocId } from '../lib/legalContent.js';
+import { updateDocumentSeo, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from '../lib/seo.js';
 import { OfflineBanner } from './OfflineBanner.js';
 
 /* Error Boundary to prevent any blank screen crash */
@@ -82,6 +83,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const [view, setView] = useState<View>('landing');
   const [landingEmail, setLandingEmail] = useState('');
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
+
+  useEffect(() => {
+    if (activeLegalDoc) {
+      const doc = LEGAL_DOCUMENTS[activeLegalDoc];
+      updateDocumentSeo({
+        title: `${doc?.title || 'Legal'} — INVENIO`,
+        description: doc?.subtitle || DEFAULT_DESCRIPTION,
+        canonicalPath: `/legal/${activeLegalDoc}`,
+      });
+    } else {
+      updateDocumentSeo({
+        title: DEFAULT_TITLE,
+        description: DEFAULT_DESCRIPTION,
+        canonicalPath: '/',
+      });
+    }
+  }, [activeLegalDoc]);
 
   if (activeLegalDoc) {
     return (
@@ -641,9 +659,9 @@ function LandingView({
       {/* Header */}
       <header className="w-full sticky top-0 z-50 transition-all duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between transition-all duration-300">
-          <div className="flex items-center space-x-2">
-            <img src="/invenio-logo-CV1SI3oe.png" alt="Invenio" className="h-7 sm:h-8 object-contain transition-transform duration-300" />
-          </div>
+          <a href="/" aria-label="INVENIO Home" className="flex items-center space-x-2">
+            <img src="/invenio-logo-CV1SI3oe.png" alt="INVENIO" width="128" height="32" className="h-7 sm:h-8 w-auto object-contain transition-transform duration-300" />
+          </a>
           <div className="flex items-center space-x-4">
             <button onClick={onSignIn} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-[0_2px_12px_rgba(229,9,20,0.4)]">
               Sign In
@@ -652,11 +670,12 @@ function LandingView({
         </div>
       </header>
 
+      <main className="flex-1 w-full">
       {/* Hero Section with Poster Wall & Full Hero Scrim Coverage */}
-      <main className="flex-1 w-full min-h-[580px] sm:min-h-[660px] md:min-h-[700px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
+      <section aria-label="Hero" className="w-full min-h-[580px] sm:min-h-[660px] md:min-h-[700px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
         <PosterWall trending={trendingItems.map(t => ({ id: t.id, path: t.poster || '', key: t.title || t.id }))} />
         <div className="max-w-5xl w-full mx-auto px-4 py-16 sm:py-28 relative z-20">
-          <section className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
+          <div className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
             <div className="space-y-4">
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
                 Entertainment for every moment
@@ -673,6 +692,8 @@ function LandingView({
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setEmailError(null); }}
                   placeholder="Email address"
+                  aria-label="Email address"
+                  autoComplete="email"
                   className="w-full px-4 py-4 bg-black/70 border border-white/25 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E50914]/50 focus:border-[#E50914] transition-all shadow-inner backdrop-blur-md"
                 />
               </div>
@@ -681,9 +702,9 @@ function LandingView({
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </button>
             </form>
-          </section>
+          </div>
         </div>
-      </main>
+      </section>
 
       {/* Cool Arc Divider at the top of Trending Now */}
       <div className="relative w-full z-20 pointer-events-none select-none -mt-8 sm:-mt-12 md:-mt-16 overflow-hidden">
@@ -760,7 +781,7 @@ function LandingView({
                 {item.poster ? (
                   <img
                     src={item.poster}
-                    alt={item.title}
+                    alt={`${item.title} poster`}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
                   />
@@ -859,6 +880,45 @@ function LandingView({
         </div>
       </section>
 
+      {/* Frequently Asked Questions Section (matches Schema.org FAQPage) */}
+      <section aria-labelledby="faq-heading" className="max-w-7xl mx-auto w-full px-6 sm:px-8 py-10 relative z-10">
+        <h2 id="faq-heading" className="text-[24px] font-bold tracking-[-0.02em] mb-6 text-white">Frequently Asked Questions</h2>
+        <div className="space-y-3">
+          {[
+            {
+              q: 'What is INVENIO?',
+              a: 'INVENIO is a next-generation media discovery and streaming hub that aggregates movies, TV series, cast filmographies, and multi-provider HLS playback mirrors in a fast, ad-free Progressive Web App.',
+            },
+            {
+              q: 'Is INVENIO free to use without a subscription?',
+              a: 'Yes. INVENIO requires no membership fees or payment details. Simply verify your email address to sync household profiles, custom watchlists, and playback history across devices.',
+            },
+            {
+              q: 'Can I create safe Kids profiles with PIN protection?',
+              a: 'Yes. INVENIO supports multiple household profiles including dedicated Kids Mode feeds restricted to family-friendly ratings and protected by an optional profile PIN.',
+            },
+            {
+              q: 'Can I install INVENIO as an app on my phone or desktop?',
+              a: 'Yes. INVENIO is an installable Progressive Web App (PWA) compatible with iOS Safari, Android Chrome, and desktop browsers for a full-screen cinema experience.',
+            },
+          ].map((faq) => (
+            <details
+              key={faq.q}
+              className="group rounded-2xl border border-white/[0.08] bg-[#08080a] hover:border-white/15 transition-colors overflow-hidden"
+            >
+              <summary className="list-none cursor-pointer px-6 py-5 flex items-center justify-between gap-4 text-[16px] sm:text-[18px] font-semibold text-white select-none">
+                <span>{faq.q}</span>
+                <span className="text-zinc-400 group-open:rotate-45 transition-transform text-xl leading-none shrink-0">+</span>
+              </summary>
+              <div className="px-6 pb-5 pt-0 text-sm sm:text-[15px] text-zinc-300 leading-relaxed border-t border-white/[0.05] mt-1 pt-4">
+                {faq.a}
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+      </main>
+
       {/* Original large branding with subtle minimalist footer layer underneath */}
       <footer className="relative z-10 w-full bg-[#000000] overflow-hidden pt-20 pb-20 sm:pb-24 mt-6">
         <div className="absolute top-0 left-0 right-0 h-28 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none z-10" />
@@ -882,18 +942,18 @@ function LandingView({
             </p>
           </div>
           <nav aria-label="Legal links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
-            <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-white transition-colors cursor-pointer py-1">
+            <a href="/legal/privacy" onClick={(e) => { e.preventDefault(); onOpenLegal('privacy'); }} className="hover:text-white transition-colors cursor-pointer py-1">
               Privacy Policy
-            </button>
-            <button type="button" onClick={() => onOpenLegal('terms-of-service')} className="hover:text-white transition-colors cursor-pointer py-1">
+            </a>
+            <a href="/legal/terms-of-service" onClick={(e) => { e.preventDefault(); onOpenLegal('terms-of-service'); }} className="hover:text-white transition-colors cursor-pointer py-1">
               Terms of Service
-            </button>
-            <button type="button" onClick={() => onOpenLegal('terms-and-conditions')} className="hover:text-white transition-colors cursor-pointer py-1">
+            </a>
+            <a href="/legal/terms-and-conditions" onClick={(e) => { e.preventDefault(); onOpenLegal('terms-and-conditions'); }} className="hover:text-white transition-colors cursor-pointer py-1">
               Terms and Conditions
-            </button>
-            <button type="button" onClick={() => onOpenLegal('dmca')} className="hover:text-white transition-colors cursor-pointer py-1">
+            </a>
+            <a href="/legal/dmca" onClick={(e) => { e.preventDefault(); onOpenLegal('dmca'); }} className="hover:text-white transition-colors cursor-pointer py-1">
               DMCA
-            </button>
+            </a>
           </nav>
         </div>
       </footer>

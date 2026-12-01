@@ -10,6 +10,7 @@ import { registerProxyRoute } from './routes/proxy.js';
 import { registerCollectionsRoute } from './routes/collections.js';
 import { registerPersonRoute } from './routes/person.js';
 import { registerDataRoute } from './routes/data.js';
+import { registerSeoRoutes } from './routes/seo.js';
 export function registerWorkerRoutes(app: Express): void {
   registerHealthRoute(app);
   registerProvidersRoute(app);
@@ -21,5 +22,8 @@ export function registerWorkerRoutes(app: Express): void {
   registerProxyRoute(app);
   registerCollectionsRoute(app);
   registerPersonRoute(app);
-registerDataRoute(app);
+  registerDataRoute(app);
+  registerSeoRoutes(app);
 }
+
+

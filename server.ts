@@ -61,21 +61,33 @@ app.use((req, res, next) => {
   next();
 });
 
-// Register worker API routes (/api/search, /api/details, /api/streams, /api/proxy, /api/providers, /api/health)
+// Register worker API & SEO routes (/api/*, /sitemap.xml, /robots.txt)
 registerWorkerRoutes(app);
 
 // Vite middleware for development or Static serve for production
 if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, 'dist')));
+  const fs = await import('fs');
+  const { applySeoToHtml, resolveSeoForPath } = await import('./src/worker/lib/seo-meta.js');
+  app.use(express.static(path.join(__dirname, 'dist'), { index: false }));
   // Express 4: '*' is the wildcard. Express 5: '/*splat'.
   // Detect version by major and use the correct pattern.
   const expressMajor = Number((express as unknown as { version?: string }).version?.split('.')[0] || '4');
   const wildcard = expressMajor >= 5 ? '/*splat' : '*';
-  app.get(wildcard, (req: Request, res: Response) => {
-    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  app.get(wildcard, async (req: Request, res: Response) => {
+    try {
+      const indexPath = path.join(__dirname, 'dist', 'index.html');
+      const rawHtml = fs.readFileSync(indexPath, 'utf-8');
+      const reqUrl = new URL(req.originalUrl || '/', 'https://invenio-ultimate.pages.dev');
+      const meta = await resolveSeoForPath(reqUrl.pathname, reqUrl.search, process.env.APP_URL);
+      const html = applySeoToHtml(rawHtml, meta);
+      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
+    } catch {
+      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+    }
   });
 } else {
   const { createServer: createViteServer } = await import('vite');
+  const { applySeoToHtml, resolveSeoForPath } = await import('./src/worker/lib/seo-meta.js');
   const vite = await createViteServer({
     server: { middlewareMode: true },
     appType: 'custom',
@@ -91,8 +103,11 @@ if (process.env.NODE_ENV === 'production') {
       const url = req.originalUrl;
       const fs = await import('fs');
       const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
-      const template = await vite.transformIndexHtml(url, indexHtml);
-      res.status(200).set({ 'Content-Type': 'text/html' }).send(template);
+      const parsed = new URL(url || '/', 'https://invenio-ultimate.pages.dev');
+      const meta = await resolveSeoForPath(parsed.pathname, parsed.search, process.env.APP_URL);
+      const seoHtml = applySeoToHtml(indexHtml, meta);
+      const template = await vite.transformIndexHtml(url, seoHtml);
+      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(template);
     } catch (e) {
       vite.ssrFixStacktrace(e as Error);
       next(e);
