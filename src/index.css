@@ -94,66 +94,8 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-
   /* Removed forced transparency to let default background work */
 }
 
-.poster-wall-container {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-bottom: 1.5rem;
-  opacity: 0;
-  transition: opacity 0.8s ease;
-  overflow: hidden;
-}
-.poster-wall-container[data-ready="true"] {
-  opacity: 1;
-}
-
-.poster-wall-row {
-  width: 100%;
-  overflow: hidden;
-  position: relative;
-  display: flex;
-}
-
-.poster-wall-track {
-  display: flex;
-  gap: 12px;
-  width: max-content;
-  will-change: transform;
-}
-
-.poster-wall-track img {
-  width: 130px;
-  aspect-ratio: 3/4;
-  object-fit: cover;
-  border-radius: 6px;
-  background: #000000;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-@keyframes marqueeLeft {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-@keyframes marqueeRight {
-  0% { transform: translateX(-50%); }
-  100% { transform: translateX(0); }
-}
-
-.poster-marquee-left {
-  animation: marqueeLeft linear infinite;
-}
-
-.poster-marquee-right {
-  animation: marqueeRight linear infinite;
-}
-
+/* Landing hero band: a dark scrim keeps the headline and form legible over
+   the curved artwork. The band itself is built by TiltedGridHero. */
 .poster-wall-scrim {
   position: absolute;
   inset: 0;
@@ -162,12 +104,6 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-
   background:
     linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 25%, rgba(0,0,0,0.85) 85%, #000000 100%),
     rgba(0,0,0,0.4);
-}
-
-@media (max-width: 768px) {
-  .poster-wall-track img {
-    width: 85px;
-  }
 }
 
 /* Language button selector */

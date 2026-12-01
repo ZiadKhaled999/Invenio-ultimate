@@ -712,7 +712,7 @@ function LandingView({
       <main className="flex-1 w-full">
       {/* Hero Section with Poster Wall & Full Hero Scrim Coverage */}
       <section aria-label="Hero" className="w-full min-h-[580px] sm:min-h-[660px] md:min-h-[700px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
-        <PosterWall trending={trendingItems.map(t => ({ id: t.id, path: t.poster || '', key: t.title || t.id }))} />
+        <PosterWall seed={trendingItems} />
         <div className="max-w-5xl w-full mx-auto px-4 py-16 sm:py-28 relative z-20">
           <div className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
             <div className="space-y-4">
