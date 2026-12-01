@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { LEGAL_DOCUMENTS, LEGAL_DOC_ORDER, type LegalDocId } from '../lib/legalContent.js';
 
@@ -18,10 +18,35 @@ export const LegalPage: React.FC<LegalPageProps> = ({
   onBack,
 }) => {
   const doc = LEGAL_DOCUMENTS[activeDoc];
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [activeDoc]);
+  const scrollToTop = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    }
+    if (rootRef.current) {
+      rootRef.current.scrollTop = 0;
+    }
+    let parent = rootRef.current?.parentElement;
+    while (parent) {
+      if (parent.scrollTop > 0) {
+        parent.scrollTop = 0;
+      }
+      parent = parent.parentElement;
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    scrollToTop();
+    const rafId = requestAnimationFrame(scrollToTop);
+    const timer = setTimeout(scrollToTop, 60);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timer);
+    };
+  }, [activeDoc, scrollToTop]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -32,7 +57,10 @@ export const LegalPage: React.FC<LegalPageProps> = ({
   }, [onBack]);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-zinc-200 font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#E50914] selection:text-white flex flex-col">
+    <div
+      ref={rootRef}
+      className="min-h-screen bg-[#000000] text-zinc-200 font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#E50914] selection:text-white flex flex-col"
+    >
       {/* Minimalist sticky top bar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#000000]/90 backdrop-blur-md">
         <div className="max-w-3xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
@@ -68,7 +96,10 @@ export const LegalPage: React.FC<LegalPageProps> = ({
               <button
                 key={id}
                 type="button"
-                onClick={() => onSelectDoc(id)}
+                onClick={() => {
+                  onSelectDoc(id);
+                  scrollToTop();
+                }}
                 className={`relative py-3 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   isActive ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
                 }`}

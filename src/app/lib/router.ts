@@ -1,4 +1,5 @@
 import type { LegalDocId } from './legalContent.js';
+import type { DocsDocId } from './docsContent.js';
 import type { Episode, MediaItem } from '../types.js';
 
 export type AppRoute =
@@ -17,6 +18,7 @@ export type AppRoute =
   | { kind: 'person'; personId: string }
   | { kind: 'settings' }
   | { kind: 'legal'; doc: LegalDocId }
+  | { kind: 'docs'; doc: DocsDocId }
   | { kind: 'profiles' }
   | { kind: 'sharedList'; slug: string };
 
@@ -51,6 +53,11 @@ const LEGAL_DOCS = new Set<LegalDocId>([
   'terms-of-service',
   'terms-and-conditions',
   'dmca',
+]);
+
+const DOCS_PAGES = new Set<DocsDocId>([
+  'public-lists',
+  'remixing-and-privacy',
 ]);
 
 // Keep lightweight in-memory snapshots so Back/Forward stays instant within a session
@@ -134,6 +141,8 @@ export function routeToPath(route: AppRoute): string {
       return '/settings';
     case 'legal':
       return `/legal/${encodeURIComponent(route.doc)}`;
+    case 'docs':
+      return `/docs/${encodeURIComponent(route.doc)}`;
     case 'profiles':
       return '/profiles';
     case 'sharedList':
@@ -210,6 +219,9 @@ export function parseLocationToRoute(loc: {
   }
   if (first === 'legal' && rawSegments[1] && LEGAL_DOCS.has(rawSegments[1] as LegalDocId)) {
     return { kind: 'legal', doc: rawSegments[1] as LegalDocId };
+  }
+  if (first === 'docs' && rawSegments[1] && DOCS_PAGES.has(rawSegments[1] as DocsDocId)) {
+    return { kind: 'docs', doc: rawSegments[1] as DocsDocId };
   }
   if (first === 'l' && rawSegments[1]) {
     return { kind: 'sharedList', slug: rawSegments[1] };

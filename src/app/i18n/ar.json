@@ -608,5 +608,11 @@
   "footer.privacy": "سياسة الخصوصية",
   "footer.terms_service": "شروط الخدمة",
   "footer.terms_conditions": "الشروط والأحكام",
-  "footer.dmca": "DMCA"
+  "footer.dmca": "DMCA",
+  "footer.col_discover": "استكشف",
+  "footer.col_legal": "قانوني",
+  "footer.col_docs": "الأدلة",
+  "footer.doc_public_lists": "دليل القوائم العامة",
+  "footer.doc_remixing_privacy": "إعادة المزج والخصوصية",
+  "footer.back_to_top": "العودة للأعلى ↑"
 }

@@ -150,6 +150,23 @@ const LEGAL_SEO: Record<string, { title: string; description: string; summary: s
   },
 };
 
+const DOCS_SEO: Record<string, { title: string; description: string; summary: string }> = {
+  'public-lists': {
+    title: 'Public Lists Guide — INVENIO Dynamic Custom Lists',
+    description:
+      'Learn how private Watchlists work alongside Dynamic Custom Lists, how live /l/ links update automatically, and how visitors preview collections.',
+    summary:
+      'Your main Watchlist stays private forever, while Custom Lists can be published to permanent /l/ links that update live when you add, remove, or reorder titles.',
+  },
+  'remixing-and-privacy': {
+    title: 'Remixing & Privacy Rules — INVENIO Dynamic Custom Lists',
+    description:
+      'Understand how list remixing works across household profiles, why real edits are required before republishing, and how Kids safety & frozen snapshots work.',
+    summary:
+      'Remix any public list into a household profile, customize titles or viewing order to unlock publishing cleanly under your name, and keep Kids profiles protected automatically.',
+  },
+};
+
 function buildPreRenderedShell(opts: {
   h1: string;
   lead: string;
@@ -184,13 +201,13 @@ function buildPreRenderedShell(opts: {
   </main>
   <footer class="border-t border-white/10 px-6 py-8 max-w-6xl w-full mx-auto text-xs text-slate-400 flex flex-wrap items-center justify-between gap-4">
     <p>© 2026 INVENIO — Automated Media Discovery &amp; Multi-Provider Streaming Index.</p>
-    <nav aria-label="Legal & Crawlers" class="flex flex-wrap gap-4">
+    <nav aria-label="Legal & Guides" class="flex flex-wrap gap-4">
       <a href="/legal/privacy">Privacy Policy</a>
       <a href="/legal/terms-of-service">Terms of Service</a>
       <a href="/legal/terms-and-conditions">Terms and Conditions</a>
       <a href="/legal/dmca">DMCA</a>
-      <a href="/sitemap.xml">Sitemap</a>
-      <a href="/llms.txt">LLMs Guide</a>
+      <a href="/docs/public-lists">Public Lists Guide</a>
+      <a href="/docs/remixing-and-privacy">Remixing &amp; Privacy</a>
     </nav>
   </footer>
 </div>`;
@@ -478,6 +495,32 @@ export async function resolveSeoForPath(
         name: doc.title,
         description: doc.description,
         url: `${origin}/legal/${segments[1]}`,
+        isPartOf: { '@id': `${origin}/#website` },
+      },
+    };
+  }
+
+  if (first === 'docs' && segments[1] && DOCS_SEO[segments[1]]) {
+    const doc = DOCS_SEO[segments[1]];
+    return {
+      title: doc.title,
+      description: doc.description,
+      canonicalUrl: `${origin}/docs/${segments[1]}`,
+      robots: 'index, follow',
+      ogType: 'article',
+      ogImage,
+      ogImageAlt: doc.title,
+      bodyHtml: buildPreRenderedShell({
+        h1: doc.title,
+        lead: doc.description,
+        sections: [{ heading: 'Documentation Overview', body: doc.summary }],
+      }),
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'TechArticle',
+        name: doc.title,
+        description: doc.description,
+        url: `${origin}/docs/${segments[1]}`,
         isPartOf: { '@id': `${origin}/#website` },
       },
     };

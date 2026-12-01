@@ -24,8 +24,11 @@ import { markMigrated } from '../lib/migrateToCloud.js';
 import { MobilePWAInstallCard } from './MobilePWAInstallCard.js';
 import { LegalPage } from './LegalPage.js';
 import { LEGAL_DOCUMENTS, type LegalDocId } from '../lib/legalContent.js';
+import { DocsPage } from './DocsPage.js';
+import { DOCS_DOCUMENTS, type DocsDocId } from '../lib/docsContent.js';
 import { updateDocumentSeo, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from '../lib/seo.js';
 import { OfflineBanner } from './OfflineBanner.js';
+import { HalftoneWordmarkFooter } from './HalftoneWordmarkFooter.js';
 
 /* Error Boundary to prevent any blank screen crash */
 class AuthErrorBoundary extends Component<{ children: ReactNode; onReset: () => void }, { hasError: boolean; errorText: string }> {
@@ -83,6 +86,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
   const [view, setView] = useState<View>('landing');
   const [landingEmail, setLandingEmail] = useState('');
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
+  const [activeDocsDoc, setActiveDocsDoc] = useState<DocsDocId | null>(null);
 
   useEffect(() => {
     if (activeLegalDoc) {
@@ -92,6 +96,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
         description: doc?.subtitle || DEFAULT_DESCRIPTION,
         canonicalPath: `/legal/${activeLegalDoc}`,
       });
+    } else if (activeDocsDoc) {
+      const doc = DOCS_DOCUMENTS[activeDocsDoc];
+      updateDocumentSeo({
+        title: `${doc?.title || 'Documentation'} — INVENIO`,
+        description: doc?.subtitle || DEFAULT_DESCRIPTION,
+        canonicalPath: `/docs/${activeDocsDoc}`,
+      });
     } else {
       updateDocumentSeo({
         title: DEFAULT_TITLE,
@@ -99,11 +110,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
         canonicalPath: '/',
       });
     }
-  }, [activeLegalDoc]);
+  }, [activeLegalDoc, activeDocsDoc]);
 
   if (activeLegalDoc) {
     return (
-      <div className="fixed inset-0 bg-[#000000] z-[99] overflow-y-auto antialiased">
+      <div key={`auth-legal-screen-${activeLegalDoc}`} className="fixed inset-0 bg-[#000000] z-[99] overflow-y-auto antialiased">
         <OfflineBanner />
         <LegalPage
           activeDoc={activeLegalDoc}
@@ -114,8 +125,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
     );
   }
 
+  if (activeDocsDoc) {
+    return (
+      <div key={`auth-docs-screen-${activeDocsDoc}`} className="fixed inset-0 bg-[#000000] z-[99] overflow-y-auto antialiased">
+        <OfflineBanner />
+        <DocsPage
+          activeDoc={activeDocsDoc}
+          onSelectDoc={setActiveDocsDoc}
+          onBack={() => setActiveDocsDoc(null)}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="fixed inset-0 bg-white z-[99] overflow-y-auto select-none font-['Plus_Jakarta_Sans',sans-serif] text-slate-900 antialiased">
+    <div key="auth-main-shell" className="fixed inset-0 bg-white z-[99] overflow-y-auto select-none font-['Plus_Jakarta_Sans',sans-serif] text-slate-900 antialiased">
       <OfflineBanner />
       <style>{`
         .region-scroll::-webkit-scrollbar { width: 6px; }
@@ -136,6 +160,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
               }}
               onSignIn={() => setView('signin')}
               onOpenLegal={setActiveLegalDoc}
+              onOpenDocs={setActiveDocsDoc}
             />
           )}
           {view === 'signup' && (
@@ -583,15 +608,18 @@ function LandingView({
   onGetStarted,
   onSignIn,
   onOpenLegal,
+  onOpenDocs,
 }: {
   initialEmail: string;
   onEmailChange: (v: string) => void;
   onGetStarted: (email: string) => void;
   onSignIn: () => void;
   onOpenLegal: (doc: LegalDocId) => void;
+  onOpenDocs: (doc: DocsDocId) => void;
 }) {
   const [email, setEmail] = useState(initialEmail);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -818,162 +846,298 @@ function LandingView({
         </div>
       </section>
 
-      {/* More Reasons to Join Section */}
-      <section className="max-w-7xl mx-auto w-full px-[32px] py-[40px] bg-black text-white font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] relative z-10">
-        <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-[28px] text-white m-0">What makes INVENIO different from traditional streaming apps?</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-[16px]">
-          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
-            <div className="mb-[20px] flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
-                {/* TV Body & Stand — Primary Red (#E50914) */}
-                <path fill="#E50914" d="M47 59H25c-1.381 0-2.5-1.119-2.5-2.5S23.619 54 25 54h22c1.381 0 2.5 1.119 2.5 2.5S48.381 59 47 59z M56 15c3.309 0 6 2.691 6 6v24c0 3.309-2.691 6-6 6H16c-3.309 0-6-2.691-6-6V21c0-3.309 2.691-6 6-6H56z" />
-                {/* Inner Screen Line Accent — Secondary White (#FFFFFF) */}
-                <rect x="14" y="19" width="44" height="28" rx="2.5" fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.35" />
-                {/* Cinema Play Icon — Secondary White (#FFFFFF) */}
-                <polygon points="32,26.5 42.5,33 32,39.5" fill="#FFFFFF" />
-              </svg>
-            </div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Stream on any screen</h3>
-            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
-              Watch seamlessly across your phone, tablet, laptop, and smart TV browsers with multi-source stream failover, sandboxed cinema player, and fast HD video mirrors.
-            </p>
-          </article>
+      {/* What makes INVENIO different — staggered path layout */}
+      <section className="relative w-full py-12 sm:py-16 bg-black text-white font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] overflow-hidden z-10">
+        {/* Horizontal ruled lines backdrop + edge fade scrims */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none opacity-[0.08]"
+          style={{
+            backgroundImage: 'linear-gradient(#ffffff 1px, transparent 1px)',
+            backgroundSize: '100% 32px',
+            marginTop: '4px',
+          }}
+        />
+        <div aria-hidden="true" className="from-black pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r" />
+        <div aria-hidden="true" className="from-black pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l" />
 
-          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%), radial-gradient(50% 50% at 100% 0%,rgba(90,10,15,.18),transparent 70%)' }}>
-            <div className="mb-[20px] flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
-                {/* Globe Continents — Primary Red (#E50914) */}
-                <path fill="#E50914" d="M 25 1 C 19.82 1 15.550781 4.95 15.050781 10 C 12.970781 10 11 9.9657031 11 13.095703 C 11 13.245703 11.029609 13.404922 11.099609 13.544922 C 11.729609 14.794922 11.860547 15.804922 11.810547 16.294922 C 9.6405469 15.634922 6.9196875 16.800703 6.1796875 17.720703 C 5.8996875 18.060703 5.8291406 18.399453 5.8691406 18.689453 C 5.5991406 19.189453 4.7396094 20.360234 4.0996094 21.240234 C 1.3596094 24.950234 0.6028125 26.323281 1.3828125 27.363281 C 1.4928125 27.503281 1.6327344 27.613594 1.8027344 27.683594 C 5.9327344 29.393594 5.9190625 31.399844 6.0390625 33.339844 C 6.1190625 34.849844 6.2299219 36.729766 8.6699219 37.509766 C 9.3499219 37.849766 9.5104688 40.059375 9.2304688 41.859375 C 9.1804687 42.169375 9.2702344 42.479219 9.4902344 42.699219 C 13.460234 46.949219 14.379453 46.800391 14.939453 46.400391 C 15.579453 46.370391 17.796719 46.798437 19.136719 47.148438 C 22.516719 48.028438 23.647266 48.329609 24.197266 47.349609 C 24.247266 47.259609 24.31625 47.119219 24.40625 46.949219 C 24.76625 46.249219 25.819531 44.359453 26.769531 43.689453 C 27.869531 43.899453 31.800938 46.000391 33.960938 47.150391 C 36.320937 48.410391 37.190859 48.860938 37.630859 48.960938 C 37.750859 48.990937 37.87 49 38 49 C 39.11 49 40.4 48.026953 43.25 45.626953 C 43.37 45.526953 43.46 45.447969 43.5 45.417969 C 43.72 45.247969 43.880156 44.967266 43.910156 44.697266 C 43.980156 44.137266 43.629766 43.69625 43.009766 42.90625 C 42.729766 42.55625 42.520625 41.800469 42.390625 41.480469 C 42.540625 40.650469 44.194922 37.554063 45.294922 35.664062 C 47.874922 31.194063 48.345781 30.334922 47.675781 29.544922 C 47.585781 29.434922 47.465937 29.343203 47.335938 29.283203 C 44.765937 28.103203 44.420859 23.660156 44.380859 22.160156 C 44.770859 21.970156 45.231875 21.824531 45.671875 21.644531 C 47.251875 20.994531 47.782891 20.760391 47.962891 20.150391 C 48.932891 16.830391 49.572266 13.526953 46.822266 12.376953 C 45.892266 11.996953 44.579688 12.135703 42.179688 12.595703 C 41.309688 12.755703 40.42 13.170469 39.75 13.230469 L 37.880859 10.439453 C 37.690859 10.169453 37.380781 10 37.050781 10 L 34.949219 10 C 34.449219 4.95 30.18 1 25 1 z M 17.5 27 C 18.88 27 20 28.12 20 29.5 C 20 30.88 18.88 32 17.5 32 C 16.12 32 15 30.88 15 29.5 C 15 28.12 16.12 27 17.5 27 z" />
-                {/* Location Marker Pin — Secondary White (#FFFFFF) */}
-                <path fill="#FFFFFF" fillRule="evenodd" d="M 25 3 C 29.41 3 33 6.59 33 11 C 33 15.67 27.15 23.630625 25 26.390625 C 22.21 22.770625 17 15.15 17 11 C 17 6.59 20.59 3 25 3 z M 25 7 C 22.802706 7 21 8.8027056 21 11 C 21 13.197294 22.802706 15 25 15 C 27.197294 15 29 13.197294 29 11 C 29 8.8027056 27.197294 7 25 7 z M 25 9 C 26.116414 9 27 9.8835859 27 11 C 27 12.116414 26.116414 13 25 13 C 23.883586 13 23 12.116414 23 11 C 23 9.8835859 23.883586 9 25 9 z" />
-              </svg>
-            </div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Regional discovery & languages</h3>
-            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
-              Discover world cinema with curated country filters, multi-language subtitle tracks, and full bilingual support in English and Arabic with native RTL mode.
-            </p>
-          </article>
+        <div className="max-w-7xl mx-auto w-full px-6 sm:px-8 relative z-10">
+          <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-10 sm:mb-14 text-white m-0">
+            What makes INVENIO different from traditional streaming apps?
+          </h2>
 
-          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-1" style={{ backgroundImage: 'radial-gradient(90% 90% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(70% 80% at 0% 100%,rgba(90,10,15,.2),transparent 65%), radial-gradient(70% 70% at 100% 100%,rgba(20,45,100,.3),transparent 60%)' }}>
-            <div className="mb-[20px] flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
-                {/* Browser Window Body & Header Frame — Primary Red (#E50914) */}
-                <path fill="#E50914" d="M9,15h35v-3c0-2.76-2.24-5-5-5H9c-2.76,0-5,2.24-5,5v24c0,2.76,2.24,5,5,5h30c2.76,0,5-2.24,5-5V17H9c-0.55,0-1-0.45-1-1S8.45,15,9,15z" />
-                {/* Browser URL Search Bar & Window Control Buttons — Secondary White (#FFFFFF) */}
-                <path fill="#FFFFFF" d="M23,10h15c0.553,0,1,0.447,1,1s-0.447,1-1,1H23c-0.553,0-1-0.447-1-1S22.447,10,23,10z M16.5,9.5c0.828,0,1.5,0.672,1.5,1.5s-0.672,1.5-1.5,1.5S15,11.828,15,11S15.672,9.5,16.5,9.5z M10.5,9.5c0.828,0,1.5,0.672,1.5,1.5s-0.672,1.5-1.5,1.5S9,11.828,9,11S9.672,9.5,10.5,9.5z" />
-              </svg>
-            </div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Install as a Web App</h3>
-            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
-              Install Invenio directly as an offline-ready Progressive Web App (PWA) on iOS, Android, or desktop with instant launch and custom folder collections.
-            </p>
-          </article>
+          <div className="relative w-full max-w-[1000px] mx-auto flex flex-col space-y-6 md:space-y-0 md:block h-auto md:h-[940px]">
+            {/* Animated dashed path linking the 4 step cards on desktop */}
+            <svg
+              className="absolute top-0 left-0 w-full h-full pointer-events-none hidden md:block z-0"
+              viewBox="0 0 1000 940"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <motion.path
+                d="M 290 150 C 500 150, 550 270, 710 270 C 850 270, 500 350, 290 450 C 290 600, 550 720, 750 720"
+                stroke="currentColor"
+                className="text-neutral-700"
+                strokeWidth="2"
+                strokeDasharray="8 6"
+                fill="none"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                initial={{ strokeDashoffset: 0 }}
+                animate={{ strokeDashoffset: -140 }}
+                transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+              />
+            </svg>
 
-          <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
-            <div className="mb-[20px] flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
-                {/* Kids Profiles Silhouettes — Primary Red (#E50914) */}
-                <path fill="#E50914" d="M 26.865234 15.035156 C 26.605766 15.050453 26.345656 15.115781 26.097656 15.238281 C 25.105058 15.728823 23.592449 17.088502 22.939453 19.40625 C 21.736298 17.422995 19.277502 16.95853 17.917969 17.033203 C 16.822969 17.091203 15.991109 18.018281 16.037109 19.113281 C 16.083109 20.208281 17.025422 21.075344 18.107422 21.027344 C 18.139634 21.025618 18.584896 21.020523 18.984375 21.15625 C 12.917416 22.74071 8.1228619 27.802112 7.0507812 34.119141 C 5.3607813 34.999141 4.2402344 36.76 4.2402344 38.75 C 4.2402344 41.28 6.0492187 43.399141 8.4492188 43.869141 C 11.139219 49.459141 16.72 53 23 53 C 27.11 53 30.910547 51.489375 33.810547 48.859375 C 33.390547 48.319375 33.019922 47.750156 32.669922 47.160156 C 31.009922 46.410156 29.629922 45.179922 28.669922 43.669922 C 28.635922 43.702922 28.601406 43.736531 28.566406 43.769531 C 27.025406 45.243531 25.152 46 23 46 C 20.66 46 18.649297 45.109375 17.029297 43.359375 C 16.279297 42.539375 16.330625 41.279297 17.140625 40.529297 C 17.960625 39.779297 19.220703 39.830625 19.970703 40.640625 C 20.830703 41.580625 21.77 42 23 42 C 24.23 42 25.169297 41.580625 26.029297 40.640625 C 26.379297 40.260625 26.850078 40.049766 27.330078 40.009766 C 27.270078 39.599766 27.240234 39.18 27.240234 38.75 C 27.240234 38.45 27.249063 38.149375 27.289062 37.859375 C 27.257062 37.847375 27.225359 37.834313 27.193359 37.820312 C 26.493359 37.516313 26 36.813 26 36 C 26 34.9 26.9 34 28 34 C 28.18 34 28.349766 34.020313 28.509766 34.070312 C 29.019766 33.190313 29.690469 32.400469 30.480469 31.730469 C 31.150469 29.200469 32.300078 26.869844 33.830078 24.839844 C 31.827786 23.025266 29.360991 21.714141 26.662109 21.074219 C 26.876499 19.450204 27.796021 18.869262 27.871094 18.824219 C 28.861094 18.333219 29.266344 17.134531 28.777344 16.144531 C 28.409844 15.402781 27.643641 14.989266 26.865234 15.035156 z M 53.865234 15.035156 C 53.605719 15.050453 53.345906 15.115781 53.097656 15.238281 C 52.105058 15.728823 50.592449 17.088502 49.939453 19.40625 C 48.735353 17.422995 46.275067 16.95853 44.917969 17.033203 C 43.822969 17.091203 42.991109 18.018281 43.037109 19.113281 C 43.082109 20.208281 43.988422 21.075344 45.107422 21.027344 C 45.140097 21.025624 45.582224 21.020042 45.980469 21.154297 C 39.912574 22.738825 35.120806 27.799942 34.048828 34.117188 C 32.356828 34.995188 31.234375 36.759047 31.234375 38.748047 C 31.234375 41.281047 33.048313 43.399047 35.445312 43.873047 C 38.140312 49.458047 43.719 53 50 53 C 56.281 53 61.859687 49.458047 64.554688 43.873047 C 66.952688 43.399047 68.765625 41.281047 68.765625 38.748047 C 68.765625 36.759047 67.644172 34.995188 65.951172 34.117188 C 64.85919 27.677101 59.8977 22.548518 53.662109 21.072266 C 53.876943 19.449626 54.796049 18.869246 54.871094 18.824219 C 55.861094 18.333219 56.266344 17.134531 55.777344 16.144531 C 55.409844 15.402781 54.643781 14.989266 53.865234 15.035156 z" />
-                {/* Facial Features (Eyes & Smiles) — Secondary White (#FFFFFF) */}
-                <path fill="#FFFFFF" d="M 18 34 C 19.1 34 20 34.9 20 36 C 20 37.1 19.1 38 18 38 C 16.9 38 16 37.1 16 36 C 16 34.9 16.9 34 18 34 z" />
-                <circle cx="28" cy="36" r="2" fill="#FFFFFF" />
-                <path fill="#FFFFFF" d="M 28.566406 43.769531 C 27.025406 45.243531 25.152 46 23 46 C 20.66 46 18.649297 45.109375 17.029297 43.359375 C 16.279297 42.539375 16.330625 41.279297 17.140625 40.529297 C 17.960625 39.779297 19.220703 39.830625 19.970703 40.640625 C 20.830703 41.580625 21.77 42 23 42 C 24.23 42 25.169297 41.580625 26.029297 40.640625 C 26.379297 40.260625 26.850078 40.049766 27.330078 40.009766 Z" />
-                <path fill="#FFFFFF" d="M 45 34 C 46.105 34 47 34.895 47 36 C 47 37.105 46.105 38 45 38 C 43.895 38 43 37.105 43 36 C 43 34.895 43.895 34 45 34 z" />
-                <path fill="#FFFFFF" d="M 55 34 C 56.105 34 57 34.895 57 36 C 57 37.105 56.105 38 55 38 C 53.895 38 53 37.105 53 36 C 53 34.895 53.895 34 55 34 z" />
-                <path fill="#FFFFFF" d="M 45.582031 40.001953 C 46.093281 40.022953 46.596203 40.238531 46.970703 40.644531 C 47.833703 41.581531 48.769 42 50 42 C 51.231 42 52.165297 41.582531 53.029297 40.644531 C 53.777297 39.833531 55.041469 39.779297 55.855469 40.529297 C 56.667469 41.277297 56.719703 42.543469 55.970703 43.355469 C 54.353703 45.110469 52.345 46 50 46 C 47.655 46 45.645297 45.109469 44.029297 43.355469 C 43.280297 42.543469 43.332531 41.277297 44.144531 40.529297 C 44.551031 40.154297 45.070781 39.980953 45.582031 40.001953 z" />
-              </svg>
-            </div>
-            <h3 className="text-[20px] font-semibold mb-[10px] text-white m-0">Create profiles for kids</h3>
-            <p className="text-[15px] font-normal leading-relaxed text-zinc-300 max-w-[28rem] m-0 tracking-[-0.01em]">
-              Send children on adventures with dedicated kids profiles, PIN protection, maturity rating limits, and age-appropriate curated feeds.
-            </p>
-          </article>
+            {/* Card 01 — Stream on any screen */}
+            <article className="relative w-full md:w-[300px] md:absolute md:top-0 md:left-[12%] md:rotate-[6deg] hover:md:rotate-0 transition-transform duration-300 hover:z-30 hover:scale-[1.03]">
+              <div className="bg-neutral-900/95 p-2 rounded-[25px] border border-neutral-800 shadow-[0_18px_45px_rgba(0,0,0,0.65)]">
+                <div className="mb-4 mt-1 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                    {/* TV Body & Stand — Primary Red (#E50914) */}
+                    <path fill="#E50914" d="M47 59H25c-1.381 0-2.5-1.119-2.5-2.5S23.619 54 25 54h22c1.381 0 2.5 1.119 2.5 2.5S48.381 59 47 59z M56 15c3.309 0 6 2.691 6 6v24c0 3.309-2.691 6-6 6H16c-3.309 0-6-2.691-6-6V21c0-3.309 2.691-6 6-6H56z" />
+                    {/* Inner Screen Line Accent — Secondary White (#FFFFFF) */}
+                    <rect x="14" y="19" width="44" height="28" rx="2.5" fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.35" />
+                    {/* Cinema Play Icon — Secondary White (#FFFFFF) */}
+                    <polygon points="32,26.5 42.5,33 32,39.5" fill="#FFFFFF" />
+                  </svg>
+                </div>
+                <div className="bg-[#E50914]/10 border border-[#E50914]/20 rounded-[17px] p-4 flex flex-col relative overflow-hidden">
+                  <span className="text-[#E50914] text-3xl font-semibold tabular-nums mb-3">01</span>
+                  <h3 className="text-[20px] font-semibold mb-[10px] text-neutral-100 leading-snug m-0">Stream on any screen</h3>
+                  <p className="text-neutral-300 text-sm leading-relaxed m-0 tracking-[-0.01em]">
+                    Watch seamlessly across your phone, tablet, laptop, and smart TV browsers with multi-source stream failover, sandboxed cinema player, and fast HD video mirrors.
+                  </p>
+                </div>
+              </div>
+            </article>
+
+            {/* Card 02 — Regional discovery & languages */}
+            <article className="relative w-full md:w-[300px] md:absolute md:top-[120px] md:right-[12%] md:-rotate-[6deg] hover:md:rotate-0 transition-transform duration-300 hover:z-30 hover:scale-[1.03]">
+              <div className="bg-neutral-900/95 p-2 rounded-[25px] border border-neutral-800 shadow-[0_18px_45px_rgba(0,0,0,0.65)]">
+                <div className="mb-4 mt-1 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                    {/* Globe Continents — Primary Red (#E50914) */}
+                    <path fill="#E50914" d="M 25 1 C 19.82 1 15.550781 4.95 15.050781 10 C 12.970781 10 11 9.9657031 11 13.095703 C 11 13.245703 11.029609 13.404922 11.099609 13.544922 C 11.729609 14.794922 11.860547 15.804922 11.810547 16.294922 C 9.6405469 15.634922 6.9196875 16.800703 6.1796875 17.720703 C 5.8996875 18.060703 5.8291406 18.399453 5.8691406 18.689453 C 5.5991406 19.189453 4.7396094 20.360234 4.0996094 21.240234 C 1.3596094 24.950234 0.6028125 26.323281 1.3828125 27.363281 C 1.4928125 27.503281 1.6327344 27.613594 1.8027344 27.683594 C 5.9327344 29.393594 5.9190625 31.399844 6.0390625 33.339844 C 6.1190625 34.849844 6.2299219 36.729766 8.6699219 37.509766 C 9.3499219 37.849766 9.5104688 40.059375 9.2304688 41.859375 C 9.1804687 42.169375 9.2702344 42.479219 9.4902344 42.699219 C 13.460234 46.949219 14.379453 46.800391 14.939453 46.400391 C 15.579453 46.370391 17.796719 46.798437 19.136719 47.148438 C 22.516719 48.028438 23.647266 48.329609 24.197266 47.349609 C 24.247266 47.259609 24.31625 47.119219 24.40625 46.949219 C 24.76625 46.249219 25.819531 44.359453 26.769531 43.689453 C 27.869531 43.899453 31.800938 46.000391 33.960938 47.150391 C 36.320937 48.410391 37.190859 48.860938 37.630859 48.960938 C 37.750859 48.990937 37.87 49 38 49 C 39.11 49 40.4 48.026953 43.25 45.626953 C 43.37 45.526953 43.46 45.447969 43.5 45.417969 C 43.72 45.247969 43.880156 44.967266 43.910156 44.697266 C 43.980156 44.137266 43.629766 43.69625 43.009766 42.90625 C 42.729766 42.55625 42.520625 41.800469 42.390625 41.480469 C 42.540625 40.650469 44.194922 37.554063 45.294922 35.664062 C 47.874922 31.194063 48.345781 30.334922 47.675781 29.544922 C 47.585781 29.434922 47.465937 29.343203 47.335938 29.283203 C 44.765937 28.103203 44.420859 23.660156 44.380859 22.160156 C 44.770859 21.970156 45.231875 21.824531 45.671875 21.644531 C 47.251875 20.994531 47.782891 20.760391 47.962891 20.150391 C 48.932891 16.830391 49.572266 13.526953 46.822266 12.376953 C 45.892266 11.996953 44.579688 12.135703 42.179688 12.595703 C 41.309688 12.755703 40.42 13.170469 39.75 13.230469 L 37.880859 10.439453 C 37.690859 10.169453 37.380781 10 37.050781 10 L 34.949219 10 C 34.449219 4.95 30.18 1 25 1 z M 17.5 27 C 18.88 27 20 28.12 20 29.5 C 20 30.88 18.88 32 17.5 32 C 16.12 32 15 30.88 15 29.5 C 15 28.12 16.12 27 17.5 27 z" />
+                    {/* Location Marker Pin — Secondary White (#FFFFFF) */}
+                    <path fill="#FFFFFF" fillRule="evenodd" d="M 25 3 C 29.41 3 33 6.59 33 11 C 33 15.67 27.15 23.630625 25 26.390625 C 22.21 22.770625 17 15.15 17 11 C 17 6.59 20.59 3 25 3 z M 25 7 C 22.802706 7 21 8.8027056 21 11 C 21 13.197294 22.802706 15 25 15 C 27.197294 15 29 13.197294 29 11 C 29 8.8027056 27.197294 7 25 7 z M 25 9 C 26.116414 9 27 9.8835859 27 11 C 27 12.116414 26.116414 13 25 13 C 23.883586 13 23 12.116414 23 11 C 23 9.8835859 23.883586 9 25 9 z" />
+                  </svg>
+                </div>
+                <div className="bg-blue-500/10 border border-blue-500/20 rounded-[17px] p-4 flex flex-col relative overflow-hidden">
+                  <span className="text-blue-400 text-3xl font-semibold tabular-nums mb-3">02</span>
+                  <h3 className="text-[20px] font-semibold mb-[10px] text-neutral-100 leading-snug m-0">Regional discovery & languages</h3>
+                  <p className="text-neutral-300 text-sm leading-relaxed m-0 tracking-[-0.01em]">
+                    Discover world cinema with curated country filters, multi-language subtitle tracks, and full bilingual support in English and Arabic with native RTL mode.
+                  </p>
+                </div>
+              </div>
+            </article>
+
+            {/* Card 03 — Install as a Web App */}
+            <article className="relative w-full md:w-[300px] md:absolute md:top-[455px] md:left-[12%] md:rotate-[6deg] hover:md:rotate-0 transition-transform duration-300 hover:z-30 hover:scale-[1.03]">
+              <div className="bg-neutral-900/95 p-2 rounded-[25px] border border-neutral-800 shadow-[0_18px_45px_rgba(0,0,0,0.65)]">
+                <div className="mb-4 mt-1 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                    {/* Browser Window Body & Header Frame — Primary Red (#E50914) */}
+                    <path fill="#E50914" d="M9,15h35v-3c0-2.76-2.24-5-5-5H9c-2.76,0-5,2.24-5,5v24c0,2.76,2.24,5,5,5h30c2.76,0,5-2.24,5-5V17H9c-0.55,0-1-0.45-1-1S8.45,15,9,15z" />
+                    {/* Browser URL Search Bar & Window Control Buttons — Secondary White (#FFFFFF) */}
+                    <path fill="#FFFFFF" d="M23,10h15c0.553,0,1,0.447,1,1s-0.447,1-1,1H23c-0.553,0-1-0.447-1-1S22.447,10,23,10z M16.5,9.5c0.828,0,1.5,0.672,1.5,1.5s-0.672,1.5-1.5,1.5S15,11.828,15,11S15.672,9.5,16.5,9.5z M10.5,9.5c0.828,0,1.5,0.672,1.5,1.5s-0.672,1.5-1.5,1.5S9,11.828,9,11S9.672,9.5,10.5,9.5z" />
+                  </svg>
+                </div>
+                <div className="bg-purple-500/10 border border-purple-500/20 rounded-[17px] p-4 flex flex-col relative overflow-hidden">
+                  <span className="text-purple-400 text-3xl font-semibold tabular-nums mb-3">03</span>
+                  <h3 className="text-[20px] font-semibold mb-[10px] text-neutral-100 leading-snug m-0">Install as a Web App</h3>
+                  <p className="text-neutral-300 text-sm leading-relaxed m-0 tracking-[-0.01em]">
+                    Install Invenio directly as an offline-ready Progressive Web App (PWA) on iOS, Android, or desktop with instant launch and custom folder collections.
+                  </p>
+                </div>
+              </div>
+            </article>
+
+            {/* Card 04 — Create profiles for kids */}
+            <article className="relative w-full md:w-[300px] md:absolute md:top-[575px] md:right-[10%] md:-rotate-[6deg] hover:md:rotate-0 transition-transform duration-300 hover:z-30 hover:scale-[1.03]">
+              <div className="bg-neutral-900/95 p-2 rounded-[25px] border border-neutral-800 shadow-[0_18px_45px_rgba(0,0,0,0.65)]">
+                <div className="mb-4 mt-1 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" className="w-[38px] h-[38px] drop-shadow-[0_2px_10px_rgba(229,9,20,0.4)]" aria-hidden="true">
+                    {/* Kids Profiles Silhouettes — Primary Red (#E50914) */}
+                    <path fill="#E50914" d="M 26.865234 15.035156 C 26.605766 15.050453 26.345656 15.115781 26.097656 15.238281 C 25.105058 15.728823 23.592449 17.088502 22.939453 19.40625 C 21.736298 17.422995 19.277502 16.95853 17.917969 17.033203 C 16.822969 17.091203 15.991109 18.018281 16.037109 19.113281 C 16.083109 20.208281 17.025422 21.075344 18.107422 21.027344 C 18.139634 21.025618 18.584896 21.020523 18.984375 21.15625 C 12.917416 22.74071 8.1228619 27.802112 7.0507812 34.119141 C 5.3607813 34.999141 4.2402344 36.76 4.2402344 38.75 C 4.2402344 41.28 6.0492187 43.399141 8.4492188 43.869141 C 11.139219 49.459141 16.72 53 23 53 C 27.11 53 30.910547 51.489375 33.810547 48.859375 C 33.390547 48.319375 33.019922 47.750156 32.669922 47.160156 C 31.009922 46.410156 29.629922 45.179922 28.669922 43.669922 C 28.635922 43.702922 28.601406 43.736531 28.566406 43.769531 C 27.025406 45.243531 25.152 46 23 46 C 20.66 46 18.649297 45.109375 17.029297 43.359375 C 16.279297 42.539375 16.330625 41.279297 17.140625 40.529297 C 17.960625 39.779297 19.220703 39.830625 19.970703 40.640625 C 20.830703 41.580625 21.77 42 23 42 C 24.23 42 25.169297 41.580625 26.029297 40.640625 C 26.379297 40.260625 26.850078 40.049766 27.330078 40.009766 C 27.270078 39.599766 27.240234 39.18 27.240234 38.75 C 27.240234 38.45 27.249063 38.149375 27.289062 37.859375 C 27.257062 37.847375 27.225359 37.834313 27.193359 37.820312 C 26.493359 37.516313 26 36.813 26 36 C 26 34.9 26.9 34 28 34 C 28.18 34 28.349766 34.020313 28.509766 34.070312 C 29.019766 33.190313 29.690469 32.400469 30.480469 31.730469 C 31.150469 29.200469 32.300078 26.869844 33.830078 24.839844 C 31.827786 23.025266 29.360991 21.714141 26.662109 21.074219 C 26.876499 19.450204 27.796021 18.869262 27.871094 18.824219 C 28.861094 18.333219 29.266344 17.134531 28.777344 16.144531 C 28.409844 15.402781 27.643641 14.989266 26.865234 15.035156 z M 53.865234 15.035156 C 53.605719 15.050453 53.345906 15.115781 53.097656 15.238281 C 52.105058 15.728823 50.592449 17.088502 49.939453 19.40625 C 48.735353 17.422995 46.275067 16.95853 44.917969 17.033203 C 43.822969 17.091203 42.991109 18.018281 43.037109 19.113281 C 43.082109 20.208281 43.988422 21.075344 45.107422 21.027344 C 45.140097 21.025624 45.582224 21.020042 45.980469 21.154297 C 39.912574 22.738825 35.120806 27.799942 34.048828 34.117188 C 32.356828 34.995188 31.234375 36.759047 31.234375 38.748047 C 31.234375 41.281047 33.048313 43.399047 35.445312 43.873047 C 38.140312 49.458047 43.719 53 50 53 C 56.281 53 61.859687 49.458047 64.554688 43.873047 C 66.952688 43.399047 68.765625 41.281047 68.765625 38.748047 C 68.765625 36.759047 67.644172 34.995188 65.951172 34.117188 C 64.85919 27.677101 59.8977 22.548518 53.662109 21.072266 C 53.876943 19.449626 54.796049 18.869246 54.871094 18.824219 C 55.861094 18.333219 56.266344 17.134531 55.777344 16.144531 C 55.409844 15.402781 54.643781 14.989266 53.865234 15.035156 z" />
+                    {/* Facial Features (Eyes & Smiles) — Secondary White (#FFFFFF) */}
+                    <path fill="#FFFFFF" d="M 18 34 C 19.1 34 20 34.9 20 36 C 20 37.1 19.1 38 18 38 C 16.9 38 16 37.1 16 36 C 16 34.9 16.9 34 18 34 z" />
+                    <circle cx="28" cy="36" r="2" fill="#FFFFFF" />
+                    <path fill="#FFFFFF" d="M 28.566406 43.769531 C 27.025406 45.243531 25.152 46 23 46 C 20.66 46 18.649297 45.109375 17.029297 43.359375 C 16.279297 42.539375 16.330625 41.279297 17.140625 40.529297 C 17.960625 39.779297 19.220703 39.830625 19.970703 40.640625 C 20.830703 41.580625 21.77 42 23 42 C 24.23 42 25.169297 41.580625 26.029297 40.640625 C 26.379297 40.260625 26.850078 40.049766 27.330078 40.009766 Z" />
+                    <path fill="#FFFFFF" d="M 45 34 C 46.105 34 47 34.895 47 36 C 47 37.105 46.105 38 45 38 C 43.895 38 43 37.105 43 36 C 43 34.895 43.895 34 45 34 z" />
+                    <path fill="#FFFFFF" d="M 55 34 C 56.105 34 57 34.895 57 36 C 57 37.105 56.105 38 55 38 C 53.895 38 53 37.105 53 36 C 53 34.895 53.895 34 55 34 z" />
+                    <path fill="#FFFFFF" d="M 45.582031 40.001953 C 46.093281 40.022953 46.596203 40.238531 46.970703 40.644531 C 47.833703 41.581531 48.769 42 50 42 C 51.231 42 52.165297 41.582531 53.029297 40.644531 C 53.777297 39.833531 55.041469 39.779297 55.855469 40.529297 C 56.667469 41.277297 56.719703 42.543469 55.970703 43.355469 C 54.353703 45.110469 52.345 46 50 46 C 47.655 46 45.645297 45.109469 44.029297 43.355469 C 43.280297 42.543469 43.332531 41.277297 44.144531 40.529297 C 44.551031 40.154297 45.070781 39.980953 45.582031 40.001953 z" />
+                  </svg>
+                </div>
+                <div className="bg-orange-500/10 border border-orange-500/20 rounded-[17px] p-4 flex flex-col relative overflow-hidden">
+                  <span className="text-orange-400 text-3xl font-semibold tabular-nums mb-3">04</span>
+                  <h3 className="text-[20px] font-semibold mb-[10px] text-neutral-100 leading-snug m-0">Create profiles for kids</h3>
+                  <p className="text-neutral-300 text-sm leading-relaxed m-0 tracking-[-0.01em]">
+                    Send children on adventures with dedicated kids profiles, PIN protection, maturity rating limits, and age-appropriate curated feeds.
+                  </p>
+                </div>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      {/* Frequently Asked Questions Section (matches Schema.org FAQPage) */}
-      <section aria-labelledby="faq-heading" className="max-w-7xl mx-auto w-full px-6 sm:px-8 py-10 relative z-10">
-        <h2 id="faq-heading" className="text-[24px] font-bold tracking-[-0.02em] mb-6 text-white">Frequently Asked Questions</h2>
-        <div className="space-y-3">
-          {[
-            {
-              q: 'What is INVENIO?',
-              a: 'INVENIO is a next-generation media discovery and streaming hub that aggregates movies, TV series, cast filmographies, and multi-provider HLS playback mirrors in a fast, ad-free Progressive Web App.',
-            },
-            {
-              q: 'Is INVENIO free to use without a subscription?',
-              a: 'Yes. INVENIO requires no membership fees or payment details. Simply verify your email address to sync household profiles, custom watchlists, and playback history across devices.',
-            },
-            {
-              q: 'Can I create safe Kids profiles with PIN protection?',
-              a: 'Yes. INVENIO supports multiple household profiles including dedicated Kids Mode feeds restricted to family-friendly ratings and protected by an optional profile PIN.',
-            },
-            {
-              q: 'Can I install INVENIO as an app on my phone or desktop?',
-              a: 'Yes. INVENIO is an installable Progressive Web App (PWA) compatible with iOS Safari, Android Chrome, and desktop browsers for a full-screen cinema experience.',
-            },
-          ].map((faq) => (
-            <details
-              key={faq.q}
-              className="group rounded-2xl border border-white/[0.08] bg-[#08080a] hover:border-white/15 transition-colors overflow-hidden"
-            >
-              <summary className="list-none cursor-pointer px-6 py-5 flex items-center justify-between gap-4 text-[16px] sm:text-[18px] font-semibold text-white select-none">
-                <span>{faq.q}</span>
-                <span className="text-zinc-400 group-open:rotate-45 transition-transform text-xl leading-none shrink-0">+</span>
-              </summary>
-              <div className="px-6 pb-5 pt-0 text-sm sm:text-[15px] text-zinc-300 leading-relaxed border-t border-white/[0.05] mt-1 pt-4">
-                {faq.a}
-              </div>
-            </details>
-          ))}
+      {/* Frequently Asked Questions Section — Minimalist single-open animated accordion */}
+      <section aria-labelledby="faq-heading" className="w-full px-6 sm:px-8 lg:px-12 py-12 relative z-10">
+        <div className="w-full">
+          <h2 id="faq-heading" className="text-[24px] font-bold tracking-[-0.02em] mb-8 text-white">
+            Frequently Asked Questions
+          </h2>
+
+          <div className="border-t border-white/[0.1]">
+            {[
+              {
+                q: 'What is INVENIO?',
+                a: 'INVENIO is a next-generation media discovery and streaming hub that aggregates movies, TV series, cast filmographies, and multi-provider HLS playback mirrors in a fast, ad-free Progressive Web App.',
+              },
+              {
+                q: 'Is INVENIO free to use without a subscription?',
+                a: 'Yes. INVENIO requires no membership fees or payment details. Simply verify your email address to sync household profiles, custom watchlists, and playback history across devices.',
+              },
+              {
+                q: 'Can I create safe Kids profiles with PIN protection?',
+                a: 'Yes. INVENIO supports multiple household profiles including dedicated Kids Mode feeds restricted to family-friendly ratings and protected by an optional profile PIN.',
+              },
+              {
+                q: 'Can I install INVENIO as an app on my phone or desktop?',
+                a: 'Yes. INVENIO is an installable Progressive Web App (PWA) compatible with iOS Safari, Android Chrome, and desktop browsers for a full-screen cinema experience.',
+              },
+            ].map((faq, idx) => {
+              const isOpen = openFaqIndex === idx;
+              const panelId = `faq-panel-${idx}`;
+              const triggerId = `faq-trigger-${idx}`;
+              return (
+                <div key={faq.q} className="border-b border-white/[0.1]">
+                  <button
+                    id={triggerId}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpenFaqIndex((prev) => (prev === idx ? null : idx))}
+                    className="group w-full py-5 sm:py-6 flex items-center justify-between gap-6 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 rounded-sm"
+                  >
+                    <div className="flex items-baseline gap-4 sm:gap-5 min-w-0">
+                      <span
+                        className={`text-xs font-mono tabular-nums transition-colors duration-200 shrink-0 ${
+                          isOpen ? 'text-[#E50914]' : 'text-zinc-600 group-hover:text-zinc-400'
+                        }`}
+                      >
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span
+                        className={`text-[16px] sm:text-[18px] font-medium tracking-[-0.01em] transition-colors duration-200 ${
+                          isOpen ? 'text-white' : 'text-zinc-300 group-hover:text-white'
+                        }`}
+                      >
+                        {faq.q}
+                      </span>
+                    </div>
+
+                    <motion.span
+                      aria-hidden="true"
+                      animate={{ rotate: isOpen ? 45 : 0 }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                      className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center transition-colors duration-200 ${
+                        isOpen ? 'text-white bg-white/[0.08]' : 'text-zinc-500 group-hover:text-white'
+                      }`}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        className="w-4 h-4"
+                      >
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                    </motion.span>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        id={panelId}
+                        role="region"
+                        aria-labelledby={triggerId}
+                        key="answer"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{
+                          height: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
+                          opacity: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                        }}
+                        className="overflow-hidden"
+                      >
+                        <motion.p
+                          initial={{ y: -6 }}
+                          animate={{ y: 0 }}
+                          exit={{ y: -6 }}
+                          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                          className="ps-9 sm:ps-10 pe-8 pb-6 text-sm sm:text-[15px] text-zinc-400 leading-relaxed w-full"
+                        >
+                          {faq.a}
+                        </motion.p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
       </main>
 
-      {/* Original large branding with subtle minimalist footer layer underneath */}
-      <footer className="relative z-10 w-full bg-[#000000] overflow-hidden pt-20 pb-20 sm:pb-24 mt-6">
-        <div className="absolute top-0 left-0 right-0 h-28 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none z-10" />
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[600px] h-[150px] bg-[#E50914]/5 rounded-full blur-[130px] pointer-events-none" />
-
-        <div className="w-full max-w-5xl mx-auto px-8 sm:px-16 md:px-24 flex items-center justify-center select-none pointer-events-none relative z-0 opacity-30 mix-blend-screen pt-4">
-          <img
-            src="/invenio-logo-CV1SI3oe.png"
-            alt="INVENIO"
-            className="w-full h-auto object-contain max-h-[12vh] sm:max-h-[18vh] filter brightness-110"
-          />
-        </div>
-
-        <div className="relative z-20 max-w-5xl mx-auto px-6 sm:px-16 md:px-24 mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-zinc-500">
-          <div className="space-y-1">
-            <p className="text-zinc-500 leading-relaxed max-w-md">
-              Invenio is an automated search index and metadata aggregator. No media files are hosted or stored.
-            </p>
-            <p className="text-[10px] tracking-[0.16em] uppercase text-zinc-600">
-              © 2026 INVENIO
-            </p>
-          </div>
-          <nav aria-label="Legal & Sitemap links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
-            <a href="/legal/privacy" onClick={(e) => { e.preventDefault(); onOpenLegal('privacy'); }} className="hover:text-white transition-colors cursor-pointer py-1">
-              Privacy Policy
-            </a>
-            <a href="/legal/terms-of-service" onClick={(e) => { e.preventDefault(); onOpenLegal('terms-of-service'); }} className="hover:text-white transition-colors cursor-pointer py-1">
-              Terms of Service
-            </a>
-            <a href="/legal/terms-and-conditions" onClick={(e) => { e.preventDefault(); onOpenLegal('terms-and-conditions'); }} className="hover:text-white transition-colors cursor-pointer py-1">
-              Terms and Conditions
-            </a>
-            <a href="/legal/dmca" onClick={(e) => { e.preventDefault(); onOpenLegal('dmca'); }} className="hover:text-white transition-colors cursor-pointer py-1">
-              DMCA
-            </a>
-            <a href="/sitemap.xml" className="hover:text-white transition-colors py-1">
-              Sitemap
-            </a>
-            <a href="/llms.txt" className="hover:text-white transition-colors py-1">
-              LLMs Guide
-            </a>
-          </nav>
-        </div>
-      </footer>
+      {/* Interactive Halftone Wordmark Footer */}
+      <HalftoneWordmarkFooter
+        wordmark="INVENIO"
+        label="INVENIO"
+        meta="© 2026 INVENIO"
+        disclosure="Invenio is an automated search index and metadata aggregator. No media files are hosted or stored."
+        className="mt-6 relative z-10"
+        columns={[
+          {
+            title: 'Account',
+            links: [
+              { label: 'Sign In', onClick: onSignIn },
+              { label: 'Get Started', onClick: () => onGetStarted(email.trim()) },
+            ],
+          },
+          {
+            title: 'Legal',
+            links: [
+              { label: 'Privacy Policy', onClick: () => onOpenLegal('privacy') },
+              { label: 'Terms of Service', onClick: () => onOpenLegal('terms-of-service') },
+              { label: 'Terms and Conditions', onClick: () => onOpenLegal('terms-and-conditions') },
+              { label: 'DMCA', onClick: () => onOpenLegal('dmca') },
+            ],
+          },
+          {
+            title: 'Guides',
+            links: [
+              {
+                label: 'Public Lists Guide',
+                href: '/docs/public-lists',
+                onClick: () => onOpenDocs('public-lists'),
+              },
+              {
+                label: 'Remixing & Privacy',
+                href: '/docs/remixing-and-privacy',
+                onClick: () => onOpenDocs('remixing-and-privacy'),
+              },
+            ],
+          },
+        ]}
+      />
 
       {/* Sticky Mobile PWA Install Card — Only visible on mobile devices */}
       <MobilePWAInstallCard />

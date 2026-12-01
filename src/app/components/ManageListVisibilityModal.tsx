@@ -15,7 +15,7 @@ import {
 import type { MediaList } from '../types.js';
 import type { ApiResult } from '../lib/listsApi.js';
 import { buildPublicListUrl } from '../lib/listsApi.js';
-import { DynamicListsGuideModal } from './DynamicListsGuideModal.js';
+import { useDocsNav } from '../lib/docsNav.js';
 import { useTranslation } from '../i18n/index.js';
 
 interface ManageListVisibilityModalProps {
@@ -38,13 +38,13 @@ export const ManageListVisibilityModal: React.FC<ManageListVisibilityModalProps>
   onOpenDelete,
 }) => {
   const { t } = useTranslation();
+  const { openDocs } = useDocsNav();
   const [step, setStep] = useState<ModalStep>('menu');
   const [typedName, setTypedName] = useState('');
   const [copiedName, setCopiedName] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
@@ -54,7 +54,6 @@ export const ManageListVisibilityModal: React.FC<ManageListVisibilityModalProps>
       setCopiedUrl(false);
       setSubmitting(false);
       setErrorMsg(null);
-      setShowGuide(false);
     }
   }, [isOpen]);
 
@@ -160,24 +159,18 @@ export const ManageListVisibilityModal: React.FC<ManageListVisibilityModalProps>
                 </div>
               ) : (
                 <>
-                  {/* Status & Share Link */}
+                  {/* Minimalist live share URL */}
                   {isPublic && publicUrl && (
-                    <div className="p-3.5 rounded-2xl bg-black/50 border border-white/10 space-y-2">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-emerald-400">
-                        <span>Public Dynamic Link Live</span>
-                        <span>Updates automatically</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono text-white truncate select-all">{publicUrl}</span>
-                        <button
-                          type="button"
-                          onClick={handleCopyUrl}
-                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                        >
-                          {copiedUrl ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedUrl ? t('common.copied') : t('lists.copy_url')}</span>
-                        </button>
-                      </div>
+                    <div className="py-2.5 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono text-zinc-200 truncate select-all">{publicUrl}</span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUrl}
+                        className="text-xs font-medium text-zinc-300 hover:text-white flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                      >
+                        {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedUrl ? t('common.copied') : t('lists.copy_url')}</span>
+                      </button>
                     </div>
                   )}
 
@@ -216,7 +209,7 @@ export const ManageListVisibilityModal: React.FC<ManageListVisibilityModalProps>
 
                   <button
                     type="button"
-                    onClick={() => setShowGuide(true)}
+                    onClick={() => openDocs('public-lists')}
                     className="w-full px-4 py-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 flex items-center gap-3 text-left text-xs font-bold text-slate-300 hover:text-white transition-all cursor-pointer"
                   >
                     <Info className="w-4 h-4 text-sky-400 shrink-0" />
@@ -418,8 +411,6 @@ export const ManageListVisibilityModal: React.FC<ManageListVisibilityModalProps>
           )}
         </div>
       </div>
-
-      <DynamicListsGuideModal isOpen={showGuide} onClose={() => setShowGuide(false)} />
     </>,
     document.body,
   );

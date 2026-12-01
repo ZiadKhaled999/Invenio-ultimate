@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, FolderOpen, ArrowRight, Loader2 } from 'lucide-react';
+import { X, FolderOpen, ArrowRight } from 'lucide-react';
+import { LoaderOne } from '../../components/ui/loader.js';
 import { fetchAuthorPublicListsRemoteApi } from '../lib/listsApi.js';
 import type { PublicAuthorListsResponse } from '../types.js';
 import { useTranslation } from '../i18n/index.js';
@@ -68,9 +69,9 @@ export const AuthorPublicListsModal: React.FC<AuthorPublicListsModalProps> = ({
         </button>
 
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-7 h-7 text-[#E50914] animate-spin" />
-            <p className="text-xs text-slate-400">{t('common.loading')}</p>
+          <div className="py-16 flex flex-col items-center justify-center gap-4">
+            <LoaderOne size="md" />
+            <p className="text-xs text-slate-400 font-medium">{t('common.loading')}</p>
           </div>
         ) : errorMsg ? (
           <div className="py-10 text-center space-y-2">

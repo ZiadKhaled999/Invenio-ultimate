@@ -3,7 +3,9 @@ import type { Profile } from '../lib/profiles.js';
 import type { MediaItem, MaturityAudience } from '../types.js';
 import { useTranslation } from '../i18n/index.js';
 import type { LegalDocId } from '../lib/legalContent.js';
+import type { DocsDocId } from '../lib/docsContent.js';
 import { OfflineBanner } from './OfflineBanner.js';
+import { HalftoneWordmarkFooter } from './HalftoneWordmarkFooter.js';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -21,6 +23,7 @@ interface LayoutProps {
   onOpenProfileSelector?: () => void;
   onOpenSettings?: () => void;
   onOpenLegal?: (doc: LegalDocId) => void;
+  onOpenDocs?: (doc: DocsDocId) => void;
   onNavigate?: (target: 'home' | 'search' | 'watchlist') => void;
   glassBackground?: boolean;
 }
@@ -41,6 +44,7 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenProfileSelector,
   onOpenSettings,
   onOpenLegal,
+  onOpenDocs,
   onNavigate,
   glassBackground = false,
 }) => {
@@ -280,50 +284,77 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Main Viewport Content */}
       <main className="flex-1 min-h-screen pb-24">{children}</main>
 
-      {/* Original large branding with subtle minimalist footer layer underneath */}
-      <footer className="relative w-full bg-[#000000] overflow-hidden pt-20 pb-28 sm:pb-32">
-        {/* Cool Shadow and Fade-Out Effect from the Top */}
-        <div className="absolute top-0 left-0 right-0 h-28 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none z-10" />
-
-        {/* Decorative ambient subtle glow */}
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 w-[600px] h-[150px] bg-[#E50914]/5 rounded-full blur-[130px] pointer-events-none" />
-
-        {/* Huge aesthetic branding logo — preserved in original scale */}
-        <div className="w-full max-w-5xl mx-auto px-8 sm:px-16 md:px-24 flex items-center justify-center select-none pointer-events-none relative z-0 opacity-30 mix-blend-screen pt-4">
-          <img
-            src="/invenio-logo-CV1SI3oe.png"
-            alt={t('nav.logo_alt')}
-            className="w-full h-auto object-contain max-h-[12vh] sm:max-h-[18vh] filter brightness-110"
-          />
-        </div>
-
-        {/* Minimalist footer layer below branding */}
-        <div className="relative z-20 max-w-5xl mx-auto px-6 sm:px-16 md:px-24 mt-12 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-zinc-500">
-          <div className="space-y-1">
-            <p className="text-zinc-500 leading-relaxed max-w-md">
-              {t('footer.disclosure_body')}
-            </p>
-            <p className="text-[10px] tracking-[0.16em] uppercase text-zinc-600">
-              {t('footer.tagline')}
-            </p>
-          </div>
-
-          <nav aria-label="Legal links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
-            <button type="button" onClick={() => onOpenLegal?.('privacy')} className="hover:text-white transition-colors cursor-pointer py-1">
-              {t('footer.privacy')}
-            </button>
-            <button type="button" onClick={() => onOpenLegal?.('terms-of-service')} className="hover:text-white transition-colors cursor-pointer py-1">
-              {t('footer.terms_service')}
-            </button>
-            <button type="button" onClick={() => onOpenLegal?.('terms-and-conditions')} className="hover:text-white transition-colors cursor-pointer py-1">
-              {t('footer.terms_conditions')}
-            </button>
-            <button type="button" onClick={() => onOpenLegal?.('dmca')} className="hover:text-white transition-colors cursor-pointer py-1">
-              {t('footer.dmca')}
-            </button>
-          </nav>
-        </div>
-      </footer>
+      {/* Interactive Halftone Wordmark Footer */}
+      <HalftoneWordmarkFooter
+        wordmark="INVENIO"
+        label={t('footer.brand')}
+        meta={t('footer.tagline')}
+        disclosure={t('footer.disclosure_body')}
+        backToTopLabel={t('footer.back_to_top')}
+        className="pb-20 sm:pb-24"
+        columns={[
+          {
+            title: t('footer.col_discover'),
+            links: [
+              {
+                label: t('nav.home'),
+                onClick: () =>
+                  onNavigate
+                    ? onNavigate('home')
+                    : (setActiveTab('home'), setIsSearchOpen(false)),
+              },
+              {
+                label: t('nav.search'),
+                onClick: () =>
+                  onNavigate ? onNavigate('search') : setIsSearchOpen(true),
+              },
+              {
+                label: t('nav.watchlist'),
+                onClick: () =>
+                  onNavigate
+                    ? onNavigate('watchlist')
+                    : (setActiveTab('watchlist'), setIsSearchOpen(false)),
+              },
+            ],
+          },
+          {
+            title: t('footer.col_legal'),
+            links: [
+              {
+                label: t('footer.privacy'),
+                onClick: () => onOpenLegal?.('privacy'),
+              },
+              {
+                label: t('footer.terms_service'),
+                onClick: () => onOpenLegal?.('terms-of-service'),
+              },
+              {
+                label: t('footer.terms_conditions'),
+                onClick: () => onOpenLegal?.('terms-and-conditions'),
+              },
+              {
+                label: t('footer.dmca'),
+                onClick: () => onOpenLegal?.('dmca'),
+              },
+            ],
+          },
+          {
+            title: t('footer.col_docs'),
+            links: [
+              {
+                label: t('footer.doc_public_lists'),
+                href: '/docs/public-lists',
+                onClick: () => onOpenDocs?.('public-lists'),
+              },
+              {
+                label: t('footer.doc_remixing_privacy'),
+                href: '/docs/remixing-and-privacy',
+                onClick: () => onOpenDocs?.('remixing-and-privacy'),
+              },
+            ],
+          },
+        ]}
+      />
     </div>
   );
 };

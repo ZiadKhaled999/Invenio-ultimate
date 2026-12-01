@@ -16,6 +16,10 @@ import { PlatformSettingsScreen } from './components/PlatformSettingsScreen.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { LegalPage } from './components/LegalPage.js';
 import { LEGAL_DOCUMENTS, type LegalDocId } from './lib/legalContent.js';
+import { DocsPage } from './components/DocsPage.js';
+import { DOCS_DOCUMENTS, type DocsDocId } from './lib/docsContent.js';
+import { DocsNavContext } from './lib/docsNav.js';
+import { LoaderOne } from '../components/ui/loader.js';
 import { updateDocumentSeo, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from './lib/seo.js';
 import { filterForAudience } from './lib/maturity.js';
 import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSettings } from './lib/settings.js';
@@ -176,6 +180,10 @@ export function App() {
   }, [authReady, isSignedIn, clerkUserId]);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
+  const [activeDocsDoc, setActiveDocsDoc] = useState<DocsDocId | null>(() => {
+    const r = initialRouteRef.current;
+    return r.kind === 'docs' ? r.doc : null;
+  });
   const [settingsVersion, setSettingsVersion] = useState(0);
 
   // Subscribe to settings changes to refresh content languages
@@ -283,6 +291,7 @@ export function App() {
       setIsLoadingStreams(false);
       setShowSettings(false);
       setActiveLegalDoc(null);
+      setActiveDocsDoc(null);
       setShowProfileSelector(false);
       setSharedListSlug(null);
       pendingSharedSlugRef.current = null;
@@ -473,6 +482,7 @@ export function App() {
         setPlayingMedia(null);
         setPlayingEpisode(null);
         setActiveLegalDoc(null);
+        setActiveDocsDoc(null);
         setShowSettings(false);
         setShowProfileSelector(false);
         setSelectedPersonId(null);
@@ -489,6 +499,7 @@ export function App() {
         setPlayingMedia(null);
         setPlayingEpisode(null);
         setActiveLegalDoc(null);
+        setActiveDocsDoc(null);
         setShowSettings(false);
         setShowProfileSelector(false);
         setSelectedPersonId(null);
@@ -504,6 +515,7 @@ export function App() {
         setPlayingMedia(null);
         setPlayingEpisode(null);
         setActiveLegalDoc(null);
+        setActiveDocsDoc(null);
         setShowSettings(false);
         setShowProfileSelector(false);
         setSelectedPersonId(null);
@@ -518,6 +530,7 @@ export function App() {
         setPlayingMedia(null);
         setPlayingEpisode(null);
         setActiveLegalDoc(null);
+        setActiveDocsDoc(null);
         setShowSettings(false);
         setShowProfileSelector(false);
         setSelectedPersonId(null);
@@ -612,7 +625,18 @@ export function App() {
         setPlayingEpisode(null);
         setShowSettings(false);
         setShowProfileSelector(false);
+        setActiveDocsDoc(null);
         setActiveLegalDoc(route.doc);
+        return;
+      }
+
+      if (route.kind === 'docs') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setActiveLegalDoc(null);
+        setActiveDocsDoc(route.doc);
         return;
       }
 
@@ -621,6 +645,7 @@ export function App() {
         setPlayingEpisode(null);
         setShowSettings(false);
         setActiveLegalDoc(null);
+        setActiveDocsDoc(null);
         setShowProfileSelector(true);
       }
     },
@@ -648,14 +673,20 @@ export function App() {
       const route = parseLocationToRoute(window.location);
       const st = (event.state as InvenioHistoryState | null) ?? null;
       if (!isSignedIn || !activeProfile) {
-        if (route.kind === 'sharedList') {
+        if (route.kind === 'docs') {
+          setActiveDocsDoc(route.doc);
+        } else if (route.kind === 'sharedList') {
+          setActiveDocsDoc(null);
           setVisitorForceAuth(false);
           setSelectedDetailsItem(null);
           setDetailsData(null);
           setSharedListSlug(route.slug);
         } else if (route.kind === 'details' && sharedListSlug) {
+          setActiveDocsDoc(null);
           setVisitorForceAuth(false);
           applyRouteFromBrowser(route, st);
+        } else if (route.kind === 'home') {
+          setActiveDocsDoc(null);
         }
         return;
       }
@@ -680,6 +711,14 @@ export function App() {
         title: `${legalDoc?.title || 'Legal'} — INVENIO`,
         description: legalDoc?.subtitle || DEFAULT_DESCRIPTION,
         canonicalPath: `/legal/${activeLegalDoc}`,
+        robots: 'index, follow',
+      });
+    } else if (activeDocsDoc) {
+      const doc = DOCS_DOCUMENTS[activeDocsDoc];
+      updateDocumentSeo({
+        title: `${doc?.title || 'Documentation'} — INVENIO`,
+        description: doc?.subtitle || DEFAULT_DESCRIPTION,
+        canonicalPath: `/docs/${activeDocsDoc}`,
         robots: 'index, follow',
       });
     } else if (showSettings) {
@@ -752,6 +791,7 @@ export function App() {
   }, [
     playingMedia,
     activeLegalDoc,
+    activeDocsDoc,
     showSettings,
     showProfileSelector,
     selectedPersonId,
@@ -782,6 +822,7 @@ export function App() {
     setSelectedPersonId(null);
     setShowSettings(false);
     setActiveLegalDoc(null);
+    setActiveDocsDoc(null);
     setShowProfileSelector(false);
     setSharedListSlug(null);
     pendingSharedSlugRef.current = null;
@@ -830,8 +871,25 @@ export function App() {
   };
 
   const handleOpenLegal = (doc: LegalDocId) => {
+    setActiveDocsDoc(null);
     setActiveLegalDoc(doc);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    }
     pushAppRoute({ kind: 'legal', doc });
+  };
+
+  const handleOpenDocs = (doc: DocsDocId) => {
+    setActiveLegalDoc(null);
+    setActiveDocsDoc(doc);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    }
+    pushAppRoute({ kind: 'docs', doc });
   };
 
   const handleOpenProfileSelector = () => {
@@ -857,7 +915,7 @@ export function App() {
   if (!isLoaded && !authReady) {
     return (
       <div className="fixed inset-0 bg-black flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-red-600" />
+        <LoaderOne size="lg" />
       </div>
     );
   }
@@ -878,6 +936,22 @@ export function App() {
 
   // Auth / Visitor Funnel check
   if (!authenticated) {
+    if (activeDocsDoc) {
+      return (
+        <DocsPage
+          key={`app-visitor-docs-${activeDocsDoc}`}
+          activeDoc={activeDocsDoc}
+          onSelectDoc={(doc) => {
+            setActiveDocsDoc(doc);
+            replaceAppRoute({ kind: 'docs', doc });
+          }}
+          onBack={() =>
+            navigateBackOrFallback(() => setActiveDocsDoc(null), { kind: 'home', category: 'all' })
+          }
+        />
+      );
+    }
+
     if (sharedListSlug && !visitorForceAuth) {
       if (selectedDetailsItem) {
         return (
@@ -954,7 +1028,7 @@ export function App() {
     if (isHydratingCloud) {
       return (
         <div className="fixed inset-0 bg-black flex flex-col items-center justify-center gap-3">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-red-600" />
+          <LoaderOne size="lg" />
         </div>
       );
     }
@@ -983,6 +1057,7 @@ export function App() {
   if (activeLegalDoc) {
     return (
       <LegalPage
+        key={`app-legal-screen-${activeLegalDoc}`}
         activeDoc={activeLegalDoc}
         onSelectDoc={(doc) => {
           setActiveLegalDoc(doc);
@@ -993,13 +1068,28 @@ export function App() {
     );
   }
 
+  // Keep underlying views/modals mounted while reading DocsPage so draft list names stay preserved on Back
+  const docsOverlay = activeDocsDoc ? (
+    <div key={`docs-overlay-${activeDocsDoc}`} className="fixed inset-0 z-[10050] bg-[#000000] overflow-y-auto antialiased">
+      <DocsPage
+        activeDoc={activeDocsDoc}
+        onSelectDoc={(doc) => {
+          setActiveDocsDoc(doc);
+          replaceAppRoute({ kind: 'docs', doc });
+        }}
+        onBack={() => navigateBackOrFallback(() => setActiveDocsDoc(null))}
+      />
+    </div>
+  ) : null;
+
   if (
     sharedListSlug &&
     !selectedDetailsItem &&
     !isSearchOpen &&
     !selectedPersonId &&
     !showSettings &&
-    !showProfileSelector
+    !showProfileSelector &&
+    !activeDocsDoc
   ) {
     return (
       <PublicListRoute
@@ -1020,7 +1110,7 @@ export function App() {
   }
 
   return (
-    <>
+    <DocsNavContext.Provider value={{ openDocs: handleOpenDocs }}>
       <Layout
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -1036,6 +1126,7 @@ export function App() {
         onOpenProfileSelector={handleOpenProfileSelector}
         onOpenSettings={handleOpenSettings}
         onOpenLegal={handleOpenLegal}
+        onOpenDocs={handleOpenDocs}
         onNavigate={handleDockNavigate}
         glassBackground={selectedCategory === 'movie' || selectedCategory === 'series' || !!selectedDetailsItem}
       >
@@ -1151,7 +1242,9 @@ export function App() {
           onClose={() => navigateBackOrFallback(() => setShowSettings(false))}
         />
       )}
-    </>
+
+      {docsOverlay}
+    </DocsNavContext.Provider>
   );
 }
 

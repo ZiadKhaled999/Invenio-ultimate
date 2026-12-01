@@ -4,7 +4,7 @@ import { X, Globe, Lock, AlertTriangle, Copy, Check, Link2, Loader2, ArrowLeft }
 import type { MediaItem, MediaList } from '../types.js';
 import type { ApiResult } from '../lib/listsApi.js';
 import { buildPublicListUrl } from '../lib/listsApi.js';
-import { DynamicListsGuideModal } from './DynamicListsGuideModal.js';
+import { useDocsNav } from '../lib/docsNav.js';
 import { useTranslation } from '../i18n/index.js';
 
 const FolderIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
@@ -36,9 +36,9 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
   onCreated,
 }) => {
   const { t } = useTranslation();
+  const { openDocs } = useDocsNav();
   const [name, setName] = useState('');
   const [isPublic, setIsPublic] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
   const [showTooltip, setShowTooltip] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -50,7 +50,6 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
     if (!isOpen) {
       setName('');
       setIsPublic(false);
-      setShowGuide(false);
       setShowTooltip(false);
       setSubmitting(false);
       setErrorMsg(null);
@@ -159,17 +158,14 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-black/60 border border-white/15 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Link2 className="w-4 h-4 text-[#E50914] shrink-0" />
-                  <span className="text-xs font-mono text-white truncate select-all">
-                    {generatedUrl}
-                  </span>
-                </div>
+              <div className="py-2.5 px-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-3">
+                <span className="text-xs font-mono text-zinc-200 truncate select-all">
+                  {generatedUrl}
+                </span>
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  className="text-xs font-medium text-zinc-300 hover:text-white flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                 >
                   {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedUrl ? t('common.copied') : t('lists.copy_url')}</span>
@@ -213,7 +209,7 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
                   onChange={(e) => setName(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleSubmit();
-                    if (e.key === 'Escape' && !showGuide) handleClose();
+                    if (e.key === 'Escape') handleClose();
                   }}
                   placeholder={t('lists.list_name_placeholder')}
                   className="w-full bg-black/50 border border-white/15 focus:border-white/40 rounded-2xl px-4 py-3.5 text-white placeholder:text-slate-500 font-medium text-base focus:outline-none focus:ring-2 focus:ring-red-500/40 transition-all shadow-inner"
@@ -244,7 +240,10 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
                       >
                         <button
                           type="button"
-                          onClick={() => setShowGuide(true)}
+                          onClick={() => {
+                            setShowTooltip(false);
+                            openDocs('public-lists');
+                          }}
                           onFocus={() => setShowTooltip(true)}
                           onBlur={() => setShowTooltip(false)}
                           className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
@@ -295,17 +294,17 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
                     </button>
                   </div>
 
-                  {/* Caution & live URL preview when Make it public is ON */}
+                  {/* Minimalist caution & live URL preview when Make it public is ON */}
                   {isPublic && (
-                    <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2 animate-fadeIn">
-                      <div className="flex items-start gap-2.5 text-xs text-amber-200 leading-relaxed">
-                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="px-1 pt-1 space-y-2 animate-fadeIn">
+                      <div className="flex items-start gap-2 text-xs text-zinc-400 leading-relaxed">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400/90 shrink-0 mt-0.5" />
                         <span>{t('lists.public_caution')}</span>
                       </div>
-                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/45 border border-white/10 text-[11px] font-mono text-slate-300">
-                        <Link2 className="w-3.5 h-3.5 text-[#E50914] shrink-0" />
+                      <div className="flex items-center gap-2 pt-2 border-t border-white/[0.08] text-[11px] font-mono text-zinc-400">
+                        <Link2 className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                         <span className="truncate">
-                          {typeof window !== 'undefined' ? window.location.origin : 'https://invenio-ultimate.pages.dev'}/l/&lt;unique-link&gt;
+                          /l/<span className="text-zinc-200">unique-link</span>
                         </span>
                       </div>
                     </div>
@@ -343,9 +342,6 @@ export const CreateListModal: React.FC<CreateListModalProps> = ({
           )}
         </div>
       </div>
-
-      {/* Guide modal keeps typed draft name & toggle completely intact behind it */}
-      <DynamicListsGuideModal isOpen={showGuide} onClose={() => setShowGuide(false)} />
     </>,
     document.body,
   );

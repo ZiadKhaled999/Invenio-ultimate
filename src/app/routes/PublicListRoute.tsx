@@ -9,9 +9,9 @@ import {
   Film,
   LogIn,
   Lock,
-  Loader2,
   ExternalLink,
 } from 'lucide-react';
+import { LoaderOne } from '../../components/ui/loader.js';
 import { buildPublicListUrl, fetchPublicListRemoteApi } from '../lib/listsApi.js';
 import { filterForAudience } from '../lib/maturity.js';
 import type { MediaItem, PublicListResponse } from '../types.js';
@@ -92,9 +92,9 @@ export const PublicListRoute: React.FC<PublicListRouteProps> = ({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#000000] text-white flex flex-col items-center justify-center gap-3 p-6">
-        <Loader2 className="w-8 h-8 text-[#E50914] animate-spin" />
-        <p className="text-xs text-slate-400">{t('common.loading')}</p>
+      <div className="min-h-screen bg-[#000000] text-white flex flex-col items-center justify-center gap-4 p-6">
+        <LoaderOne size="lg" />
+        <p className="text-xs text-slate-400 font-medium">{t('common.loading')}</p>
       </div>
     );
   }

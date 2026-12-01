@@ -608,5 +608,11 @@
   "footer.privacy": "Privacy Policy",
   "footer.terms_service": "Terms of Service",
   "footer.terms_conditions": "Terms and Conditions",
-  "footer.dmca": "DMCA"
+  "footer.dmca": "DMCA",
+  "footer.col_discover": "Discover",
+  "footer.col_legal": "Legal",
+  "footer.col_docs": "Guides",
+  "footer.doc_public_lists": "Public Lists Guide",
+  "footer.doc_remixing_privacy": "Remixing & Privacy",
+  "footer.back_to_top": "Back to top ↑"
 }

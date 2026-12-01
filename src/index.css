@@ -176,3 +176,47 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-o
   background-color: #000000;
 }
 
+.hwf-link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  transition: opacity 0.25s ease, color 0.25s ease, background-size 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+.hwf-link-underline:hover {
+  background-size: 100% 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hwf-link-underline {
+    transition: none;
+  }
+}
+
+@keyframes snurraSpin {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -403px;
+  }
+}
+
+.loader15-halvan {
+  animation: snurraSpin 10s infinite linear;
+  stroke-dasharray: 180 800;
+}
+
+.loader15-strecken {
+  animation: snurraSpin 3s infinite linear;
+  stroke-dasharray: 26 54;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader15-halvan,
+  .loader15-strecken {
+    animation-duration: 30s;
+  }
+}
+
