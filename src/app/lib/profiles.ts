@@ -194,18 +194,23 @@ export function setCloudTokenProvider(provider: (() => Promise<string | null>) |
 }
 
 export async function getCloudToken(): Promise<string | null> {
-  if (cloudTokenProvider) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (cloudTokenProvider) {
+      try {
+        const t = await cloudTokenProvider();
+        if (t) return t;
+      } catch { /* fall through */ }
+    }
     try {
-      const t = await cloudTokenProvider();
+      const clerk = (window as any).Clerk;
+      const t = await clerk?.session?.getToken?.();
       if (t) return t;
-    } catch { /* fall through to window.Clerk */ }
+    } catch { /* fall through */ }
+    if (attempt < 4) {
+      await new Promise((r) => setTimeout(r, 300));
+    }
   }
-  try {
-    const clerk = (window as any).Clerk;
-    return (await clerk?.session?.getToken?.()) ?? null;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 function buildSyncPayload(opts: { pruneMissingProfiles?: boolean } = {}): Record<string, unknown> {

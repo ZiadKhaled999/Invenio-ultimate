@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
+import { getCloudToken } from '../lib/profiles.js';
 import { Star, Bug, X, Check, Send } from 'lucide-react';
 
 interface FeedbackSheetProps {
@@ -61,7 +62,8 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, p
     setSending(true);
     setError(null);
     try {
-      const token = await getToken();
+      let token = await getToken();
+      if (!token) token = await getCloudToken();
       if (!token) throw new Error('Please sign in first.');
       const res = await fetch('/api/feedback', {
         method: 'POST',

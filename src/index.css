@@ -94,32 +94,80 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-
   /* Removed forced transparency to let default background work */
 }
 
-.poster-wall{
-  --cols:20; --w:140px; --gap:10px;
-  position:absolute; z-index: 0; pointer-events:none;
-  bottom: 0; left: 0; right: 0;
+.poster-wall-container {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-bottom: 1.5rem;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  overflow: hidden;
+}
+.poster-wall-container[data-ready="true"] {
+  opacity: 1;
+}
+
+.poster-wall-row {
   width: 100%;
-  height: 100%;
-  display:grid; grid-template-columns:repeat(var(--cols), var(--w));
-  gap:var(--gap); align-content:end; justify-content:center;
-  transform: none !important;
-  opacity:0; transition:opacity .8s ease;
-}
-.poster-wall[data-ready="true"]{opacity:1}
-.poster-wall img{
-  width:var(--w); aspect-ratio:3/4; object-fit:cover;
-  border-radius:6px; background:#000000; user-select:none;
+  overflow: hidden;
+  position: relative;
+  display: flex;
 }
 
-.poster-wall-scrim{
-  position:absolute; inset:0; z-index: 1; pointer-events:none;
+.poster-wall-track {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  will-change: transform;
+}
+
+.poster-wall-track img {
+  width: 130px;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #000000;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+@keyframes marqueeLeft {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes marqueeRight {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+.poster-marquee-left {
+  animation: marqueeLeft linear infinite;
+}
+
+.poster-marquee-right {
+  animation: marqueeRight linear infinite;
+}
+
+.poster-wall-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
   background:
-    linear-gradient(to bottom, #000000 0%, rgba(0,0,0,0.4) 30%, rgba(0,0,0,0.85) 85%, #000000 100%),
-    rgba(0,0,0,0.35);
+    linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.35) 25%, rgba(0,0,0,0.85) 85%, #000000 100%),
+    rgba(0,0,0,0.4);
 }
 
-@media (max-width:768px){
-  .poster-wall{--w:90px;}
+@media (max-width: 768px) {
+  .poster-wall-track img {
+    width: 85px;
+  }
 }
 
 /* Language button selector */
@@ -127,9 +175,15 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-o
   display: none !important;
 }
 
-/* Header inner container styling - make transparent and scale logo */
+/* Header background black with bottom shadow fading out */
+div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) {
+  background-color: #000000 !important;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.95);
+  transition: all 0.3s ease;
+}
+
 div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) {
-  background-color: transparent !important;
+  background-color: #000000 !important;
   backdrop-filter: none !important;
   border: none !important;
   transition: all 0.3s ease;
