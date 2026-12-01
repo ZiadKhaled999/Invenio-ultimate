@@ -1741,7 +1741,8 @@ function SignupFlowView({
 
       // Push onboarding, household profiles, and settings right after activation
       // and wait for it to settle so switching devices immediately finds all profiles.
-      const synced = await syncCloudNow({ pruneMissingProfiles: true });
+      // (Snapshot sync is upsert-only; it can never remove another device's profiles.)
+      const synced = await syncCloudNow();
       if (synced) {
         markMigrated();
       }

@@ -4,7 +4,8 @@ import type {
   PublicAuthorListsResponse,
   PublicListResponse,
 } from '../types.js';
-import { getCloudToken, slimMedia } from './profiles.js';
+import { slimMedia } from './profiles.js';
+import { cloudMutation, getCloudToken } from './syncEngine.js';
 
 export interface ApiResult<T> {
   ok: boolean;
@@ -12,14 +13,34 @@ export interface ApiResult<T> {
   data?: T;
   error?: string;
   code?: string;
+  /** True when the write was accepted locally and will be replayed by the outbox. */
+  queued?: boolean;
 }
 
 /**
- * Pure in-memory React state store for Custom Lists (ZERO localStorage persistence).
- * All list state is strictly server-authoritative and fetched live from Neon via API.
+ * Custom lists are server-authoritative, but the last server snapshot is also
+ * cached locally so a reload or an offline start shows the lists immediately
+ * instead of an empty screen. Every successful fetch overwrites the cache.
  */
 const inMemoryListsByProfile = new Map<string, MediaList[]>();
 const listsListeners = new Set<() => void>();
+const LISTS_CACHE_PREFIX = 'invenio_lists_cache:';
+
+function readCachedLists(profileId: string): MediaList[] {
+  try {
+    const raw = localStorage.getItem(`${LISTS_CACHE_PREFIX}${profileId}`);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? (parsed as MediaList[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedLists(profileId: string, lists: MediaList[]): void {
+  try {
+    localStorage.setItem(`${LISTS_CACHE_PREFIX}${profileId}`, JSON.stringify(lists));
+  } catch { /* storage unavailable — memory still works */ }
+}
 
 export function subscribeToLists(listener: () => void): () => void {
   listsListeners.add(listener);
@@ -32,11 +53,15 @@ function emitListsChange(): void {
 
 export function getInMemoryLists(profileId: string | null | undefined): MediaList[] {
   if (!profileId) return [];
+  if (!inMemoryListsByProfile.has(profileId)) {
+    inMemoryListsByProfile.set(profileId, readCachedLists(profileId));
+  }
   return inMemoryListsByProfile.get(profileId) ?? [];
 }
 
 export function setInMemoryLists(profileId: string, lists: MediaList[]): void {
   inMemoryListsByProfile.set(profileId, lists);
+  writeCachedLists(profileId, lists);
   emitListsChange();
 }
 
@@ -52,8 +77,18 @@ function updateInMemoryLists(
   const prev = getInMemoryLists(profileId);
   const next = updater(prev);
   inMemoryListsByProfile.set(profileId, next);
+  writeCachedLists(profileId, next);
   emitListsChange();
   return next;
+}
+
+function newListId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `list_${crypto.randomUUID()}`;
+    }
+  } catch { /* fall through */ }
+  return `list_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 async function parseJsonSafe(res: Response): Promise<any> {
@@ -90,31 +125,48 @@ export async function createListRemoteApi(
   profileId: string,
   opts: { name: string; isPublic?: boolean; initialItem?: MediaItem },
 ): Promise<ApiResult<MediaList>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
+  const listId = newListId();
+  const name = opts.name.trim() || 'Untitled list';
+  const isPublic = Boolean(opts.isPublic);
+  const result = await cloudMutation({
+    path: '/api/lists/create',
+    body: {
+      profileId,
+      id: listId,
+      name,
+      isPublic,
+      ...(opts.initialItem ? { initialItem: slimMedia(opts.initialItem) } : {}),
+    },
+    key: `list-create:${listId}`,
+    priority: 10,
+    label: `Create list "${name}"`,
+  });
+
+  if (!result.ok) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to create list' };
   }
-  try {
-    const res = await fetch('/api/lists/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        profileId,
-        name: opts.name,
-        isPublic: Boolean(opts.isPublic),
-        ...(opts.initialItem ? { initialItem: slimMedia(opts.initialItem) } : {}),
-      }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok || !body?.list) {
-      return { ok: false, status: res.status, error: body?.error || 'Failed to create list', code: body?.code };
-    }
-    const created = body.list as MediaList;
-    updateInMemoryLists(profileId, (prev) => [...prev, created]);
-    return { ok: true, status: res.status, data: created };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error creating list' };
-  }
+
+  // Prefer the server row; otherwise keep an optimistic local copy that the
+  // outbox eventually persists (the id is client-generated, so they match).
+  const serverList = result.body?.list as MediaList | undefined;
+  const list: MediaList = serverList ?? {
+    id: listId,
+    name,
+    isPublic,
+    isFrozen: false,
+    itemIds: opts.initialItem ? [opts.initialItem.id] : [],
+    items: opts.initialItem ? [opts.initialItem] : [],
+    createdAt: Date.now(),
+  };
+  updateInMemoryLists(profileId, (prev) =>
+    prev.some((l) => l.id === list.id) ? prev.map((l) => (l.id === list.id ? list : l)) : [...prev, list],
+  );
+  return {
+    ok: true,
+    status: result.status,
+    data: list,
+    queued: result.queued || undefined,
+  };
 }
 
 export async function setListVisibilityRemoteApi(
@@ -123,36 +175,36 @@ export async function setListVisibilityRemoteApi(
   isPublic: boolean,
   confirmName?: string,
 ): Promise<ApiResult<MediaList>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
+  const result = await cloudMutation({
+    path: '/api/lists/visibility',
+    body: {
+      profileId,
+      listId,
+      isPublic,
+      ...(confirmName !== undefined ? { confirmName } : {}),
+    },
+    key: `list-visibility:${listId}`,
+    priority: 10,
+    label: 'List visibility',
+  });
+
+  if (!result.ok) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to update visibility', code: result.body?.code };
   }
-  try {
-    const res = await fetch('/api/lists/visibility', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        profileId,
-        listId,
-        isPublic,
-        ...(confirmName !== undefined ? { confirmName } : {}),
-      }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok || !body?.list) {
-      return {
-        ok: false,
-        status: res.status,
-        error: body?.error || 'Failed to update visibility',
-        code: body?.code,
-      };
-    }
-    const updated = body.list as MediaList;
-    updateInMemoryLists(profileId, (prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
-    return { ok: true, status: res.status, data: updated };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error updating visibility' };
-  }
+
+  const serverList = result.body?.list as MediaList | undefined;
+  const next = updateInMemoryLists(profileId, (prev) =>
+    prev.map((l) => {
+      if (l.id !== listId) return l;
+      if (serverList) return serverList;
+      const updated = { ...l, isPublic };
+      if (!isPublic && updated.shareSlug) delete (updated as any).shareSlug;
+      return updated;
+    }),
+  );
+  const updated = serverList ?? next.find((l) => l.id === listId);
+  if (!updated) return { ok: false, status: result.status, error: 'List not found locally' };
+  return { ok: true, status: result.status, data: updated, queued: result.queued || undefined };
 }
 
 export async function renameListRemoteApi(
@@ -160,52 +212,38 @@ export async function renameListRemoteApi(
   listId: string,
   name: string,
 ): Promise<ApiResult<MediaList[]>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
+  const result = await cloudMutation({
+    path: '/api/lists/rename',
+    body: { profileId, listId, name },
+    key: `list-rename:${listId}`,
+    priority: 10,
+    label: 'Rename list',
+  });
+  if (!result.ok) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to rename list' };
   }
-  try {
-    const res = await fetch('/api/lists/rename', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, name }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok) {
-      return { ok: false, status: res.status, error: body?.error || 'Failed to rename list' };
-    }
-    const next = updateInMemoryLists(profileId, (prev) =>
-      prev.map((l) => (l.id === listId ? { ...l, name } : l)),
-    );
-    return { ok: true, status: res.status, data: next };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error renaming list' };
-  }
+  const next = updateInMemoryLists(profileId, (prev) =>
+    prev.map((l) => (l.id === listId ? { ...l, name } : l)),
+  );
+  return { ok: true, status: result.status, data: next, queued: result.queued || undefined };
 }
 
 export async function deleteListRemoteApi(
   profileId: string,
   listId: string,
 ): Promise<ApiResult<MediaList[]>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
+  const result = await cloudMutation({
+    path: '/api/lists/delete',
+    body: { profileId, listId },
+    key: `list-delete:${listId}`,
+    priority: 10,
+    label: 'Delete list',
+  });
+  if (!result.ok && result.status !== 404) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to delete list' };
   }
-  try {
-    const res = await fetch('/api/lists/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok) {
-      return { ok: false, status: res.status, error: body?.error || 'Failed to delete list' };
-    }
-    const next = updateInMemoryLists(profileId, (prev) => prev.filter((l) => l.id !== listId));
-    return { ok: true, status: res.status, data: next };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error deleting list' };
-  }
+  const next = updateInMemoryLists(profileId, (prev) => prev.filter((l) => l.id !== listId));
+  return { ok: true, status: result.status, data: next, queued: result.queued || undefined };
 }
 
 export async function addItemToListRemoteApi(
@@ -213,37 +251,30 @@ export async function addItemToListRemoteApi(
   listId: string,
   item: MediaItem,
 ): Promise<ApiResult<MediaList[]>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
+  const slim = slimMedia(item);
+  const result = await cloudMutation({
+    path: '/api/lists/item/add',
+    body: { profileId, listId, media: slim },
+    key: `list-add:${listId}:${slim.id}`,
+    priority: 10,
+    label: 'Add to list',
+  });
+  if (!result.ok) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to add item to list' };
   }
-  try {
-    const slim = slimMedia(item);
-    const res = await fetch('/api/lists/item/add', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, media: slim }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok) {
-      return { ok: false, status: res.status, error: body?.error || 'Failed to add item to list' };
-    }
-    const next = updateInMemoryLists(profileId, (prev) =>
-      prev.map((l) => {
-        if (l.id !== listId) return l;
-        const already = (l.items ?? []).some((m) => m.id === slim.id);
-        if (already) return l;
-        return {
-          ...l,
-          itemIds: [...(l.itemIds ?? []), slim.id],
-          items: [...(l.items ?? []), slim],
-        };
-      }),
-    );
-    return { ok: true, status: res.status, data: next };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error adding item' };
-  }
+  const next = updateInMemoryLists(profileId, (prev) =>
+    prev.map((l) => {
+      if (l.id !== listId) return l;
+      const already = (l.items ?? []).some((m) => m.id === slim.id);
+      if (already) return l;
+      return {
+        ...l,
+        itemIds: [...(l.itemIds ?? []), slim.id],
+        items: [...(l.items ?? []), slim],
+      };
+    }),
+  );
+  return { ok: true, status: result.status, data: next, queued: result.queued || undefined };
 }
 
 export async function removeItemFromListRemoteApi(
@@ -251,35 +282,28 @@ export async function removeItemFromListRemoteApi(
   listId: string,
   mediaId: string,
 ): Promise<ApiResult<MediaList[]>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
+  const result = await cloudMutation({
+    path: '/api/lists/item/remove',
+    body: { profileId, listId, mediaId },
+    key: `list-remove:${listId}:${mediaId}`,
+    priority: 10,
+    label: 'Remove from list',
+  });
+  if (!result.ok && result.status !== 404) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to remove item from list' };
   }
-  try {
-    const res = await fetch('/api/lists/item/remove', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, mediaId }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok) {
-      return { ok: false, status: res.status, error: body?.error || 'Failed to remove item from list' };
-    }
-    const next = updateInMemoryLists(profileId, (prev) =>
-      prev.map((l) =>
-        l.id === listId
-          ? {
-              ...l,
-              itemIds: (l.itemIds ?? []).filter((id) => id !== mediaId),
-              items: (l.items ?? []).filter((m) => m.id !== mediaId),
-            }
-          : l,
-      ),
-    );
-    return { ok: true, status: res.status, data: next };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error removing item' };
-  }
+  const next = updateInMemoryLists(profileId, (prev) =>
+    prev.map((l) =>
+      l.id === listId
+        ? {
+            ...l,
+            itemIds: (l.itemIds ?? []).filter((id) => id !== mediaId),
+            items: (l.items ?? []).filter((m) => m.id !== mediaId),
+          }
+        : l,
+    ),
+  );
+  return { ok: true, status: result.status, data: next, queued: result.queued || undefined };
 }
 
 export async function reorderListRemoteApi(
@@ -287,32 +311,25 @@ export async function reorderListRemoteApi(
   listId: string,
   orderedItems: MediaItem[],
 ): Promise<ApiResult<MediaList[]>> {
-  const token = await getCloudToken();
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentication required' };
-  }
   const orderedIds = orderedItems.map((m) => m.id);
-  try {
-    const res = await fetch('/api/lists/reorder', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, orderedMediaIds: orderedIds }),
-    });
-    const body = await parseJsonSafe(res);
-    if (!res.ok) {
-      return { ok: false, status: res.status, error: body?.error || 'Failed to save item order' };
-    }
-    const next = updateInMemoryLists(profileId, (prev) =>
-      prev.map((l) =>
-        l.id === listId
-          ? { ...l, itemIds: orderedIds, items: orderedItems }
-          : l,
-      ),
-    );
-    return { ok: true, status: res.status, data: next };
-  } catch (err: any) {
-    return { ok: false, status: 0, error: err?.message || 'Network error saving order' };
+  const result = await cloudMutation({
+    path: '/api/lists/reorder',
+    body: { profileId, listId, orderedMediaIds: orderedIds },
+    key: `list-reorder:${listId}`,
+    priority: 10,
+    label: 'Reorder list',
+  });
+  if (!result.ok) {
+    return { ok: false, status: result.status, error: result.error || 'Failed to save item order' };
   }
+  const next = updateInMemoryLists(profileId, (prev) =>
+    prev.map((l) =>
+      l.id === listId
+        ? { ...l, itemIds: orderedIds, items: orderedItems }
+        : l,
+    ),
+  );
+  return { ok: true, status: result.status, data: next, queued: result.queued || undefined };
 }
 
 export async function fetchListStatsRemoteApi(

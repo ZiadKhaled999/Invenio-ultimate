@@ -5,6 +5,7 @@ import { useTranslation } from '../i18n/index.js';
 import type { LegalDocId } from '../lib/legalContent.js';
 import type { DocsDocId } from '../lib/docsContent.js';
 import { OfflineBanner } from './OfflineBanner.js';
+import { SyncStatusBanner } from './SyncStatusBanner.js';
 import { HalftoneWordmarkFooter } from './HalftoneWordmarkFooter.js';
 
 interface LayoutProps {
@@ -85,6 +86,7 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className={`min-h-screen text-white flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#E50914] selection:text-white relative overflow-hidden ${glassBackground ? 'bg-gradient-to-b from-slate-900/40 via-black/60 to-black' : 'bg-[#000000]'}`} data-testid="layout">
       <OfflineBanner />
+      <SyncStatusBanner />
       {glassBackground && (
         <>
           <div className="fixed top-[20vh] left-1/4 w-[400px] h-[400px] bg-[#E50914]/10 rounded-full blur-[120px] pointer-events-none mix-blend-screen z-0" />

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { useAuth } from '@clerk/react';import Hls from 'hls.js';
+import Hls from 'hls.js';
 import { 
   ArrowLeft, 
   Tv, 
@@ -24,7 +24,8 @@ import { fetchDetails, fetchStreams } from '../lib/api.js';
 import { saveWatchProgress } from '../../utils/storage.js';
 import { episodeKeyFor, resumeKeyFor } from '../lib/playbackKeys.js';
 import { buildBingeapiFallback } from '../lib/embedFallback.js';
-import { getProfileData, saveProfileData, slimMedia, getCloudToken, type ProfileData } from '../lib/profiles.js';
+import { getProfileData, saveProfileData, slimMedia, type ProfileData } from '../lib/profiles.js';
+import { enqueueSync } from '../lib/syncEngine.js';
 import { LoaderOne } from '../../components/ui/loader.js';
 import { ScopedPlayer } from './ScopedPlayer.js';
 import {
@@ -68,7 +69,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
   const autoFsAttemptedRef = useRef(false);
-  const { getToken } = useAuth();
   const hlsRef = useRef<Hls | null>(null);
   const episodeScrollRef = useRef<HTMLDivElement | null>(null);
   const loadedRef = useRef(false);
@@ -314,32 +314,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const epNum = clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 0);
   const lastCwPostRef = useRef(0);
 
-  /** Authenticated best-effort write with visible failures (no silent 401/500). */
-  const postProgress = (path: string, body: Record<string, unknown>, allowKeepalive = false) => {
-    void (async () => {
-      try {
-        let token = await getToken();
-        if (!token) token = await getCloudToken();
-        if (!token) {
-          console.warn(`[progress] no Clerk token — ${path} skipped`);
-          return;
-        }
-        const serialized = JSON.stringify(body);
-        const useKeepalive = allowKeepalive && serialized.length <= 60_000;
-        const res = await fetch(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: serialized,
-          ...(useKeepalive ? { keepalive: true } : {}),
-        });
-        if (!res.ok) {
-          const detail = await res.text().catch(() => '');
-          console.warn(`[progress] ${path} failed (${res.status}) ${detail.slice(0, 160)}`);
-        }
-      } catch (e) {
-        console.warn(`[progress] ${path} error`, e);
-      }
-    })();
+  /**
+   * Durable progress/detail write. Progress is high-frequency, so each
+   * title/episode has one deduped outbox entry holding the latest values; it is
+   * replayed automatically if the request fails or the tab closes.
+   */
+  const postProgress = (path: string, body: Record<string, unknown>) => {
+    const subject = String(body.mediaId ?? body.episodeKey ?? '');
+    enqueueSync({
+      path,
+      body,
+      key: `progress:${path}:${String(body.profileId ?? '')}:${subject}`,
+      priority: 10,
+      label: 'Playback progress',
+    });
   };
 
   /** Mark the title/episode as watched once playback reaches completion. */
@@ -447,7 +435,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           episodeNumber: cwItem.episodeNumber,
           lastWatchedAt: cwItem.lastWatchedAt,
           media: cwItem,
-        }, immediate);
+        });
       }
     } catch (e) {
       console.warn('Failed to save continue watching to profile:', e);

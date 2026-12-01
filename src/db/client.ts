@@ -303,8 +303,13 @@ export async function withUserDb<T>(
     }
     const db = drizzle(pool, { schema });
     return await db.transaction(async (tx) => {
+      // NOTE: these must be separate statements. The Neon/Postgres extended
+      // protocol (used whenever a statement has parameters) rejects multiple
+      // commands in one prepared statement — batching them here made *every*
+      // authenticated DB call fail with 42601 "cannot insert multiple commands
+      // into a prepared statement".
+      await tx.execute(sql`SELECT set_config('app.current_user_id', ${cleanUserId}, true)`);
       await tx.execute(sql`
-        SELECT set_config('app.current_user_id', ${cleanUserId}, true);
         DO $$
         BEGIN
           IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'invenio_app') THEN
@@ -338,8 +343,10 @@ export async function withPublicDb<T>(
     }
     const db = drizzle(pool, { schema });
     return await db.transaction(async (tx) => {
+      // Separate statements — see withUserDb(). Prepared statements cannot
+      // contain multiple commands.
+      await tx.execute(sql`SELECT set_config('app.current_user_id', '', true)`);
       await tx.execute(sql`
-        SELECT set_config('app.current_user_id', '', true);
         DO $$
         BEGIN
           IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'invenio_app') THEN

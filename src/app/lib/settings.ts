@@ -1,5 +1,5 @@
 import type { InterfaceLanguageOption } from '../components/AuthScreen.js';
-import { getCloudToken } from './profiles.js';
+import { enqueueSync } from './syncEngine.js';
 
 const SETTINGS_KEY = 'invenio_platform_settings';
 
@@ -106,19 +106,13 @@ export function saveSettings(patch: Partial<PlatformSettings>): PlatformSettings
   }
   writeJSON(SETTINGS_KEY, next);
 
-  // Best-effort sync to Neon via shared token helper.
-  void getCloudToken().then(async (token) => {
-    if (!token) return;
-    const res = await fetch('/api/settings/platform', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(next),
-    });
-    if (!res.ok) {
-      console.warn(`Platform settings sync failed (${res.status})`);
-    }
-  }).catch((err) => {
-    console.warn('Platform settings sync error:', err);
+  // Durable, idempotent platform-settings sync (retried automatically).
+  enqueueSync({
+    path: '/api/settings/platform',
+    body: next as unknown as Record<string, unknown>,
+    key: 'platform-settings',
+    priority: 10,
+    label: 'Platform settings',
   });
 
   if (patch.interfaceLanguage) {

@@ -40,7 +40,6 @@ import {
 import {
   getActiveProfile,
   getAudience,
-  getCloudToken,
   setActiveProfile,
   setCloudHydrated,
   setCloudTokenProvider,
@@ -50,6 +49,7 @@ import {
   saveProfileData,
   type Profile,
 } from './lib/profiles.js';
+import { enqueueSync, flushSyncQueue, listSyncJobs, setSyncUserId } from './lib/syncEngine.js';
 import type { MediaItem, MediaDetails, StreamInfo, Episode } from './types.js';
 
 export function App() {
@@ -98,12 +98,26 @@ export function App() {
   const [activeProfile, setActiveProfileState] = useState<Profile | null>(() => getActiveProfile());
   const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
   const [isHydratingCloud, setIsHydratingCloud] = useState<boolean>(() => Boolean(isSignedIn && !getActiveProfile()));
+  const [hydrationError, setHydrationError] = useState<string | null>(null);
+  const [hydrationAttempt, setHydrationAttempt] = useState(0);
 
   const clerkRef = useRef(clerk);
   clerkRef.current = clerk;
   const clerkGetTokenRef = useRef(clerkGetToken);
   clerkGetTokenRef.current = clerkGetToken;
   const clerkUserId = clerk.user?.id ?? null;
+
+  const getToken = useCallback(async (): Promise<string | null> => {
+    try {
+      const t = await clerkGetTokenRef.current();
+      if (t) return t;
+    } catch { /* fall through */ }
+    try {
+      return (await clerkRef.current.session?.getToken()) ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
 
   // Drop the in-memory profile when the Clerk session ends so a signed-out
   // (or account-switched) session can never keep using the previous account's
@@ -113,6 +127,8 @@ export function App() {
       setActiveProfileState(null);
       setIsHydratingCloud(false);
       setCloudHydrated(false);
+      setHydrationError(null);
+      setSyncUserId(null);
       didApplyInitialRouteRef.current = false;
     } else if (authReady && isSignedIn) {
       setVisitorForceAuth(false);
@@ -130,22 +146,13 @@ export function App() {
   useEffect(() => {
     if (!authReady || !isSignedIn) {
       setCloudTokenProvider(null);
+      setSyncUserId(null);
       return;
     }
     let cancelled = false;
     setIsHydratingCloud(true);
+    setSyncUserId(clerkUserId);
 
-    const getToken = async (): Promise<string | null> => {
-      try {
-        const t = await clerkGetTokenRef.current();
-        if (t) return t;
-      } catch { /* fall through */ }
-      try {
-        return (await clerkRef.current.session?.getToken()) ?? null;
-      } catch {
-        return null;
-      }
-    };
     const getTokenWithRetry = async (): Promise<string | null> => {
       for (let i = 0; i < 8; i++) {
         if (cancelled) return null;
@@ -159,11 +166,22 @@ export function App() {
     (async () => {
       try {
         const token = await getTokenWithRetry();
-        if (cancelled || !token) return;
+        if (cancelled) return;
+        if (!token) {
+          setHydrationError('We could not verify your session. Check your connection and try again.');
+          return;
+        }
         // Hydrate cloud state FIRST so a new device / post-sign-out session loads
         // existing cloud profiles before any local-to-cloud migration check runs.
-        await hydrateFromCloud(async () => token);
+        const result = await hydrateFromCloud(async () => (await getToken()) ?? token);
         if (cancelled) return;
+        if (!result.ok) {
+          // Never fall through to onboarding with an empty profile list: that is
+          // how a failed hydrate used to create a fresh profile over the cloud one.
+          setHydrationError('Could not load your profiles from the cloud.');
+          return;
+        }
+        setHydrationError(null);
         await runMigrationIfNeeded(isSignedIn, clerkRef.current.user, async () => token);
         if (cancelled) return;
         setActiveProfileState(getActiveProfile());
@@ -177,7 +195,54 @@ export function App() {
       cancelled = true;
       setCloudTokenProvider(null);
     };
-  }, [authReady, isSignedIn, clerkUserId]);
+  }, [authReady, isSignedIn, clerkUserId, hydrationAttempt, getToken]);
+
+  /**
+   * Background refresh: whenever the tab regains focus (or comes back online)
+   * pull the latest account snapshot so changes made on another device appear
+   * without a reload. Pending local writes are flushed first and hydration is
+   * skipped while any are still queued, so a refresh can never overwrite a
+   * newer local change.
+   */
+  useEffect(() => {
+    if (!authReady || !isSignedIn) return;
+    let cancelled = false;
+    let lastRefresh = 0;
+
+    const refresh = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastRefresh < 10_000) return;
+      lastRefresh = now;
+      try {
+        await flushSyncQueue();
+        if (cancelled) return;
+        const pending = listSyncJobs().filter((j) => !j.failed);
+        if (pending.length > 0) return;
+        const token = await getToken();
+        if (!token || cancelled) return;
+        const result = await hydrateFromCloud(async () => token);
+        if (!cancelled && result.ok) {
+          setActiveProfileState(getActiveProfile());
+          setHydrationError(null);
+        }
+      } catch { /* background refresh is best-effort */ }
+    };
+
+    const onWake = () => { void refresh(); };
+    window.addEventListener('focus', onWake);
+    window.addEventListener('online', onWake);
+    document.addEventListener('visibilitychange', onWake);
+    const interval = window.setInterval(onWake, 5 * 60 * 1000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onWake);
+      window.removeEventListener('online', onWake);
+      document.removeEventListener('visibilitychange', onWake);
+      window.clearInterval(interval);
+    };
+  }, [authReady, isSignedIn, clerkUserId, getToken]);
+
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(null);
   const [activeDocsDoc, setActiveDocsDoc] = useState<DocsDocId | null>(() => {
@@ -393,19 +458,13 @@ export function App() {
       console.warn('Failed to remove continue watching locally:', e);
     }
     try {
-      const token = await getCloudToken();
-      if (!token) return;
-      const res = await fetch('/api/continue-watching', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          profileId,
-          mediaId: item.id,
-          episodeId: episodeId ?? '',
-          watched: true,
-        }),
+      enqueueSync({
+        path: '/api/continue-watching',
+        body: { profileId, mediaId: item.id, episodeId: episodeId ?? '', watched: true },
+        key: `progress:/api/continue-watching:${profileId}:${item.id}`,
+        priority: 10,
+        label: 'Remove continue watching',
       });
-      if (!res.ok) console.warn(`Failed to remove continue watching from DB (${res.status})`);
     } catch (e) {
       console.warn('Failed to remove continue watching from DB:', e);
     }
@@ -1032,7 +1091,17 @@ export function App() {
         </div>
       );
     }
-    return <ProfileGate activeProfile={null} onSelectProfile={handleSelectProfile} />;
+    return (
+      <ProfileGate
+        activeProfile={null}
+        onSelectProfile={handleSelectProfile}
+        syncError={hydrationError}
+        onRetrySync={() => {
+          setHydrationError(null);
+          setHydrationAttempt((n) => n + 1);
+        }}
+      />
+    );
   }
 
   // Active Fullscreen Video Player View

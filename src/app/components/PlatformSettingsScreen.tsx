@@ -205,7 +205,7 @@ export const PlatformSettingsScreen: React.FC<PlatformSettingsScreenProps> = ({ 
                 const keysToRemove: string[] = [];
                 for (let i = 0; i < localStorage.length; i++) {
                   const k = localStorage.key(i);
-                  if (k && k.startsWith('invenio_')) keysToRemove.push(k);
+                  if (k && k.startsWith('invenio_') && !k.startsWith('invenio_sync_queue_v2:')) keysToRemove.push(k);
                 }
                 keysToRemove.forEach((k) => localStorage.removeItem(k));
               } catch {

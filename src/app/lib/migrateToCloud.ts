@@ -3,6 +3,7 @@ import { getSettings } from './settings.js';
 import { hashPin } from './pin.js';
 import { episodeKeyFor } from './playbackKeys.js';
 import { getWatchHistory } from '../../utils/storage.js';
+import { cloudMutation } from './syncEngine.js';
 
 const MIGRATION_FLAG = 'invenio_migrated_v1';
 
@@ -150,14 +151,15 @@ export async function runMigrationIfNeeded(
       markMigrated();
       return true;
     }
-    const res = await fetch('/api/account/sync', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
+    const res = await cloudMutation({
+      path: '/api/account/sync',
+      body: payload,
+      key: 'legacy-migration',
+      priority: 3,
+      label: 'Legacy migration',
     });
+    // A queued upload is durable (the outbox replays it), so the one-time flag
+    // may be set. A rejected upload leaves the flag unset so it retries next load.
     if (!res.ok) return false;
     markMigrated();
     return true;

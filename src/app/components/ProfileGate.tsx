@@ -10,6 +10,7 @@ import {
   subscribeToProfiles,
   saveProfileRemote,
   deleteProfileRemote,
+  purgeProfileLocalData,
   type Profile,
 } from '../lib/profiles.js';
 import { ProfileCustomizationScreen } from './ProfileCustomizationScreen.js';
@@ -51,6 +52,12 @@ interface ProfileGateProps {
   /** When false the gate is the entry point and must not be dismissible. */
   dismissible?: boolean;
   footer?: React.ReactNode;
+  /**
+   * Set when the account snapshot could not be loaded. Profile creation is
+   * blocked so a failed hydration can never overwrite the cloud household.
+   */
+  syncError?: string | null;
+  onRetrySync?: () => void;
 }
 
 const AVATARS = ['/oti.png', '/oti2.png', '/oti3.png', '/oti4.png'];
@@ -61,6 +68,8 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   onClose,
   dismissible = false,
   footer,
+  syncError,
+  onRetrySync,
 }) => {
   const { t } = useTranslation();
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -138,6 +147,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
     const next = current.filter((p) => p.id !== id);
     commit(next);
     void deleteProfileRemote(id);
+    purgeProfileLocalData(id);
     if (activeProfile?.id === id && next.length > 0) {
       onSelectProfile(next[0]);
     }
@@ -189,6 +199,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
   };
 
   const handleAdd = () => {
+    if (syncError) return;
     const current = getProfiles();
     if (current.length >= MAX_PROFILES) return;
     const profile: Profile = {
@@ -280,6 +291,27 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
           <p className="mt-2 sm:mt-3 text-white/50 text-xs sm:text-sm text-center max-w-md px-4">
             {t('profiles.manage_subtitle')}
           </p>
+        )}
+
+        {syncError && (
+          <div
+            role="alert"
+            className="mt-6 sm:mt-8 w-full max-w-md rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center"
+          >
+            <p className="text-sm font-semibold text-red-100">{syncError}</p>
+            <p className="mt-1 text-xs text-red-200/70">
+              Your profiles are safe in the cloud. We stop here instead of creating a new
+              profile that could overwrite them.
+            </p>
+            {onRetrySync && (
+              <button
+                onClick={onRetrySync}
+                className="mt-3 min-h-[40px] px-5 py-2 text-xs font-bold uppercase tracking-wider rounded-full bg-white text-black hover:bg-white/90 active:scale-95 transition-all cursor-pointer"
+              >
+                Try again
+              </button>
+            )}
+          </div>
         )}
 
         {/* Profile row */}
@@ -385,7 +417,7 @@ export const ProfileGate: React.FC<ProfileGateProps> = ({
 
           {/* Add profile */}
           <AnimatePresence>
-            {!isManageMode && profiles.length < MAX_PROFILES && (
+            {!isManageMode && !syncError && profiles.length < MAX_PROFILES && (
               <motion.button
                 key="add"
                 layout

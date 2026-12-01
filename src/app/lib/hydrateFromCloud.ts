@@ -2,7 +2,7 @@ import { saveLocalNotes, type Note } from './notes.js';
 import {
   MAX_PROFILES,
   getProfiles,
-  isProfilesDirty,
+  newProfileId,
   notifyProfileSubscribers,
   setCloudHydrated,
   syncCloudNow,
@@ -10,7 +10,6 @@ import {
 } from './profiles.js';
 import { hasPin } from './pin.js';
 import { notifySettingsSubscribers } from './settings.js';
-import { markMigrated } from './migrateToCloud.js';
 import { setInMemoryLists } from './listsApi.js';
 import type { MediaList } from '../types.js';
 
@@ -38,6 +37,36 @@ function removeKey(key: string): void {
   try { localStorage.removeItem(key); } catch { /* ignore */ }
 }
 
+/** Legacy per-device ids (`p1`, `p2`, …) collide across devices. */
+function isLegacyProfileId(id: string): boolean {
+  return /^p\d+$/.test(id);
+}
+
+/**
+ * Re-key a profile that only exists on this device and still carries a legacy
+ * colliding id. Its per-profile storage is moved along so nothing is lost.
+ */
+function rekeyLocalProfile(oldId: string): string {
+  const nextId = newProfileId();
+  const movable = [
+    `${DATA_PREFIX}${oldId}`,
+    `invenio_profile_taste:${oldId}`,
+    `invenio_ratings:${oldId}`,
+    `invenio_watched_titles:${oldId}`,
+    `invenio_watched_episodes:${oldId}`,
+    `invenio_not_interested:${oldId}`,
+  ];
+  for (const key of movable) {
+    const raw = localStorage.getItem(key);
+    if (raw == null) continue;
+    const nextKey = key.replace(oldId, nextId);
+    try { localStorage.setItem(nextKey, raw); localStorage.removeItem(key); } catch { /* ignore */ }
+  }
+  const active = readJSON<Profile | null>(ACTIVE_KEY, null);
+  if (active?.id === oldId) writeJSON(ACTIVE_KEY, { ...active, id: nextId });
+  return nextId;
+}
+
 /**
  * Merge locally saved progress with the cloud snapshot so a failed/partial
  * sync never wipes Continue Watching. Newest `lastWatchedAt` wins per title.
@@ -62,45 +91,86 @@ function mergeRecordMaps(key: string, cloudMap: Record<string, unknown> | undefi
   writeJSON(key, merged);
 }
 
-export async function hydrateFromCloud(getToken: () => Promise<string | null>): Promise<boolean> {
+export interface HydrationResult {
+  ok: boolean;
+  /** False when the request failed before we could read the account state. */
+  reason?: 'no-token' | 'request-failed' | 'network';
+}
+
+/**
+ * Pull the authoritative account snapshot and merge it into local storage.
+ *
+ * Cloud is authoritative for profile identity: a profile that exists in the
+ * cloud keeps its cloud name/avatar on every device. Local-only profiles are
+ * preserved (and re-keyed if they still use a legacy colliding id) so offline
+ * additions are additive rather than destructive.
+ */
+export async function hydrateFromCloud(getToken: () => Promise<string | null>): Promise<HydrationResult> {
+  let res: Response;
   try {
     const token = await getToken();
-    if (!token) return false;
-    const res = await fetch('/api/account/state', {
+    if (!token) return { ok: false, reason: 'no-token' };
+    res = await fetch('/api/account/state', {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
-    if (!res.ok) return false;
-    const state = await res.json();
+  } catch (err) {
+    console.warn('[hydrate] account state request failed:', err);
+    return { ok: false, reason: 'network' };
+  }
 
+  if (!res.ok) {
+    console.warn(`[hydrate] account state failed (${res.status})`);
+    return { ok: false, reason: 'request-failed' };
+  }
+
+  let state: any;
+  try {
+    state = await res.json();
+  } catch {
+    return { ok: false, reason: 'request-failed' };
+  }
+
+  try {
     let needsUploadAfterHydrate = false;
 
     const localProfiles = getProfiles();
-    const localDirty = isProfilesDirty();
+    const cloudProfiles: Profile[] = Array.isArray(state.profiles)
+      ? state.profiles
+          .filter((p: any) => p && typeof p.id === 'string' && p.id.length > 0)
+          .map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            avatarConfig: p.avatarConfig,
+            ...(Array.isArray(p.tasteFavorites) ? { tasteFavorites: p.tasteFavorites } : {}),
+            isKids: p.isKids,
+            pinHash: p.pinHash,
+            // never restore plaintext pin
+            pin: undefined,
+          }))
+      : [];
 
-    if (Array.isArray(state.profiles) && state.profiles.length > 0) {
-      const cloudProfiles: Profile[] = state.profiles.map((p: any) => ({
-        id: p.id,
-        name: p.name,
-        avatar: p.avatar,
-        avatarConfig: p.avatarConfig,
-        ...(Array.isArray(p.tasteFavorites) ? { tasteFavorites: p.tasteFavorites } : {}),
-        isKids: p.isKids,
-        pinHash: p.pinHash,
-        // never restore plaintext pin
-        pin: undefined,
-      }));
+    if (cloudProfiles.length > 0) {
+      const cloudIds = new Set(cloudProfiles.map((p) => p.id));
+      const localOnly = localProfiles.filter((p) => !cloudIds.has(p.id));
 
-      let finalProfiles = cloudProfiles;
-      if (localDirty && localProfiles.length > 0) {
-        // Preserve unsynced local profile additions/edits and include any cloud profiles missing locally
-        const localIds = new Set(localProfiles.map((p) => p.id));
-        finalProfiles = [
-          ...localProfiles,
-          ...cloudProfiles.filter((cp) => !localIds.has(cp.id)),
-        ].slice(0, MAX_PROFILES);
+      // Preserve offline-created profiles, but never with a legacy colliding id.
+      const adopted: Profile[] = localOnly.map((p) => {
+        if (!isLegacyProfileId(p.id)) return p;
+        const nextId = rekeyLocalProfile(p.id);
         needsUploadAfterHydrate = true;
-      }
+        return { ...p, id: nextId };
+      });
+      // Any profile that exists only on this device (offline creation, or a
+      // save that never reached the server) is pushed up so other devices can
+      // see it. Snapshot sync is upsert-only, so this cannot delete anything.
+      if (localOnly.length > 0) needsUploadAfterHydrate = true;
+
+      // Existing local profiles that also exist in the cloud only ever had
+      // their display fields overwritten by another device's `p1`. Cloud wins,
+      // but unsynced local-only profiles are appended, never dropped.
+      const finalProfiles = [...cloudProfiles, ...adopted].slice(0, MAX_PROFILES);
 
       writeJSON(PROFILES_KEY, finalProfiles);
       for (const p of finalProfiles) {
@@ -109,28 +179,29 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
         }
       }
 
-      // Restore or refresh active profile cleanly:
-      // - If the user already had an active profile in localStorage (page reload), keep & refresh it.
-      // - On a fresh sign-in / new device (no existingActive), only auto-enter when there is a single
-      //   un-PINned profile; otherwise keep activeProfile unset so ProfileGate shows all profiles & enforces PINs.
       const existingActive = readJSON<Profile | null>(ACTIVE_KEY, null);
+      const cloudActiveId = typeof state.activeProfileId === 'string' ? state.activeProfileId : null;
       if (existingActive?.id) {
         const refreshed = finalProfiles.find((p) => p.id === existingActive.id) ?? null;
-        if (refreshed) {
-          writeJSON(ACTIVE_KEY, refreshed);
-        } else {
-          removeKey(ACTIVE_KEY);
-        }
+        if (refreshed) writeJSON(ACTIVE_KEY, refreshed);
+        else removeKey(ACTIVE_KEY);
+      } else if (cloudActiveId && finalProfiles.some((p) => p.id === cloudActiveId) && !hasPin(finalProfiles.find((p) => p.id === cloudActiveId)!)) {
+        // Restore the account's last-used profile on a fresh device when it has no PIN.
+        writeJSON(ACTIVE_KEY, finalProfiles.find((p) => p.id === cloudActiveId)!);
       } else if (finalProfiles.length === 1 && !hasPin(finalProfiles[0])) {
         writeJSON(ACTIVE_KEY, finalProfiles[0]);
       } else {
         removeKey(ACTIVE_KEY);
       }
-
-      markMigrated();
-    } else if (localProfiles.length > 0) {
-      // Local has profiles from recent onboarding/legacy storage while cloud is still empty — push them up.
-      needsUploadAfterHydrate = true;
+    } else {
+      // Cloud has no profiles yet. Keep whatever this device already has and
+      // upload it, but never invent a profile here — onboarding owns that.
+      if (localProfiles.length > 0) {
+        needsUploadAfterHydrate = true;
+      } else {
+        removeKey(ACTIVE_KEY);
+        removeKey(PROFILES_KEY);
+      }
     }
 
     // Per-profile data
@@ -218,12 +289,14 @@ export async function hydrateFromCloud(getToken: () => Promise<string | null>): 
     notifyProfileSubscribers();
 
     if (needsUploadAfterHydrate) {
-      await syncCloudNow({ pruneMissingProfiles: false });
+      // Include library snapshots: the server merges them (upsert-only), so a
+      // device that was offline when it added titles still pushes them up.
+      await syncCloudNow({ includeLibrary: true });
     }
 
-    return true;
+    return { ok: true };
   } catch (err) {
     console.warn('hydrateFromCloud failed:', err);
-    return false;
+    return { ok: false, reason: 'request-failed' };
   }
 }

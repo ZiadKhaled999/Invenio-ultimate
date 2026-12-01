@@ -17,9 +17,8 @@ import { CreateListModal } from '../components/CreateListModal.js';
 import type { ApiResult } from '../lib/listsApi.js';
 import { useTranslation } from '../i18n/index.js';
 import { NotesSheet } from '../components/NotesSheet.js';
-import { getCloudToken } from '../lib/profiles.js';
+import { enqueueSync } from '../lib/syncEngine.js';
 import { routeToPath } from '../lib/router.js';
-import { useAuth } from '@clerk/react';
 import {
   getFullscreenElement,
   isFullscreenSupported,
@@ -466,26 +465,17 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
   onVisitorSignIn,
 }) => {
   const { t } = useTranslation();
-  const { getToken } = useAuth();
   const syncDetail = (path: string, body: any) => {
     if (isVisitorMode || !profileId) return;
-    void (async () => {
-      try {
-        let token = await getToken();
-        if (!token) token = await getCloudToken();
-        if (!token) return;
-        const res = await fetch(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ profileId, ...body }),
-        });
-        if (!res.ok) {
-          console.warn(`[details] ${path} failed (${res.status})`);
-        }
-      } catch (e) {
-        console.warn(`[details] ${path} error:`, e);
-      }
-    })();
+    // Detail-state writes go through the durable outbox so a dropped request
+    // (or a click immediately before closing the tab) is retried, not lost.
+    enqueueSync({
+      path,
+      body: { profileId, ...body },
+      key: `detail:${profileId}:${path}:${body?.mediaId ?? body?.episodeKey ?? ''}`,
+      priority: 10,
+      label: 'Title details',
+    });
   };
   const [shouldRender, setShouldRender] = useState(!!details || loading);
   const [activeSeason, setActiveSeason] = useState(1);

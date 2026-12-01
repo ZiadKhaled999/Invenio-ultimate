@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '@clerk/react';
-import { getCloudToken } from '../lib/profiles.js';
+import { cloudMutation } from '../lib/syncEngine.js';
 import { Star, Bug, X, Check, Send } from 'lucide-react';
 
 interface FeedbackSheetProps {
@@ -11,8 +10,14 @@ interface FeedbackSheetProps {
 
 type Tab = 'rating' | 'bug';
 
+function feedbackId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  } catch { /* fall through */ }
+  return `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`;
+}
+
 export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, profileId }) => {
-  const { getToken } = useAuth();
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [animateIn, setAnimateIn] = useState(false);
   const [tab, setTab] = useState<Tab>('rating');
@@ -62,25 +67,25 @@ export const FeedbackSheet: React.FC<FeedbackSheetProps> = ({ isOpen, onClose, p
     setSending(true);
     setError(null);
     try {
-      let token = await getToken();
-      if (!token) token = await getCloudToken();
-      if (!token) throw new Error('Please sign in first.');
-      const res = await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
+      const id = feedbackId();
+      const result = await cloudMutation({
+        path: '/api/feedback',
+        body: {
+          id,
           profileId,
           type: tab,
           rating: tab === 'rating' ? rating : null,
           message: message.trim(),
-        }),
+        },
+        // Append-only event: no dedupe key, but the id makes retries idempotent.
+        priority: 20,
+        label: 'Feedback',
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error || 'Could not send feedback.');
+      if (!result.ok) {
+        throw new Error(result.error || 'Could not send feedback.');
       }
       setSent(true);
-      setTimeout(() => onClose(), 1200);
+      setTimeout(() => onClose(), result.queued ? 2400 : 1200);
     } catch (e: any) {
       setError(e?.message || 'Could not send feedback.');
     } finally {

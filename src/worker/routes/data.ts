@@ -6,7 +6,7 @@ import {
   continueWatching, mediaLists, mediaListItems, listRemixes, sessions, screenEvents, activityEvents,
   ratings, watchedTitles, watchedEpisodes, notInterested, playbackPositions, platformSettings, notes, feedbacks,
 } from '../../db/schema.js';
-import { eq, and, asc, lt, inArray, notInArray, sql } from 'drizzle-orm';
+import { eq, and, asc, lt, inArray, sql } from 'drizzle-orm';
 import type { Profile, ProfileData, ProfileSettings, MediaList } from '../../app/lib/profiles.js';
 
 async function readBody(req: any): Promise<any> {
@@ -425,26 +425,12 @@ export function registerDataRoute(app: Express): void {
           });
         }
 
-        // Remove deleted profiles & cascade all per-profile child tables (unless merge-only sync)
-        const shouldPruneMissing = body.pruneMissingProfiles !== false;
-        if (shouldPruneMissing && Array.isArray(body.profiles) && validProfiles.length > 0) {
-          const keepIds = validProfiles.map((p) => p.id.trim());
-          await db.delete(profileSettings).where(and(eq(profileSettings.userId, userId), notInArray(profileSettings.profileId, keepIds)));
-          await db.delete(watchlistItems).where(and(eq(watchlistItems.userId, userId), notInArray(watchlistItems.profileId, keepIds)));
-          await db.delete(continueWatching).where(and(eq(continueWatching.userId, userId), notInArray(continueWatching.profileId, keepIds)));
-          await db.delete(notes).where(and(eq(notes.userId, userId), notInArray(notes.profileId, keepIds)));
-          await db.delete(ratings).where(and(eq(ratings.userId, userId), notInArray(ratings.profileId, keepIds)));
-          await db.delete(watchedTitles).where(and(eq(watchedTitles.userId, userId), notInArray(watchedTitles.profileId, keepIds)));
-          await db.delete(watchedEpisodes).where(and(eq(watchedEpisodes.userId, userId), notInArray(watchedEpisodes.profileId, keepIds)));
-          await db.delete(notInterested).where(and(eq(notInterested.userId, userId), notInArray(notInterested.profileId, keepIds)));
-          await db.delete(playbackPositions).where(and(eq(playbackPositions.userId, userId), notInArray(playbackPositions.profileId, keepIds)));
-          const stalePrivateLists = await db.select({ id: mediaLists.id }).from(mediaLists)
-            .where(and(eq(mediaLists.userId, userId), eq(mediaLists.isPublic, false), notInArray(mediaLists.profileId, keepIds)));
-          if (stalePrivateLists.length > 0) {
-            await db.delete(mediaLists).where(inArray(mediaLists.id, stalePrivateLists.map((l) => l.id)));
-          }
-          await db.delete(profiles).where(and(eq(profiles.userId, userId), notInArray(profiles.id, keepIds)));
-        }
+        // `/api/account/sync` is an upsert-only snapshot merge. It must never
+        // delete profiles or their data: devices only ever send the profiles
+        // they know about, so a prune here destroyed every profile and library
+        // created on another device (and was the main cause of "different
+        // profile on every machine"). Deletions are explicit:
+        // POST /api/profiles/delete and POST /api/lists/delete.
 
         // Load verified owned profile IDs for this user so no unowned/stale profileId can ever be written
         const ownedProfileRows = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.userId, userId));
@@ -482,7 +468,9 @@ export function registerDataRoute(app: Express): void {
             });
           }
 
-          // 2. Watchlist: deduplicate + slim before syncing; upsert and prune removed
+          // 2. Watchlist: deduplicate + slim before syncing. Snapshot uploads are
+          //    merge-only — a device with a stale copy must never delete items
+          //    another device added. Removals go through /api/watchlist/toggle.
           if (Array.isArray(data.watchlist)) {
             const dedupWatch = new Map<string, any>();
             for (const m of data.watchlist.slice(0, 1000)) {
@@ -490,24 +478,14 @@ export function registerDataRoute(app: Express): void {
               if (!mediaId) continue;
               if (!dedupWatch.has(mediaId)) dedupWatch.set(mediaId, slimMedia(m));
             }
-            const keepWatchIds = [...dedupWatch.keys()];
-            if (keepWatchIds.length === 0) {
-              await db.delete(watchlistItems).where(and(eq(watchlistItems.userId, userId), eq(watchlistItems.profileId, profileId)));
-            } else {
-              await db.delete(watchlistItems).where(and(
-                eq(watchlistItems.userId, userId),
-                eq(watchlistItems.profileId, profileId),
-                notInArray(watchlistItems.mediaId, keepWatchIds),
-              ));
-              const addedAt = nowMs();
-              for (const [mediaId, media] of dedupWatch) {
-                await db.insert(watchlistItems).values({
-                  userId, profileId, mediaId, media, addedAt,
-                }).onConflictDoUpdate({
-                  target: [watchlistItems.userId, watchlistItems.profileId, watchlistItems.mediaId],
-                  set: { media },
-                });
-              }
+            const addedAt = nowMs();
+            for (const [mediaId, media] of dedupWatch) {
+              await db.insert(watchlistItems).values({
+                userId, profileId, mediaId, media, addedAt,
+              }).onConflictDoUpdate({
+                target: [watchlistItems.userId, watchlistItems.profileId, watchlistItems.mediaId],
+                set: { media },
+              });
             }
           }
 
@@ -541,23 +519,6 @@ export function registerDataRoute(app: Express): void {
               const existing = dedupCw.get(key);
               if (!existing || candidate.lastWatchedAt >= existing.lastWatchedAt) {
                 dedupCw.set(key, candidate);
-              }
-            }
-
-            const existingCwRows = await db.select({
-              mediaId: continueWatching.mediaId,
-              episodeId: continueWatching.episodeId,
-            }).from(continueWatching).where(and(eq(continueWatching.userId, userId), eq(continueWatching.profileId, profileId)));
-
-            for (const row of existingCwRows) {
-              const key = `${row.mediaId}\u0000${row.episodeId ?? ''}`;
-              if (!dedupCw.has(key)) {
-                await db.delete(continueWatching).where(and(
-                  eq(continueWatching.userId, userId),
-                  eq(continueWatching.profileId, profileId),
-                  eq(continueWatching.mediaId, row.mediaId),
-                  eq(continueWatching.episodeId, row.episodeId ?? ''),
-                ));
               }
             }
 
@@ -911,6 +872,9 @@ export function registerDataRoute(app: Express): void {
       const body = await readBody(req);
       const profileId = boundedStr(body.profileId);
       const mediaId = boundedStr(body.media?.id);
+      // Explicit desired state keeps retries idempotent: a queued "add" that is
+      // replayed after a lost response must not toggle the item back off.
+      const desired = body.desired === 'add' || body.desired === 'remove' ? body.desired : null;
       if (!profileId || !mediaId) return res.status(400).json({ error: 'profileId and media.id required' });
 
       const status = await withUserDb(userId, async (db) => {
@@ -925,22 +889,28 @@ export function registerDataRoute(app: Express): void {
           ))
           .then((r) => r[0]);
 
-        if (existing) {
-          await db.delete(watchlistItems).where(and(
-            eq(watchlistItems.userId, userId),
-            eq(watchlistItems.profileId, profileId),
-            eq(watchlistItems.mediaId, mediaId),
-          ));
+        const shouldRemove = desired === 'remove' || (!desired && Boolean(existing));
+
+        if (shouldRemove) {
+          if (existing) {
+            await db.delete(watchlistItems).where(and(
+              eq(watchlistItems.userId, userId),
+              eq(watchlistItems.profileId, profileId),
+              eq(watchlistItems.mediaId, mediaId),
+            ));
+          }
           return { status: 200 as const, inWatchlist: false };
         } else {
-          const media = slimMedia(body.media);
-          await db.insert(watchlistItems).values({
-            userId,
-            profileId,
-            mediaId,
-            media,
-            addedAt: nowMs(),
-          });
+          if (!existing) {
+            const media = slimMedia(body.media);
+            await db.insert(watchlistItems).values({
+              userId,
+              profileId,
+              mediaId,
+              media,
+              addedAt: nowMs(),
+            }).onConflictDoNothing();
+          }
           return { status: 200 as const, inWatchlist: true };
         }
       });
@@ -1912,7 +1882,17 @@ export function registerDataRoute(app: Express): void {
           const [updated] = await db.update(notes).set({ content: rawContent, updatedAt: new Date() })
             .where(and(eq(notes.id, body.id), eq(notes.userId, userId), eq(notes.profileId, profileId)))
             .returning();
-          if (!updated) return { status: 404 as const };
+          if (!updated) {
+            // Client-generated id (offline/outbox write): insert it so replays are idempotent.
+            const [inserted] = await db.insert(notes).values({
+              id: body.id, userId, profileId, mediaId, content: rawContent,
+            }).onConflictDoNothing().returning();
+            if (!inserted) return { status: 404 as const };
+            return {
+              status: 200 as const,
+              body: { note: { ...inserted, createdAt: inserted.createdAt.toISOString(), updatedAt: inserted.updatedAt.toISOString() } },
+            };
+          }
           return {
             status: 200 as const,
             body: { note: { ...updated, createdAt: updated.createdAt.toISOString(), updatedAt: updated.updatedAt.toISOString() } },
@@ -1971,6 +1951,9 @@ export function registerDataRoute(app: Express): void {
       if (type === 'rating' && rawRating < 1) return res.status(400).json({ error: 'rating is required' });
 
       const requestedProfileId = boundedStr(body.profileId);
+      // Client-generated id makes retries idempotent (a lost response must not
+      // create a duplicate feedback row).
+      const requestedId = isUuid(body.id) ? body.id : undefined;
 
       const created = await withUserDb(userId, async (db) => {
         await db.insert(users).values({ id: userId }).onConflictDoNothing();
@@ -1978,13 +1961,14 @@ export function registerDataRoute(app: Express): void {
           ? requestedProfileId
           : null;
         const [row] = await db.insert(feedbacks).values({
+          ...(requestedId ? { id: requestedId } : {}),
           userId,
           profileId: safeProfileId,
           type,
           rating,
           message,
-        }).returning();
-        return row;
+        }).onConflictDoNothing().returning();
+        return row ?? { id: requestedId ?? null };
       });
       return res.json({ ok: true, id: created.id });
     } catch (err) {

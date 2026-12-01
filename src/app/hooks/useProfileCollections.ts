@@ -88,7 +88,7 @@ export function useProfileCollections(profileId: string | null | undefined) {
         ...fresh,
         watchlist: exists ? fresh.watchlist.filter((i) => i.id !== item.id) : [item, ...fresh.watchlist],
       });
-      void toggleWatchlistRemote(profileId, item);
+      void toggleWatchlistRemote(profileId, item, exists ? 'remove' : 'add');
     },
     [persist, profileId]
   );
@@ -108,7 +108,7 @@ export function useProfileCollections(profileId: string | null | undefined) {
       if (!profileId) return;
       const fresh = getProfileData(profileId);
       persist({ ...fresh, watchlist: fresh.watchlist.filter((i) => i.id !== id) });
-      void toggleWatchlistRemote(profileId, { id, provider: 'tmdb', title: '', type: 'movie' });
+      void toggleWatchlistRemote(profileId, { id, provider: 'tmdb', title: '', type: 'movie' }, 'remove');
     },
     [persist, profileId]
   );

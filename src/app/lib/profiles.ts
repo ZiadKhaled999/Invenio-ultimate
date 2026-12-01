@@ -8,6 +8,16 @@
 import type { MediaItem, MaturityAudience, MediaList } from '../types.js';
 import type { AvatarConfig } from './dicebear.js';
 import { getInMemoryLists, clearInMemoryLists } from './listsApi.js';
+import {
+  cloudMutation,
+  dropJobsForProfile,
+  enqueueSync,
+  flushSyncQueue,
+  getCloudToken,
+  setCloudTokenProvider,
+} from './syncEngine.js';
+
+export { getCloudToken, setCloudTokenProvider } from './syncEngine.js';
 
 export interface Profile {
   id: string;
@@ -151,10 +161,8 @@ export function slimMedia<T extends MediaItem>(m: T): T {
 }
 
 let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
-let cloudSyncRetryTimer: ReturnType<typeof setTimeout> | null = null;
-let cloudSyncRetryCount = 0;
 let inFlightSyncPromise: Promise<boolean> | null = null;
-let queuedSyncOpts: { keepaliveIfSmall?: boolean; pruneMissingProfiles?: boolean } | null = null;
+let queuedSyncOpts = false;
 let cloudHydrated = false;
 let hasUnsyncedMutation = false;
 
@@ -186,34 +194,16 @@ export function clearProfilesDirty(): void {
   } catch { /* ignore */ }
 }
 
-/** Clerk token source injected by App so cloud sync never depends on the
- * global `window.Clerk` script object being present/initialised. */
-let cloudTokenProvider: (() => Promise<string | null>) | null = null;
-export function setCloudTokenProvider(provider: (() => Promise<string | null>) | null): void {
-  cloudTokenProvider = provider;
-}
+/* ------------------------------------------------------------------ *
+ * Cloud snapshot sync (profiles / onboarding / active profile)
+ *
+ * Bookkeeping writes (watchlist, progress, details, lists, notes) go through
+ * their own durable outbox entries in `syncEngine.ts`. This snapshot endpoint
+ * is deliberately *non-destructive*: it upserts profiles and never deletes
+ * profiles or their data. Deletions happen only through explicit delete calls.
+ * ------------------------------------------------------------------ */
 
-export async function getCloudToken(): Promise<string | null> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (cloudTokenProvider) {
-      try {
-        const t = await cloudTokenProvider();
-        if (t) return t;
-      } catch { /* fall through */ }
-    }
-    try {
-      const clerk = (window as any).Clerk;
-      const t = await clerk?.session?.getToken?.();
-      if (t) return t;
-    } catch { /* fall through */ }
-    if (attempt < 4) {
-      await new Promise((r) => setTimeout(r, 300));
-    }
-  }
-  return null;
-}
-
-function buildSyncPayload(opts: { pruneMissingProfiles?: boolean } = {}): Record<string, unknown> {
+function buildSyncPayload(opts: { includeLibrary?: boolean } = {}): Record<string, unknown> {
   const rawProfiles = getProfiles();
   const profiles = rawProfiles.map((p) => {
     const localTaste = readJSON<string[] | null>(`invenio_profile_taste:${p.id}`, null);
@@ -223,112 +213,81 @@ function buildSyncPayload(opts: { pruneMissingProfiles?: boolean } = {}): Record
       ...(Array.isArray(localTaste) && localTaste.length > 0 ? { tasteFavorites: localTaste } : {}),
     };
   });
-  const profileData = Object.fromEntries(
-    profiles.map((p) => {
-      const d = getProfileData(p.id);
-      return [
-        p.id,
-        {
-          watchlist: (d.watchlist ?? []).map((m) => slimMedia(m)),
-          continueWatching: (d.continueWatching ?? []).map((m) => slimMedia(m)),
-          settings: d.settings,
-        },
-      ];
-    })
-  );
   const onboarding = readOnboarding();
   const activeProfileId = getActiveProfile()?.id ?? null;
-  // Never allow pruning cloud profiles before initial cloud hydration completes on this session
-  const pruneMissingProfiles = opts.pruneMissingProfiles ?? cloudHydrated;
-  return {
-    ...(profiles.length > 0 ? { profiles, profileData } : {}),
+  const payload: Record<string, unknown> = {
+    ...(profiles.length > 0 ? { profiles } : {}),
     ...(activeProfileId ? { activeProfileId } : {}),
     ...(onboarding ? { onboarding } : {}),
-    pruneMissingProfiles,
+    // Explicitly never ask the server to prune other devices' profiles.
+    pruneMissingProfiles: false,
   };
+  if (opts.includeLibrary && profiles.length > 0) {
+    payload.profileData = Object.fromEntries(
+      profiles.map((p) => {
+        const d = getProfileData(p.id);
+        return [
+          p.id,
+          {
+            watchlist: (d.watchlist ?? []).map((m) => slimMedia(m)),
+            continueWatching: (d.continueWatching ?? []).map((m) => slimMedia(m)),
+            settings: d.settings,
+          },
+        ];
+      }),
+    );
+  }
+  return payload;
 }
 
 export interface SyncCloudOptions {
   keepaliveIfSmall?: boolean;
   isRetry?: boolean;
-  pruneMissingProfiles?: boolean;
+  /** Include watchlist / continue-watching snapshots (used by legacy migration). */
+  includeLibrary?: boolean;
 }
 
 async function executeCloudSync(opts: SyncCloudOptions): Promise<boolean> {
-  const token = await getCloudToken();
-  if (!token) {
-    // If Clerk session just activated, token may become ready a moment later — retry once.
-    if (!opts.isRetry && !cloudSyncRetryTimer) {
-      cloudSyncRetryTimer = setTimeout(() => {
-        cloudSyncRetryTimer = null;
-        void syncCloudNow({ isRetry: true, pruneMissingProfiles: opts.pruneMissingProfiles });
-      }, 1000);
-    }
-    return false;
-  }
-
-  const payload = buildSyncPayload({ pruneMissingProfiles: opts.pruneMissingProfiles });
+  const payload = buildSyncPayload({ includeLibrary: opts.includeLibrary });
   // Nothing local to sync yet (e.g. empty pre-hydration device)
   if (!payload.profiles && !payload.onboarding && !payload.activeProfileId) {
     return true;
   }
 
-  const body = JSON.stringify(payload);
-  // Browsers silently reject fetch(..., { keepalive: true }) when body > 64 KiB.
-  const useKeepalive = Boolean(opts.keepaliveIfSmall && body.length <= 60_000);
+  // cloudMutation attempts immediately and falls back to the durable outbox,
+  // so a dropped connection can never silently discard profile changes.
+  const result = await cloudMutation({
+    path: '/api/account/sync',
+    body: payload,
+    key: 'account-sync',
+    priority: 5,
+    label: 'Account snapshot',
+  });
 
-  try {
-    const res = await fetch('/api/account/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body,
-      ...(useKeepalive ? { keepalive: true } : {}),
-    });
-    if (!res.ok) {
-      console.warn(`Cloud sync failed (${res.status})`);
-      if (cloudSyncRetryCount < 2 && !cloudSyncRetryTimer) {
-        cloudSyncRetryCount += 1;
-        cloudSyncRetryTimer = setTimeout(() => {
-          cloudSyncRetryTimer = null;
-          void syncCloudNow({ isRetry: true, pruneMissingProfiles: opts.pruneMissingProfiles });
-        }, 3000);
-      }
-      return false;
+  if (result.ok) {
+    hasUnsyncedMutation = Boolean(result.queued);
+    if (!result.queued) {
+      clearProfilesDirty();
     }
-    cloudSyncRetryCount = 0;
-    hasUnsyncedMutation = false;
-    clearProfilesDirty();
     return true;
-  } catch (err) {
-    console.warn('Cloud sync error:', err);
-    if (cloudSyncRetryCount < 2 && !cloudSyncRetryTimer) {
-      cloudSyncRetryCount += 1;
-      cloudSyncRetryTimer = setTimeout(() => {
-        cloudSyncRetryTimer = null;
-        void syncCloudNow({ isRetry: true, pruneMissingProfiles: opts.pruneMissingProfiles });
-      }, 3000);
-    }
-    return false;
   }
+  hasUnsyncedMutation = true;
+  console.warn(`[sync] account snapshot rejected (${result.status}): ${result.error ?? ''}`);
+  return false;
 }
 
 export async function syncCloudNow(opts: SyncCloudOptions = {}): Promise<boolean> {
   if (inFlightSyncPromise) {
     // Coalesce concurrent requests so we never race two POST /api/account/sync transactions.
-    queuedSyncOpts = {
-      keepaliveIfSmall: Boolean(queuedSyncOpts?.keepaliveIfSmall || opts.keepaliveIfSmall),
-      pruneMissingProfiles:
-        opts.pruneMissingProfiles ?? queuedSyncOpts?.pruneMissingProfiles ?? cloudHydrated,
-    };
+    queuedSyncOpts = true;
     return await inFlightSyncPromise;
   }
 
   const run = async (): Promise<boolean> => {
     let ok = await executeCloudSync(opts);
     while (queuedSyncOpts) {
-      const nextOpts = queuedSyncOpts;
-      queuedSyncOpts = null;
-      ok = await executeCloudSync(nextOpts);
+      queuedSyncOpts = false;
+      ok = await executeCloudSync(opts);
     }
     return ok;
   };
@@ -354,23 +313,22 @@ export function scheduleCloudSync(delayMs = 1500): void {
 
 /** Send any pending sync immediately (e.g. when the page is being closed). */
 export function flushCloudSync(): void {
-  if (!cloudSyncTimer) return;
-  clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = null;
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
   void syncCloudNow({ keepaliveIfSmall: true });
+  void flushSyncQueue({ keepalive: true });
 }
 
-/** Await any pending or in-flight cloud sync before destructive actions like sign-out. */
+/** Await all pending writes before destructive actions like sign-out. */
 export async function flushCloudSyncNow(): Promise<boolean> {
   const hadTimer = Boolean(cloudSyncTimer);
   if (cloudSyncTimer) {
     clearTimeout(cloudSyncTimer);
     cloudSyncTimer = null;
   }
-  if (cloudSyncRetryTimer) {
-    clearTimeout(cloudSyncRetryTimer);
-    cloudSyncRetryTimer = null;
-  }
+  await flushSyncQueue();
   if (inFlightSyncPromise) {
     const first = await inFlightSyncPromise;
     if (hasUnsyncedMutation || hadTimer || isProfilesDirty()) {
@@ -384,18 +342,13 @@ export async function flushCloudSyncNow(): Promise<boolean> {
   return true;
 }
 
-/** Cancel scheduled sync timers and reset session sync state (used during sign-out). */
+/** Cancel scheduled sync timers and reset in-memory session state (sign-out). */
 export function cancelPendingCloudSync(): void {
   if (cloudSyncTimer) {
     clearTimeout(cloudSyncTimer);
     cloudSyncTimer = null;
   }
-  if (cloudSyncRetryTimer) {
-    clearTimeout(cloudSyncRetryTimer);
-    cloudSyncRetryTimer = null;
-  }
-  cloudSyncRetryCount = 0;
-  queuedSyncOpts = null;
+  queuedSyncOpts = false;
   hasUnsyncedMutation = false;
   cloudHydrated = false;
   clearProfilesDirty();
@@ -459,11 +412,23 @@ export function canMarkAsKids(profiles: Profile[], profileId: string): boolean {
   return profiles[0]?.id !== profileId;
 }
 
-export function nextProfileId(profiles: Profile[]): string {
-  const used = new Set(profiles.map((p) => p.id));
-  let n = profiles.length + 1;
-  while (used.has(`p${n}`)) n++;
-  return `p${n}`;
+/**
+ * Profile ids must be globally unique across devices. The old `p1`/`p2`
+ * scheme collided: two devices of the same account both created `p1`, so each
+ * sync overwrote the other device's profile (and its library). UUID-based ids
+ * can never collide, so an offline-created profile is always additive.
+ */
+export function newProfileId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `p_${crypto.randomUUID()}`;
+    }
+  } catch { /* fall through */ }
+  return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function nextProfileId(_profiles: Profile[]): string {
+  return newProfileId();
 }
 
 export function getProfiles(): Profile[] {
@@ -570,142 +535,137 @@ export function saveProfileData(profileId: string, data: ProfileData): void {
   };
   writeJSON(`${DATA_PREFIX}${profileId}`, compact);
   emit();
-  scheduleCloudSync();
+  // NOTE: intentionally no full-account snapshot here. Watchlist / progress /
+  // settings have their own durable, idempotent endpoints; posting a whole
+  // snapshot on every progress tick is what let a stale device overwrite a
+  // newer one. See syncEngine.ts.
 }
 
 export async function saveProfileRemote(profile: Profile, settings?: ProfileSettings): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/profiles/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profile, settings }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  const result = await cloudMutation({
+    path: '/api/profiles/save',
+    body: { profile: { ...profile, pin: undefined }, settings },
+    key: `profile:${profile.id}`,
+    priority: 0,
+    label: `Profile ${profile.name}`,
+  });
+  return result.ok;
 }
 
 export async function deleteProfileRemote(profileId: string): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/profiles/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId }),
-    });
-    return res.ok;
-  } catch {
-    return false;
+  const result = await cloudMutation({
+    path: '/api/profiles/delete',
+    body: { profileId },
+    key: `profile-delete:${profileId}`,
+    priority: 0,
+    label: 'Delete profile',
+  });
+  return result.ok;
+}
+
+/** Remove every local trace of a deleted profile (server cascade handles Neon). */
+export function purgeProfileLocalData(profileId: string): void {
+  dropJobsForProfile(profileId);
+  const keys = [
+    `invenio_profile_data:${profileId}`,
+    `invenio_profile_taste:${profileId}`,
+    `invenio_ratings:${profileId}`,
+    `invenio_watched_titles:${profileId}`,
+    `invenio_watched_episodes:${profileId}`,
+    `invenio_not_interested:${profileId}`,
+    `invenio_lists_cache:${profileId}`,
+  ];
+  for (const key of keys) {
+    try { localStorage.removeItem(key); } catch { /* ignore */ }
   }
 }
 
 export async function saveProfileSettingsRemote(profileId: string, settings: Partial<ProfileSettings>): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/profiles/settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, settings }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  enqueueSync({
+    path: '/api/profiles/settings',
+    body: { profileId, settings },
+    key: `profile-settings:${profileId}`,
+    priority: 10,
+    label: 'Profile settings',
+  });
+  return true;
 }
 
-export async function toggleWatchlistRemote(profileId: string, media: MediaItem): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/watchlist/toggle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, media: slimMedia(media) }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+export async function toggleWatchlistRemote(
+  profileId: string,
+  media: MediaItem,
+  desired?: 'add' | 'remove',
+): Promise<boolean> {
+  // Explicit desired state makes retries idempotent (a blind toggle would flip
+  // the item back if the response was lost). Legacy callers omit it and keep
+  // the server's toggle behavior.
+  enqueueSync({
+    path: '/api/watchlist/toggle',
+    body: {
+      profileId,
+      media: slimMedia(media),
+      ...(desired ? { desired } : {}),
+    },
+    key: `watchlist:${profileId}:${media?.id ?? ''}`,
+    priority: 10,
+    label: 'Watchlist',
+  });
+  return true;
 }
 
 export async function createListRemote(profileId: string, list: MediaList): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/lists/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, id: list.id, name: list.name }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  const result = await cloudMutation({
+    path: '/api/lists/create',
+    body: { profileId, id: list.id, name: list.name, isPublic: Boolean(list.isPublic) },
+    key: `list-create:${list.id}`,
+    priority: 10,
+    label: 'Create list',
+  });
+  return result.ok;
 }
 
 export async function renameListRemote(profileId: string, listId: string, name: string): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/lists/rename', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, name }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  enqueueSync({
+    path: '/api/lists/rename',
+    body: { profileId, listId, name },
+    key: `list-rename:${listId}`,
+    priority: 10,
+    label: 'Rename list',
+  });
+  return true;
 }
 
 export async function deleteListRemote(profileId: string, listId: string): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/lists/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  enqueueSync({
+    path: '/api/lists/delete',
+    body: { profileId, listId },
+    key: `list-delete:${listId}`,
+    priority: 10,
+    label: 'Delete list',
+  });
+  return true;
 }
 
 export async function addListItemRemote(profileId: string, listId: string, media: MediaItem, position = 0): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/lists/item/add', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, media: slimMedia(media), position }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  enqueueSync({
+    path: '/api/lists/item/add',
+    body: { profileId, listId, media: slimMedia(media), position },
+    key: `list-add:${listId}:${media.id}`,
+    priority: 10,
+    label: 'Add to list',
+  });
+  return true;
 }
 
 export async function removeListItemRemote(profileId: string, listId: string, mediaId: string): Promise<boolean> {
-  try {
-    const token = await getCloudToken();
-    if (!token) return false;
-    const res = await fetch('/api/lists/item/remove', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profileId, listId, mediaId }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  enqueueSync({
+    path: '/api/lists/item/remove',
+    body: { profileId, listId, mediaId },
+    key: `list-remove:${listId}:${mediaId}`,
+    priority: 10,
+    label: 'Remove from list',
+  });
+  return true;
 }
 
 export function updateProfileSettings(profileId: string, patch: Partial<ProfileSettings>): ProfileSettings {
@@ -849,7 +809,7 @@ export function buildHousehold(draft: OnboardingDraft): Profile[] {
 
   const primaryName = draft.primaryName.trim() || 'Me';
   profiles.push({
-    id: 'p1',
+    id: newProfileId(),
     name: primaryName,
     avatar: PROFILE_AVATARS[profiles.length % PROFILE_AVATARS.length],
   });
@@ -859,7 +819,7 @@ export function buildHousehold(draft: OnboardingDraft): Profile[] {
     if (!name) continue;
     const wantsKids = draft.kidsFlags[i] === true;
     profiles.push({
-      id: `p${profiles.length + 1}`,
+      id: newProfileId(),
       name,
       avatar: PROFILE_AVATARS[profiles.length % PROFILE_AVATARS.length],
       ...(wantsKids ? { isKids: true as const } : {}),
