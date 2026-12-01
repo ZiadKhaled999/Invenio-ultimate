@@ -689,10 +689,10 @@ function LandingView({
           <div className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
             <div className="space-y-4">
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
-                Free Movies, TV Series &amp; World Cinema
+                Entertainment for every moment
               </h1>
-              <p className="text-base sm:text-lg text-zinc-200 max-w-2xl mx-auto font-normal leading-relaxed">
-                INVENIO is a free, ad-free media discovery hub and Progressive Web App for streaming trending movies, TV series, and anime with multi-provider HLS playback. No membership or payment required—enter your email to sync watchlists and Kids profiles.
+              <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto font-normal leading-relaxed">
+                No membership or payment required. Enter your email to start streaming.
               </p>
             </div>
 
