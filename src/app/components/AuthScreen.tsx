@@ -711,20 +711,19 @@ function LandingView({
 
       <main className="flex-1 w-full">
       {/* Hero Section with Poster Wall & Full Hero Scrim Coverage */}
-      <section aria-label="Hero" className="w-full min-h-[580px] sm:min-h-[660px] md:min-h-[700px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
+      <section aria-label="Hero" className="w-full min-h-[620px] sm:min-h-[720px] md:min-h-[840px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
         <PosterWall seed={trendingItems} />
-        <div className="max-w-5xl w-full mx-auto px-4 py-16 sm:py-28 relative z-20">
-          <div className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
-            <div className="space-y-4">
-              <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
-                Entertainment for every moment
-              </h1>
-              <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto font-normal leading-relaxed">
-                No membership or payment required. Enter your email to start streaming.
-              </p>
-            </div>
+        <div className="relative z-20 flex w-full flex-1 flex-col items-center justify-between gap-8 max-w-7xl mx-auto px-4 pt-4 pb-10 sm:pt-8 sm:pb-14">
+          <h1 className="max-w-2xl text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
+            Entertainment for every moment
+          </h1>
 
-            <form onSubmit={submit} className="flex flex-col sm:flex-row gap-3 pt-2 max-w-xl mx-auto w-full">
+          <div className="flex w-full max-w-xl flex-col items-center gap-4 sm:gap-5">
+            <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto font-normal leading-relaxed">
+              No membership or payment required. Enter your email to start streaming.
+            </p>
+
+            <form onSubmit={submit} className="flex flex-col sm:flex-row gap-3 max-w-xl mx-auto w-full">
               <div className="flex-1 space-y-1 text-left">
                 <input
                   type="email"

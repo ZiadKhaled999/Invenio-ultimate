@@ -95,7 +95,7 @@ function measure(
 // flipped sliver back across the row. Keep the row's worst strip safely in
 // front of the lens, easing the requested curve when a narrow hero or tall
 // tiles would otherwise break the projection.
-const SAFE_STRIP_DEG = 168;
+const SAFE_STRIP_DEG = 175;
 
 function worstStripDeg(
   width: number,

@@ -123,10 +123,10 @@ export function PosterWall({ seed = [] }: { seed?: MediaItem[] }) {
       <TiltedGridHero
         images={images}
         speed={4}
-        tileHeight={38}
+        tileHeight={42}
         aspectRatio={16 / 9}
         gap={6}
-        axis={56}
+        axis={52}
         curve={80}
         fade={12}
         className="h-full w-full"
