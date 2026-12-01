@@ -30,9 +30,11 @@ import { cn } from '@/lib/utils';
 const SLICES = 16;
 
 // Camera distance from the screen, as a multiple of the cylinder's radius.
-// Just past the axis, so the ends come right up to the lens and swell; much
-// further back and the row flattens out however tight the cylinder.
-const CAMERA = 1.6;
+// Far enough back that no strip ever crosses the camera plane: at 1.6 the
+// ends of a tall 16:9 tile pass through it, project to infinity, and smear
+// a flipped sliver over the row. At 2 the row still swells at the ends but
+// every strip stays in front of the lens.
+const CAMERA = 2;
 
 /**
  * Cylinder radius, as a share of the hero's width, that puts the frame's
@@ -87,6 +89,51 @@ function measure(
     unit: round(unit),
     limit: round(Math.min(sweep, limit)),
   };
+}
+
+// A strip that swings past the camera projects to infinity and smears a
+// flipped sliver back across the row. Keep the row's worst strip safely in
+// front of the lens, easing the requested curve when a narrow hero or tall
+// tiles would otherwise break the projection.
+const SAFE_STRIP_DEG = 168;
+
+function worstStripDeg(
+  width: number,
+  height: number,
+  tile: number,
+  aspect: number,
+  gap: number,
+  bend: number,
+): number {
+  const m = measure(width, height, tile, aspect, gap, bend);
+  return m.sweep + (aspect * m.unit) / 2;
+}
+
+function resolveBend(
+  width: number,
+  height: number,
+  tile: number,
+  aspect: number,
+  gap: number,
+  requested: number,
+): number {
+  if (!(width > 0) || !(height > 0)) return requested;
+  if (worstStripDeg(width, height, tile, aspect, gap, requested) <= SAFE_STRIP_DEG) {
+    return requested;
+  }
+  // Worst strip angle only grows with the bend, so bisect for the steepest
+  // curve that still keeps every strip in front of the camera.
+  let lo = (5 * Math.PI) / 180;
+  let hi = requested;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (worstStripDeg(width, height, tile, aspect, gap, mid) <= SAFE_STRIP_DEG) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
 }
 
 export type TiltedGridImage = {
@@ -146,13 +193,13 @@ export function TiltedGridHero({
   const id = React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const orbit = `tgh-o-${id}`;
   const tile = `tgh-t-${id}`;
-  const bend = (Math.min(85, Math.max(5, curve)) * Math.PI) / 180;
+  const requestedBend = (Math.min(85, Math.max(5, curve)) * Math.PI) / 180;
 
   // Null until the observer has measured the hero. The band stays hidden
   // until then, so a first paint laid out for the wrong size never shows.
-  const [layout, setLayout] = React.useState<ReturnType<typeof measure> | null>(
-    null,
-  );
+  const [layout, setLayout] = React.useState<
+    (ReturnType<typeof measure> & { bend: number }) | null
+  >(null);
 
   // The image each tile shows, as a position in the run of images. It
   // only changes when the tile wraps, which is out of sight, so a resize
@@ -164,18 +211,30 @@ export function TiltedGridHero({
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      const next = measure(width, height, tileHeight, aspectRatio, gap, bend);
+      const bend = resolveBend(
+        width,
+        height,
+        tileHeight,
+        aspectRatio,
+        gap,
+        requestedBend,
+      );
+      const next = {
+        ...measure(width, height, tileHeight, aspectRatio, gap, bend),
+        bend,
+      };
       setLayout((prev) =>
         prev?.columns === next.columns &&
         prev.sweep === next.sweep &&
-        prev.unit === next.unit
+        prev.unit === next.unit &&
+        prev.bend === next.bend
           ? prev
           : next,
       );
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [tileHeight, aspectRatio, gap, bend]);
+  }, [tileHeight, aspectRatio, gap, requestedBend]);
 
   // Fetch every image up front. A tile picks up its next one just before
   // it comes back into view, too late to start loading it then.
@@ -186,7 +245,8 @@ export function TiltedGridHero({
   }, [images]);
 
   const { columns, sweep, unit, limit } =
-    layout ?? measure(1200, 560, tileHeight, aspectRatio, gap, bend);
+    layout ?? measure(1200, 560, tileHeight, aspectRatio, gap, requestedBend);
+  const bend = layout ? layout.bend : requestedBend;
 
   // Every length is a multiple of the tile's height, which follows the
   // hero's height until MAX_WIDTH caps it on narrow screens.
