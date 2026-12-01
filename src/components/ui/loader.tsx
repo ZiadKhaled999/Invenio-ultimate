@@ -17,7 +17,6 @@ const SPIRAL_PATH =
 
 export const LoaderOne: React.FC<LoaderOneProps> = ({ className = '', size = 'md' }) => {
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const filterId = `gegga-${rawId}`;
   const linGradId = `lin-${rawId}`;
   const gradId = `grad-${rawId}`;
   const boxClass = SIZE_MAP[size] || SIZE_MAP.md;
@@ -29,29 +28,8 @@ export const LoaderOne: React.FC<LoaderOneProps> = ({ className = '', size = 'md
       role="status"
       aria-label="Loading"
     >
-      {/* Hidden SVG filter definition */}
-      <svg className="w-0 h-0 absolute pointer-events-none" aria-hidden="true">
-        <defs>
-          <filter id={filterId}>
-            <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
-            <feColorMatrix
-              in="blur"
-              mode="matrix"
-              values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -10"
-              result="inreGegga"
-            />
-            <feComposite in="SourceGraphic" in2="inreGegga" operator="atop" />
-          </filter>
-        </defs>
-      </svg>
-
-      {/* Primary gooey morphing spinner */}
-      <svg
-        className="w-full h-full block"
-        viewBox="0 0 200 200"
-        style={{ filter: `url(#${filterId})` }}
-        aria-hidden="true"
-      >
+      {/* Morphing spinner — plain gradient strokes, no SVG filter so it stays visible in every browser */}
+      <svg className="w-full h-full block" viewBox="0 0 200 200" aria-hidden="true">
         <defs>
           <linearGradient id={linGradId}>
             <stop offset="0%" stopColor="#f700a8" />
