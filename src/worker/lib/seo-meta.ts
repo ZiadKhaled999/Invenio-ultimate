@@ -3,10 +3,27 @@ import type { MediaDetails, PersonDetails } from '../../shared/types.js';
 
 export const CANONICAL_ORIGIN = 'https://invenio-ultimate.pages.dev';
 export const SITE_NAME = 'INVENIO';
-export const DEFAULT_TITLE = 'INVENIO — Free Movies, Series & Media Discovery';
+export const DEFAULT_TITLE = 'INVENIO — Free Movies, TV Series & Media Discovery';
 export const DEFAULT_DESCRIPTION =
-  'Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.';
+  'Stream trending movies, watch TV series, anime, and world cinema on INVENIO—a free, ad-free PWA media discovery hub with multi-provider HLS playback.';
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-cover.jpg`;
+
+export const PRODUCTION_CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com https://www.clarity.ms https://scripts.clarity.ms",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https://image.tmdb.org https://api.dicebear.com https://img.clerk.com https://*.clerk.com https://i.ytimg.com https:",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "connect-src 'self' https: wss:",
+  "media-src 'self' blob: https:",
+  "frame-src 'self' https:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+  'upgrade-insecure-requests',
+].join('; ');
 
 export interface ResolvedSeoMeta {
   title: string;
@@ -16,6 +33,8 @@ export interface ResolvedSeoMeta {
   ogType: string;
   ogImage: string;
   ogImageAlt: string;
+  isNotFound?: boolean;
+  bodyHtml?: string;
   jsonLd?: Record<string, unknown>;
 }
 
@@ -31,6 +50,30 @@ export function resolveCanonicalOrigin(rawAppUrl?: string): string {
     return candidate;
   }
   return CANONICAL_ORIGIN;
+}
+
+export function isPreviewHost(host?: string): boolean {
+  if (!host) return false;
+  const h = host.toLowerCase();
+  return h.includes('localhost') || h.includes('127.0.0.1') || h.includes('.run.app');
+}
+
+export function buildSecurityHeadersMap(host?: string): Record<string, string> {
+  const preview = isPreviewHost(host);
+  const headers: Record<string, string> = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  };
+
+  if (!preview) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains; preload';
+    headers['X-Frame-Options'] = 'SAMEORIGIN';
+    headers['Content-Security-Policy'] = PRODUCTION_CSP;
+  }
+
+  return headers;
 }
 
 function escapeHtmlAttr(value: string): string {
@@ -73,28 +116,82 @@ async function withTimeout<T>(promise: Promise<T>, ms = 1800): Promise<T | null>
   }
 }
 
-const LEGAL_SEO: Record<string, { title: string; description: string }> = {
+const LEGAL_SEO: Record<string, { title: string; description: string; summary: string }> = {
   privacy: {
     title: 'Privacy Policy — INVENIO Media Discovery',
     description:
       'Learn how INVENIO minimizes personal data, protects household profiles, and maintains strict boundaries with third-party streaming origins.',
+    summary:
+      'INVENIO operates strictly as a non-hosting metadata index built on data minimization. Account identifiers are used exclusively for passwordless verification and cross-device profile synchronization.',
   },
   'terms-of-service': {
     title: 'Terms of Service — INVENIO Media Discovery',
     description:
       'Read the INVENIO Terms of Service covering automated metadata indexing, account responsibilities, and acceptable platform usage.',
+    summary:
+      'These Terms of Service explain acceptable use of INVENIO’s automated media indexing, watchlists, household profiles, and external third-party stream discovery features.',
   },
   'terms-and-conditions': {
     title: 'Terms and Conditions — INVENIO Media Discovery',
     description:
       'Review INVENIO Terms and Conditions, regional eligibility, Kids Mode safety rules, and intellectual property policies.',
+    summary:
+      'Review general eligibility requirements, Kids Mode content filtering boundaries, PWA usage terms, and platform disclaimers for INVENIO.',
   },
   dmca: {
     title: 'DMCA & Copyright Policy — INVENIO',
     description:
       'INVENIO DMCA notice and takedown procedures. INVENIO operates strictly as a non-hosting metadata search index without storing video files.',
+    summary:
+      'INVENIO does not host, cache, upload, or store audiovisual files on proprietary servers. Review copyright inquiry and external index removal procedures here.',
   },
 };
+
+function buildPreRenderedShell(opts: {
+  h1: string;
+  lead: string;
+  sections?: Array<{ heading: string; body: string }>;
+}): string {
+  const sectionsHtml = (opts.sections || [])
+    .map(
+      (s) =>
+        `<section class="space-y-2 border-t border-white/10 pt-6"><h2 class="text-xl font-bold text-white">${escapeHtmlText(s.heading)}</h2><p class="text-sm text-slate-300 leading-relaxed">${escapeHtmlText(s.body)}</p></section>`
+    )
+    .join('\n');
+
+  return `<div class="min-h-screen bg-[#000000] text-slate-100 flex flex-col">
+  <header class="border-b border-white/10 px-6 py-4 flex items-center justify-between max-w-6xl w-full mx-auto">
+    <a href="/" class="flex items-center gap-2 font-black tracking-tight text-white">
+      <img src="/invenio-logo-CV1SI3oe.png" alt="INVENIO Logo" width="128" height="32" class="h-7 w-auto object-contain" />
+    </a>
+    <nav aria-label="Primary Navigation" class="flex items-center gap-5 text-sm font-semibold text-slate-300">
+      <a href="/">Home</a>
+      <a href="/movies">Movies</a>
+      <a href="/tv">TV Series</a>
+      <a href="/search">Search</a>
+    </nav>
+  </header>
+  <main class="flex-1 max-w-4xl w-full mx-auto px-6 py-12 space-y-8">
+    <section class="space-y-4">
+      <h1 class="text-3xl sm:text-5xl font-black text-white tracking-tight">${escapeHtmlText(opts.h1)}</h1>
+      <p class="text-base sm:text-lg text-slate-300 leading-relaxed">${escapeHtmlText(opts.lead)}</p>
+      <p id="boot-status" class="text-xs text-slate-400">Interactive app initializing…</p>
+    </section>
+    ${sectionsHtml}
+  </main>
+  <footer class="border-t border-white/10 px-6 py-8 max-w-6xl w-full mx-auto text-xs text-slate-400 flex flex-wrap items-center justify-between gap-4">
+    <p>© 2026 INVENIO — Automated Media Discovery &amp; Multi-Provider Streaming Index.</p>
+    <nav aria-label="Legal & Crawlers" class="flex flex-wrap gap-4">
+      <a href="/legal/privacy">Privacy Policy</a>
+      <a href="/legal/terms-of-service">Terms of Service</a>
+      <a href="/legal/terms-and-conditions">Terms and Conditions</a>
+      <a href="/legal/dmca">DMCA</a>
+      <a href="/sitemap.xml">Sitemap</a>
+      <a href="/llms.txt">LLMs Guide</a>
+    </nav>
+  </footer>
+</div>`;
+}
 
 export function buildHomeJsonLd(origin: string): Record<string, unknown> {
   return {
@@ -127,11 +224,17 @@ export function buildHomeJsonLd(origin: string): Record<string, unknown> {
           width: 512,
           height: 512,
         },
+        sameAs: [
+          `${origin}/`,
+          `${origin}/movies`,
+          `${origin}/tv`,
+          `${origin}/llms.txt`,
+        ],
       },
       {
         '@type': 'WebApplication',
         '@id': `${origin}/#webapp`,
-        name: 'INVENIO — Media Discovery & Streaming',
+        name: 'INVENIO — Free Movies, TV Series & Media Discovery',
         url: `${origin}/`,
         applicationCategory: 'EntertainmentApplication',
         operatingSystem: 'Web, iOS, Android, Windows, macOS',
@@ -160,7 +263,7 @@ export function buildHomeJsonLd(origin: string): Record<string, unknown> {
             name: 'What is INVENIO?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'INVENIO is a next-generation media discovery and streaming hub that aggregates movies, TV series, cast filmographies, and multi-provider HLS playback mirrors in a fast, ad-free Progressive Web App.',
+              text: 'INVENIO is a free, ad-free media discovery hub and Progressive Web App (PWA) that indexes trending movies, TV series, anime, documentaries, cast filmographies, and multi-provider HLS video streams without hosting media files.',
             },
           },
           {
@@ -168,7 +271,7 @@ export function buildHomeJsonLd(origin: string): Record<string, unknown> {
             name: 'Is INVENIO free to use without a subscription?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Yes. INVENIO requires no membership fees or payment details. Simply verify your email address to sync household profiles, custom watchlists, and playback history across devices.',
+              text: 'Yes. INVENIO requires no membership fees or payment details. Verify your email address to sync household profiles, custom watchlists, and playback history across devices.',
             },
           },
           {
@@ -209,17 +312,36 @@ export async function resolveSeoForPath(
     }
   });
 
-  // Private or utility pages: keep out of search index
-  const first = (segments[0] || '').toLowerCase();
-  if (first === 'settings' || first === 'profiles' || first === 'watchlist') {
+  if (segments.length === 0) {
     return {
-      title: `${first.charAt(0).toUpperCase() + first.slice(1)} — INVENIO`,
+      title: DEFAULT_TITLE,
+      description: DEFAULT_DESCRIPTION,
+      canonicalUrl: `${origin}/`,
+      robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+      ogType: 'website',
+      ogImage,
+      ogImageAlt: DEFAULT_TITLE,
+      jsonLd: buildHomeJsonLd(origin),
+    };
+  }
+
+  const first = (segments[0] || '').toLowerCase();
+
+  // Private or utility pages: keep out of search index
+  if (first === 'settings' || first === 'profiles' || first === 'watchlist') {
+    const label = first.charAt(0).toUpperCase() + first.slice(1);
+    return {
+      title: `${label} — INVENIO`,
       description: DEFAULT_DESCRIPTION,
       canonicalUrl: `${origin}/${first}`,
       robots: 'noindex, nofollow',
       ogType: 'website',
       ogImage,
       ogImageAlt: DEFAULT_TITLE,
+      bodyHtml: buildPreRenderedShell({
+        h1: `${label} — INVENIO`,
+        lead: 'Sign in with your INVENIO account to manage profiles, saved watchlists, and playback preferences.',
+      }),
     };
   }
 
@@ -231,52 +353,84 @@ export async function resolveSeoForPath(
       title: q ? `Search "${q}" — Movies & TV Series | INVENIO` : 'Search Movies, TV Series & Cast | INVENIO',
       description: q
         ? `Search results for "${q}" across movies, TV series, and cast members on INVENIO.`
-        : 'Search thousands of movies, TV series, collections, and actors on INVENIO.',
+        : 'Search thousands of trending movies, TV series, anime, collections, and actors on INVENIO.',
       canonicalUrl: `${origin}/search`,
       robots: 'noindex, follow',
       ogType: 'website',
       ogImage,
       ogImageAlt: DEFAULT_TITLE,
+      bodyHtml: buildPreRenderedShell({
+        h1: q ? `Search Results for "${q}"` : 'Search Movies, TV Series & Cast on INVENIO',
+        lead: 'Search thousands of movies, television series, box-office collections, and actor filmographies across regional cinema catalogs and streaming mirrors.',
+      }),
     };
   }
 
-  if (first === 'movies') {
+  if (first === 'movies' && segments.length === 1) {
+    const title = 'Movies — Watch Trending & Popular Films | INVENIO';
+    const description =
+      'Explore trending movies, top-rated cinema, action blockbusters, anime films, and world cinema collections on INVENIO with multi-provider HLS playback.';
     return {
-      title: 'Movies — Watch Trending & Popular Films | INVENIO',
-      description:
-        'Explore trending movies, top-rated cinema, action blockbusters, and regional film collections on INVENIO with instant HLS discovery.',
+      title,
+      description,
       canonicalUrl: `${origin}/movies`,
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       ogImage,
       ogImageAlt: 'Movies on INVENIO',
+      bodyHtml: buildPreRenderedShell({
+        h1: 'Watch Trending & Top-Rated Movies on INVENIO',
+        lead: 'INVENIO indexes thousands of feature films across action, thriller, sci-fi, comedy, animation, documentary, and international world cinema with instant multi-provider HLS stream failover.',
+        sections: [
+          {
+            heading: 'What movie catalogs can you browse on INVENIO?',
+            body: 'Explore trending 2026 theatrical releases, timeless IMDb top-rated classics, regional movie collections filtered by country and language, and curated franchise marathons with custom watchlist folders.',
+          },
+          {
+            heading: 'How does movie playback and subtitle discovery work?',
+            body: 'Select any title to read full cast credits, watch official trailers, review IMDb and TMDB scores, and launch the sandboxed HTML5 HLS player with multi-language subtitles.',
+          },
+        ],
+      }),
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
         name: 'Movies on INVENIO',
         url: `${origin}/movies`,
-        description: 'Explore trending movies, top-rated cinema, and curated film collections on INVENIO.',
+        description,
         isPartOf: { '@id': `${origin}/#website` },
       },
     };
   }
 
-  if (first === 'tv' && segments.length === 1) {
+  if ((first === 'tv' || first === 'series') && segments.length === 1) {
+    const title = 'TV Series — Stream Trending Shows & Seasons | INVENIO';
+    const description =
+      'Browse trending TV series, binge-worthy dramas, anime episodes, and complete season guides on INVENIO across multiple streaming providers.';
     return {
-      title: 'TV Series — Stream Trending Shows & Seasons | INVENIO',
-      description:
-        'Browse trending TV series, binge-worthy dramas, anime, and full episode guides on INVENIO across multiple streaming providers.',
+      title,
+      description,
       canonicalUrl: `${origin}/tv`,
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       ogImage,
       ogImageAlt: 'TV Series on INVENIO',
+      bodyHtml: buildPreRenderedShell({
+        h1: 'Stream Trending TV Series & Full Seasons on INVENIO',
+        lead: 'Discover top television shows, ongoing dramas, sci-fi series, anime, and documentaries with complete season-by-season episode lists and cross-device continue watching progress.',
+        sections: [
+          {
+            heading: 'How does INVENIO organize TV seasons and episodes?',
+            body: 'Every TV series page lists all seasons, episode thumbnails, runtimes, air dates, watched progress badges, and direct HLS playback links synchronized across your mobile and desktop devices.',
+          },
+        ],
+      }),
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
         name: 'TV Series on INVENIO',
         url: `${origin}/tv`,
-        description: 'Browse trending TV series, episode guides, and curated shows on INVENIO.',
+        description,
         isPartOf: { '@id': `${origin}/#website` },
       },
     };
@@ -287,12 +441,16 @@ export async function resolveSeoForPath(
     const label = cat.charAt(0).toUpperCase() + cat.slice(1);
     return {
       title: `${label} — Stream & Discover | INVENIO`,
-      description: `Discover trending ${label.toLowerCase()} movies and TV shows curated on INVENIO.`,
+      description: `Discover trending ${label.toLowerCase()} movies and TV shows curated on INVENIO with custom watchlists and HLS streaming.`,
       canonicalUrl: `${origin}/browse/${encodeURIComponent(cat)}`,
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       ogImage,
       ogImageAlt: `${label} on INVENIO`,
+      bodyHtml: buildPreRenderedShell({
+        h1: `${label} Movies & TV Series on INVENIO`,
+        lead: `Browse curated ${label.toLowerCase()} titles, trailers, cast credits, and multi-provider HLS streams on INVENIO.`,
+      }),
     };
   }
 
@@ -306,6 +464,11 @@ export async function resolveSeoForPath(
       ogType: 'website',
       ogImage,
       ogImageAlt: doc.title,
+      bodyHtml: buildPreRenderedShell({
+        h1: doc.title,
+        lead: doc.description,
+        sections: [{ heading: 'Policy Overview', body: doc.summary }],
+      }),
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'WebPage',
@@ -327,7 +490,7 @@ export async function resolveSeoForPath(
     let id = '';
     if (isWatch || isDetails) {
       id = segments.length === 3 ? segments[1] : segments[2] || '';
-    } else if (segments.length >= 2) {
+    } else if (segments.length === 2 || segments.length >= 3) {
       id = segments.length === 2 ? segments[1] : segments[2] || '';
     }
 
@@ -339,13 +502,21 @@ export async function resolveSeoForPath(
         const yearStr = details.year ? ` (${details.year})` : '';
         const actionPrefix = isWatch ? 'Watch ' : '';
         const title = `${actionPrefix}${details.title}${yearStr} — Stream & Details | INVENIO`;
-        const description = truncateSeoDescription(
+        const fullOverview =
           details.overview ||
-            details.description ||
-            `Stream ${details.title}${yearStr}, explore cast, trailers, and reviews on INVENIO.`
-        );
+          details.description ||
+          `Stream ${details.title}${yearStr}, explore cast credits, official trailers, and user ratings on INVENIO.`;
+        const description = truncateSeoDescription(fullOverview);
         const image = details.backdrop || details.banner || details.poster || ogImage;
         const schemaType = mediaSeg === 'tv' ? 'TVSeries' : 'Movie';
+        const genreLine = Array.isArray(details.genres) && details.genres.length > 0 ? details.genres.join(', ') : '';
+        const castLine =
+          Array.isArray(details.castMembers) && details.castMembers.length > 0
+            ? details.castMembers
+                .slice(0, 8)
+                .map((c) => c.name)
+                .join(', ')
+            : '';
 
         return {
           title,
@@ -355,6 +526,14 @@ export async function resolveSeoForPath(
           ogType: mediaSeg === 'tv' ? 'video.tv_show' : 'video.movie',
           ogImage: image,
           ogImageAlt: `${details.title} on INVENIO`,
+          bodyHtml: buildPreRenderedShell({
+            h1: `${details.title}${yearStr}`,
+            lead: fullOverview,
+            sections: [
+              ...(genreLine ? [{ heading: 'Genres & Format', body: `${mediaSeg === 'tv' ? 'TV Series' : 'Feature Film'} · ${genreLine}` }] : []),
+              ...(castLine ? [{ heading: 'Featured Cast', body: castLine }] : []),
+            ],
+          }),
           jsonLd: {
             '@context': 'https://schema.org',
             '@type': schemaType,
@@ -392,16 +571,6 @@ export async function resolveSeoForPath(
           },
         };
       }
-
-      return {
-        title: `${mediaSeg === 'tv' ? 'TV Series' : 'Movie'} Details | INVENIO`,
-        description: DEFAULT_DESCRIPTION,
-        canonicalUrl,
-        robots: isWatch ? 'noindex, follow' : 'index, follow',
-        ogType: mediaSeg === 'tv' ? 'video.tv_show' : 'video.movie',
-        ogImage,
-        ogImageAlt: DEFAULT_TITLE,
-      };
     }
   }
 
@@ -414,9 +583,8 @@ export async function resolveSeoForPath(
     if (person && person.name) {
       const role = person.knownForDepartment ? `${person.knownForDepartment} — ` : '';
       const title = `${person.name} — ${role}Filmography & Bio | INVENIO`;
-      const description = truncateSeoDescription(
-        person.biography || `Explore movies, TV series, and credits starring ${person.name} on INVENIO.`
-      );
+      const bio = person.biography || `Explore movies, TV series, and credits featuring ${person.name} on INVENIO.`;
+      const description = truncateSeoDescription(bio);
       const image = person.profileUrl || ogImage;
       return {
         title,
@@ -426,6 +594,13 @@ export async function resolveSeoForPath(
         ogType: 'profile',
         ogImage: image,
         ogImageAlt: person.name,
+        bodyHtml: buildPreRenderedShell({
+          h1: person.name,
+          lead: bio,
+          sections: person.knownForDepartment
+            ? [{ heading: 'Department', body: `Known for ${person.knownForDepartment}` }]
+            : [],
+        }),
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'Person',
@@ -440,16 +615,20 @@ export async function resolveSeoForPath(
     }
   }
 
-  // Default: Home / Landing
+  // Unknown path -> true HTTP 404 (prevents Soft 404 index pollution)
   return {
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
+    title: 'Page Not Found — INVENIO',
+    description: 'The requested page could not be found on INVENIO. Browse movies, TV series, or return home.',
     canonicalUrl: `${origin}/`,
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+    robots: 'noindex, nofollow',
     ogType: 'website',
     ogImage,
     ogImageAlt: DEFAULT_TITLE,
-    jsonLd: buildHomeJsonLd(origin),
+    isNotFound: true,
+    bodyHtml: buildPreRenderedShell({
+      h1: '404 — Page Not Found',
+      lead: 'The page you requested does not exist on INVENIO. Explore trending movies, browse TV series, or return to the INVENIO homepage.',
+    }),
   };
 }
 
@@ -554,6 +733,13 @@ export function applySeoToHtml(html: string, meta: ResolvedSeoMeta): string {
       out,
       /<script\s+id=["']invenio-seo-jsonld["'][^>]*>[\s\S]*?<\/script>/i,
       `<script id="invenio-seo-jsonld" type="application/ld+json">${serialized}</script>`
+    );
+  }
+
+  if (meta.bodyHtml) {
+    out = out.replace(
+      /<!-- INVENIO_SSR_ROOT_START -->[\s\S]*?<!-- INVENIO_SSR_ROOT_END -->/,
+      `<!-- INVENIO_SSR_ROOT_START -->\n${meta.bodyHtml}\n      <!-- INVENIO_SSR_ROOT_END -->`
     );
   }
 

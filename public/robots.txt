@@ -7,6 +7,7 @@ Allow: /movie/
 Allow: /tv/
 Allow: /person/
 Allow: /legal/
+Allow: /llms.txt
 
 Disallow: /api/
 Disallow: /settings

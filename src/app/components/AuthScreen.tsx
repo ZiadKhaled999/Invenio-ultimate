@@ -662,7 +662,18 @@ function LandingView({
           <a href="/" aria-label="INVENIO Home" className="flex items-center space-x-2">
             <img src="/invenio-logo-CV1SI3oe.png" alt="INVENIO" width="128" height="32" className="h-7 sm:h-8 w-auto object-contain transition-transform duration-300" />
           </a>
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <nav aria-label="Primary Navigation" className="hidden sm:flex items-center gap-5 text-xs sm:text-sm font-semibold text-zinc-300">
+              <a href="/movies" onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
+                Movies
+              </a>
+              <a href="/tv" onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
+                TV Series
+              </a>
+              <a href="/search" onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
+                Search
+              </a>
+            </nav>
             <button onClick={onSignIn} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-[0_2px_12px_rgba(229,9,20,0.4)]">
               Sign In
             </button>
@@ -678,10 +689,10 @@ function LandingView({
           <div className="flex flex-col space-y-6 max-w-2xl mx-auto w-full">
             <div className="space-y-4">
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
-                Entertainment for every moment
+                Free Movies, TV Series &amp; World Cinema
               </h1>
-              <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto font-normal leading-relaxed">
-                No membership or payment required. Enter your email to start streaming.
+              <p className="text-base sm:text-lg text-zinc-200 max-w-2xl mx-auto font-normal leading-relaxed">
+                INVENIO is a free, ad-free media discovery hub and Progressive Web App for streaming trending movies, TV series, and anime with multi-provider HLS playback. No membership or payment required—enter your email to sync watchlists and Kids profiles.
               </p>
             </div>
 
@@ -746,7 +757,7 @@ function LandingView({
       {/* Trending Now Section (Exactly 10 items with desktop scroll buttons & outline numbers) */}
       <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Trending Now</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Trending Movies &amp; TV Series Now</h2>
           {/* Desktop scroll buttons */}
           <div className="hidden sm:flex items-center gap-2">
             <button
@@ -809,7 +820,7 @@ function LandingView({
 
       {/* More Reasons to Join Section */}
       <section className="max-w-7xl mx-auto w-full px-[32px] py-[40px] bg-black text-white font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] relative z-10">
-        <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-[28px] text-white m-0">More Reasons to Join</h2>
+        <h2 className="text-[24px] font-bold tracking-[-0.02em] mb-[28px] text-white m-0">What makes INVENIO different from traditional streaming apps?</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[16px]">
           <article className="relative overflow-hidden p-[28px] rounded-[26px] border border-[rgba(255,255,255,0.08)] bg-[#030303] md:col-span-2" style={{ backgroundImage: 'radial-gradient(80% 120% at 0% 0%,rgba(20,45,100,.35),transparent 60%), radial-gradient(60% 100% at 100% 50%,rgba(90,10,15,.28),transparent 65%)' }}>
             <div className="mb-[20px] flex items-center">
@@ -941,7 +952,7 @@ function LandingView({
               © 2026 INVENIO
             </p>
           </div>
-          <nav aria-label="Legal links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
+          <nav aria-label="Legal & Sitemap links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-zinc-400 shrink-0">
             <a href="/legal/privacy" onClick={(e) => { e.preventDefault(); onOpenLegal('privacy'); }} className="hover:text-white transition-colors cursor-pointer py-1">
               Privacy Policy
             </a>
@@ -953,6 +964,12 @@ function LandingView({
             </a>
             <a href="/legal/dmca" onClick={(e) => { e.preventDefault(); onOpenLegal('dmca'); }} className="hover:text-white transition-colors cursor-pointer py-1">
               DMCA
+            </a>
+            <a href="/sitemap.xml" className="hover:text-white transition-colors py-1">
+              Sitemap
+            </a>
+            <a href="/llms.txt" className="hover:text-white transition-colors py-1">
+              LLMs Guide
             </a>
           </nav>
         </div>

@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
         
         {/* Netflix Red INVENIO Logo */}
         <a 
-          href="#" 
+          href="/" 
           onClick={(e) => { e.preventDefault(); setActiveTab('home'); setSearchQuery(''); }}
           className="hover:scale-105 transition-transform block shrink-0"
         >

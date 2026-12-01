@@ -1,7 +1,7 @@
 export const CANONICAL_ORIGIN = 'https://invenio-ultimate.pages.dev';
-export const DEFAULT_TITLE = 'INVENIO — Free Movies, Series & Media Discovery';
+export const DEFAULT_TITLE = 'INVENIO — Free Movies, TV Series & Media Discovery';
 export const DEFAULT_DESCRIPTION =
-  'Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.';
+  'Stream trending movies, watch TV series, anime, and world cinema on INVENIO—a free, ad-free PWA media discovery hub with multi-provider HLS playback.';
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-cover.jpg`;
 
 export interface ClientSeoConfig {

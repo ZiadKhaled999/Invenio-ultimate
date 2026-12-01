@@ -1,0 +1,30 @@
+# INVENIO
+
+> INVENIO (https://invenio-ultimate.pages.dev/) is a free, ad-free media discovery hub and Progressive Web App (PWA) for exploring trending movies, TV series, anime, documentaries, world cinema, cast filmographies, and multi-provider HLS video streams without subscription fees.
+
+## Overview
+
+INVENIO aggregates public metadata from TMDB and external streaming indexes into a unified cinema interface with instant search, custom watchlists, folder organization, and multi-profile household synchronization. No video files are hosted or stored on INVENIO servers.
+
+## Key Features
+
+- **Free Movie & TV Series Discovery**: Browse trending releases, top-rated films, box office collections, ongoing television seasons, episode guides, and cast/crew biographies.
+- **Multi-Provider HLS Playback**: Built-in HLS video streaming player with automatic mirror failover, adaptive bitrate support, and multi-language subtitle tracks.
+- **Household Profiles & Kids Mode**: Create multiple profiles with custom avatars, optional PIN protection, and dedicated Kids Mode maturity filtering (G / PG / TV-Y / TV-G).
+- **Regional Cinema & Bilingual UI**: Filter movies and shows by country and language, with native English and Arabic (RTL) interface support.
+- **Offline-Ready PWA**: Install INVENIO directly on iOS, Android, macOS, and Windows for app-like playback, custom lists, and cloud-synced watch progress.
+
+## Primary Public URLs
+
+- [Home & Discovery Hub](https://invenio-ultimate.pages.dev/): Main landing page, trending movies and TV highlights, platform features, and FAQ.
+- [Movies Directory](https://invenio-ultimate.pages.dev/movies): Popular, trending, and top-rated feature films and cinema collections.
+- [TV Series Directory](https://invenio-ultimate.pages.dev/tv): Popular television shows, seasons, episode summaries, and series trailers.
+- [Privacy Policy](https://invenio-ultimate.pages.dev/legal/privacy): Data minimization practices and third-party boundary disclosures.
+- [Terms of Service](https://invenio-ultimate.pages.dev/legal/terms-of-service): Platform rules and automated metadata indexing scope.
+- [Terms and Conditions](https://invenio-ultimate.pages.dev/legal/terms-and-conditions): Eligibility, Kids Mode safety, and usage guidelines.
+- [DMCA Policy](https://invenio-ultimate.pages.dev/legal/dmca): Copyright compliance and non-hosting metadata index statement.
+
+## Machine-Readable Indexes
+
+- [XML Sitemap](https://invenio-ultimate.pages.dev/sitemap.xml)
+- [Robots Policy](https://invenio-ultimate.pages.dev/robots.txt)

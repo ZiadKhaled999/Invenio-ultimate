@@ -61,16 +61,23 @@ app.use((req, res, next) => {
   next();
 });
 
-// Register worker API & SEO routes (/api/*, /sitemap.xml, /robots.txt)
+// Register worker API & SEO routes (/api/*, /sitemap.xml, /robots.txt, /llms.txt)
 registerWorkerRoutes(app);
+
+// Apply baseline security headers across Express routes
+const { applySeoToHtml, buildSecurityHeadersMap, resolveSeoForPath } = await import('./src/worker/lib/seo-meta.js');
+app.use((req, res, next) => {
+  const sec = buildSecurityHeadersMap(req.headers.host);
+  for (const [k, v] of Object.entries(sec)) {
+    res.setHeader(k, v);
+  }
+  next();
+});
 
 // Vite middleware for development or Static serve for production
 if (process.env.NODE_ENV === 'production') {
   const fs = await import('fs');
-  const { applySeoToHtml, resolveSeoForPath } = await import('./src/worker/lib/seo-meta.js');
   app.use(express.static(path.join(__dirname, 'dist'), { index: false }));
-  // Express 4: '*' is the wildcard. Express 5: '/*splat'.
-  // Detect version by major and use the correct pattern.
   const expressMajor = Number((express as unknown as { version?: string }).version?.split('.')[0] || '4');
   const wildcard = expressMajor >= 5 ? '/*splat' : '*';
   app.get(wildcard, async (req: Request, res: Response) => {
@@ -80,21 +87,26 @@ if (process.env.NODE_ENV === 'production') {
       const reqUrl = new URL(req.originalUrl || '/', 'https://invenio-ultimate.pages.dev');
       const meta = await resolveSeoForPath(reqUrl.pathname, reqUrl.search, process.env.APP_URL);
       const html = applySeoToHtml(rawHtml, meta);
-      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
+      res
+        .status(meta.isNotFound ? 404 : 200)
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'X-Robots-Tag': meta.robots,
+          Link: `<${meta.canonicalUrl}>; rel="canonical"`,
+        })
+        .send(html);
     } catch {
       res.sendFile(path.join(__dirname, 'dist', 'index.html'));
     }
   });
 } else {
   const { createServer: createViteServer } = await import('vite');
-  const { applySeoToHtml, resolveSeoForPath } = await import('./src/worker/lib/seo-meta.js');
   const vite = await createViteServer({
     server: { middlewareMode: true },
     appType: 'custom',
   });
   app.use(vite.middlewares);
   const devHandler = async (req: Request, res: Response, next: (e?: unknown) => void) => {
-    // Only handle non-API GET/HEAD here; let /api/* fall through to 404 JSON if unmatched.
     if ((req.method !== 'GET' && req.method !== 'HEAD') || req.originalUrl.startsWith('/api/')) {
       next();
       return;
@@ -107,14 +119,19 @@ if (process.env.NODE_ENV === 'production') {
       const meta = await resolveSeoForPath(parsed.pathname, parsed.search, process.env.APP_URL);
       const seoHtml = applySeoToHtml(indexHtml, meta);
       const template = await vite.transformIndexHtml(url, seoHtml);
-      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(template);
+      res
+        .status(meta.isNotFound ? 404 : 200)
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'X-Robots-Tag': meta.robots,
+          Link: `<${meta.canonicalUrl}>; rel="canonical"`,
+        })
+        .send(template);
     } catch (e) {
       vite.ssrFixStacktrace(e as Error);
       next(e);
     }
   };
-  // No path = matches all (works on Express 4 and 5). Method/query guard above
-  // prevents API routes from being swallowed.
   app.use(devHandler);
 }
 

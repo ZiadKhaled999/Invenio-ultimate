@@ -26,6 +26,7 @@ export function buildRobotsTxt(origin?: string): string {
     'Allow: /tv/',
     'Allow: /person/',
     'Allow: /legal/',
+    'Allow: /llms.txt',
     '',
     'Disallow: /api/',
     'Disallow: /settings',
@@ -38,21 +39,56 @@ export function buildRobotsTxt(origin?: string): string {
   ].join('\n');
 }
 
+export function buildLlmsTxt(origin?: string): string {
+  const base = resolveCanonicalOrigin(origin);
+  return `# INVENIO
+
+> INVENIO (${base}/) is a free, ad-free media discovery hub and Progressive Web App (PWA) for exploring trending movies, TV series, anime, documentaries, world cinema, cast filmographies, and multi-provider HLS video streams without subscription fees.
+
+## Overview
+
+INVENIO aggregates public metadata from TMDB and external streaming indexes into a unified cinema interface with instant search, custom watchlists, folder organization, and multi-profile household synchronization. No video files are hosted or stored on INVENIO servers.
+
+## Key Features
+
+- **Free Movie & TV Series Discovery**: Browse trending releases, top-rated films, box office collections, ongoing television seasons, episode guides, and cast/crew biographies.
+- **Multi-Provider HLS Playback**: Built-in HLS video streaming player with automatic mirror failover, adaptive bitrate support, and multi-language subtitle tracks.
+- **Household Profiles & Kids Mode**: Create multiple profiles with custom avatars, optional PIN protection, and dedicated Kids Mode maturity filtering (G / PG / TV-Y / TV-G).
+- **Regional Cinema & Bilingual UI**: Filter movies and shows by country and language, with native English and Arabic (RTL) interface support.
+- **Offline-Ready PWA**: Install INVENIO directly on iOS, Android, macOS, and Windows for app-like playback, custom lists, and cloud-synced watch progress.
+
+## Primary Public URLs
+
+- [Home & Discovery Hub](${base}/): Main landing page, trending movies and TV highlights, platform features, and FAQ.
+- [Movies Directory](${base}/movies): Popular, trending, and top-rated feature films and cinema collections.
+- [TV Series Directory](${base}/tv): Popular television shows, seasons, episode summaries, and series trailers.
+- [Privacy Policy](${base}/legal/privacy): Data minimization practices and third-party boundary disclosures.
+- [Terms of Service](${base}/legal/terms-of-service): Platform rules and automated metadata indexing scope.
+- [Terms and Conditions](${base}/legal/terms-and-conditions): Eligibility, Kids Mode safety, and usage guidelines.
+- [DMCA Policy](${base}/legal/dmca): Copyright compliance and non-hosting metadata index statement.
+
+## Machine-Readable Indexes
+
+- [XML Sitemap](${base}/sitemap.xml)
+- [Robots Policy](${base}/robots.txt)
+`;
+}
+
 export async function buildSitemapXml(origin?: string): Promise<string> {
   const base = resolveCanonicalOrigin(origin);
   const today = new Date().toISOString().split('T')[0];
 
-  const staticEntries: Array<{ loc: string; changefreq: string; priority: string }> = [
-    { loc: `${base}/`, changefreq: 'daily', priority: '1.0' },
-    { loc: `${base}/movies`, changefreq: 'daily', priority: '0.9' },
-    { loc: `${base}/tv`, changefreq: 'daily', priority: '0.9' },
-    { loc: `${base}/legal/privacy`, changefreq: 'monthly', priority: '0.3' },
-    { loc: `${base}/legal/terms-of-service`, changefreq: 'monthly', priority: '0.3' },
-    { loc: `${base}/legal/terms-and-conditions`, changefreq: 'monthly', priority: '0.3' },
-    { loc: `${base}/legal/dmca`, changefreq: 'monthly', priority: '0.3' },
+  const staticEntries: Array<{ loc: string }> = [
+    { loc: `${base}/` },
+    { loc: `${base}/movies` },
+    { loc: `${base}/tv` },
+    { loc: `${base}/legal/privacy` },
+    { loc: `${base}/legal/terms-of-service` },
+    { loc: `${base}/legal/terms-and-conditions` },
+    { loc: `${base}/legal/dmca` },
   ];
 
-  const dynamicEntries: Array<{ loc: string; changefreq: string; priority: string }> = [];
+  const dynamicEntries: Array<{ loc: string }> = [];
   const seen = new Set<string>(staticEntries.map((e) => e.loc));
 
   try {
@@ -71,7 +107,7 @@ export async function buildSitemapXml(origin?: string): Promise<string> {
       const loc = `${base}/movie/${encodeURIComponent(item.id)}/details`;
       if (seen.has(loc)) continue;
       seen.add(loc);
-      dynamicEntries.push({ loc, changefreq: 'weekly', priority: '0.8' });
+      dynamicEntries.push({ loc });
     }
 
     for (const item of series.slice(0, 20)) {
@@ -79,7 +115,7 @@ export async function buildSitemapXml(origin?: string): Promise<string> {
       const loc = `${base}/tv/${encodeURIComponent(item.id)}/details`;
       if (seen.has(loc)) continue;
       seen.add(loc);
-      dynamicEntries.push({ loc, changefreq: 'weekly', priority: '0.8' });
+      dynamicEntries.push({ loc });
     }
   } catch {
     // Non-fatal: static routes still produce a valid sitemap.
@@ -89,7 +125,7 @@ export async function buildSitemapXml(origin?: string): Promise<string> {
   const urlNodes = allEntries
     .map(
       (entry) =>
-        `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
+        `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`
     )
     .join('\n');
 
@@ -99,6 +135,14 @@ export async function buildSitemapXml(origin?: string): Promise<string> {
 export function registerSeoRoutes(app: Express): void {
   app.get('/robots.txt', (_req: Request, res: Response) => {
     const body = buildRobotsTxt(process.env.APP_URL);
+    res.status(200);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(body);
+  });
+
+  app.get('/llms.txt', (_req: Request, res: Response) => {
+    const body = buildLlmsTxt(process.env.APP_URL);
     res.status(200);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');

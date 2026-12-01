@@ -41,6 +41,8 @@ export default defineConfig(({mode}) => {
           'pwa-maskable-512x512.png',
           'og-cover.jpg',
           'robots.txt',
+          'llms.txt',
+          'boot-watchdog.js',
           'offline.html',
         ],
         manifest: {

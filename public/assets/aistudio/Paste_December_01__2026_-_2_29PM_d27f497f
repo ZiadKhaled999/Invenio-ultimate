@@ -1,0 +1,1242 @@
+Türk SEM
+SEO
+Google Ads
+Solutions
+
+
+
+References
+Academy
+
+
+
+About
+
+
+
+Join
+Sign In
+Türksemveri · SEO Analysis Core
+
+invenio-ultimate.pages.dev Free SEO Checker
+Enter a URL: technical SEO, content, real Core Web Vitals (field + lab), structured data, security and AI readiness, all in one place.
+
+90 separate checks
+16 data sources
+Results in seconds
+invenio-ultimate.pages.dev
+✕ Remove
+To analyze a different site, press Remove first.
+
+🌐 invenio-ultimate.pages.dev
+🔍
+Google Search
+69
+/100
+Average
+
+Overall SEO score
+
+✓ Indexable
+This is how you look on Google
+
+
+invenio-ultimate.pages.dev
+invenio-ultimate.pages.dev
+INVENIO — Free Movies, Series & Media Discovery
+Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.
+
+The real Core Web Vitals data Google uses for ranking is below ↓
+
+✦
+AI Search · ChatGPT · Claude ·
+Perplexity
+25
+AI CANNOT see you
+
+AI visibility score · out of 100: 25
+
+✕
+Content is readable in the raw HTML
+Only 0% of the page's text is in the raw HTML. The rest arrives through JavaScript, which AI crawlers don't run, so they never see it.
+
+✓
+Open to AI search
+OAI-SearchBot, Claude-SearchBot and PerplexityBot can reach your site, so ChatGPT, Claude and Perplexity search can cite you.
+
+✕
+Answerable structure
+The clear answer block and question-shaped headings are weak, which makes it harder for AI to cite your content.
+
+✓
+Entity markup
+The structured data carries Organization. sameAs is missing; add your social profiles so AI can recognize your brand with more confidence.
+
+There's a good foundation here; closing the priority items below will make a difference.
+
+▲ 4 strengths
+▼ 2 critical
+4
+errors
+9
+warnings
+0
+notices
+Indexing
+
+91
+
+Technical
+
+100
+
+Content
+
+13
+
+Meta / Tags
+
+81
+
+Performance
+
+85
+
+Structured Data
+
+100
+
+Security
+
+56
+
+Links
+
+25
+
+AI Readiness
+
+0
+
+Mobile
+
+100
+
+International
+
+—
+
+Social
+
+100
+
+Media
+
+—
+
+Priority Insights most critical first
+Security
+Security header grade: F
+
+19% of the OWASP baseline is in place. Missing: content-security-policy, strict-transport-security, x-frame-options, permissions-policy. Adding Content-Security-Policy and HSTS in particular strengthens both your security and your trust signal.
+
+AI Readiness
+Content isn't in the raw HTML (it arrives via JS)
+
+Only 0% of the page's text is in the raw HTML. AI crawlers DO NOT run JavaScript, so this page looks almost empty to them. Server-side rendering or static content is essential.
+
+On-Page
+Thin content (2 words)
+
+Pages under 300 words usually don't cover their topic properly. Add original content that answers the questions your readers are asking.
+
+AI Readiness
+Low answerability
+
+A self-contained opening (a direct 40-60 word answer) and question-shaped headings improve your odds of being cited in AI Overviews and ChatGPT. Structure the content around clear answer blocks.
+
+Indexing
+Google can index this page
+
+No blocks from the robots meta tag, X-Robots-Tag or robots.txt, and the canonical is self-referencing. The page is eligible to appear in search results.
+
+On-Page
+Title length is ideal (~463px)
+
+Your title is 47 characters / ~463px, so it shows in full in the SERP. Good.
+
+Performance
+Server speed: A (100/100)
+
+Our own measurement (TTFB, compression, size). For real-user Core Web Vitals, fetch the CrUX/PSI layer.
+
+Structured Data
+Eligible for rich results: Organization, ImageObject, WebApplication, Offer
+
+Your JSON-LD schemas are of the types Google produces rich results for. Note: FAQPage no longer produces a rich result, though it still helps entity understanding.
+
+Structured Data
+sameAs is missing from your entity schema
+
+Your Organization schema is in place and declares a logo. What's missing is sameAs: list the URLs of your social profiles, and your Wikidata entry if you have one. Google and AI assistants use those links to confirm which accounts belong to your brand.
+
+AI Visibility ChatGPT, Claude, Perplexity and Google
+Can AI assistants use this page?
+Two things decide it: whether robots.txt lets the assistant's crawler in, and whether the content is in the raw HTML.
+
+ChatGPT search
+
+Sees an almost empty page
+
+oai-searchbot · chatgpt-user
+
+Claude
+
+Sees an almost empty page
+
+claude-searchbot · claude-user
+
+Perplexity
+
+Sees an almost empty page
+
+perplexitybot · perplexity-user
+
+Google AI Overviews
+
+Googlebot runs JavaScript, so it sees the full page
+
+googlebot
+
+What your robots.txt allows
+Training
+all allowed
+AI search
+all allowed
+User-triggered
+all allowed
+Search engine
+all allowed
+llms.txt: This site has no llms.txt file.
+
+See all 40 crawlers in What AI Sees
+→
+Core Web Vitals real field data (CrUX) + lab (Lighthouse)
+Field Data · CrUX (real Chrome users)
+
+There isn't enough field data for this URL (low traffic).
+
+Lab Data · Lighthouse (PageSpeed / web.dev)
+
+Perf
+
+70
+
+SEO
+
+100
+
+A11y
+
+95
+
+Best
+
+96
+
+LCP (lab)
+
+9.80 s
+
+CLS (lab)
+
+0.00
+
+TBT
+
+20 ms
+
+JS Render Test raw HTML ↔ browser DOM · screenshot
+JS Render Test · real browser
+
+Screenshot of the rendered page
+What the browser sees · loaded in 5.4 s
+Content is empty without JS
+The content is created almost entirely by JS (client-side rendering). AI crawlers reading the raw HTML see an empty page; SSR or prerendering is strongly recommended.
+
+Text in raw HTML
+0%
+Words (raw → rendered)
+2 → 344
+Internal links (raw → rendered)
+0 → 5
+Console errors
+0
+Failed requests
+0/133
+Meta robots: The robots directive is added by JS and may not apply on the first crawl (especially risky if it's noindex).
+H1 heading: The H1 only appears after JS.
+Text AI crawlers never see (342 words)
+
+Sign In Entertainment for every moment No membership or payment required. Enter your email to start streaming. Get Started Trending Now 1 Avengers: Doomsday 2026 2 Whalefall 20266.7 3 Street Fighter 20266.4 4 The Hunger Games: Sunrise on t…
+Cookies Before Consent set before the visitor agrees
+We opened the page in a real browser and accepted nothing. Everything below is set before a visitor touches the cookie banner.
+
+5
+
+cookies
+
+1
+
+third-party
+
+0
+
+analytics & ads
+
+3
+
+storage keys
+
+No analytics or advertising cookies are set before consent.
+
+__cf_bm
+Necessary
+Third-party
+< 1 day
+Cloudflare
+__clerk_db_jwt
+Unclassified
+First-party
+1 year
+__clerk_db_jwt__IEHmdmy
+Unclassified
+First-party
+1 year
+__client_uat
+Unclassified
+First-party
+1 year
+__client_uat__IEHmdmy
+Unclassified
+First-party
+1 year
+localStorage: __clerk_environment, invenio:country
+
+sessionStorage: invenio_feed_bucket_seed
+
+Build your cookie policy from these findings
+→
+Crawl Files robots.txt · sitemap · llms.txt
+robots.txt; compliance with Google's rules
+Checked against Google's official robots.txt specification: how status codes behave, the 500 KiB limit, the supported fields, longest-path matching (source: developers.google.com, 2026).
+
+fully compliant
+100/100
+
+A
+File & syntax
+
+✓
+File reachable at the root
+HTTP 200 · 0.3 KB.
+✓
+500 KiB size limit
+The file is within the size limit.
+✓
+Syntax validity
+Every line is well formed.
+✓
+BOM and encoding
+No BOM, plain UTF-8.
+Google's rules
+
+✓
+Googlebot access
+Googlebot can crawl the site.
+✓
+Directives Google ignores
+Only the supported fields are in use (user-agent, allow, disallow, sitemap).
+✓
+Sitemap declaration
+1 sitemap is declared, as an absolute URL.
+✓
+CSS and JS not blocked
+The CSS and JS needed for rendering are not blocked.
+Strategy
+
+i
+AI crawler access
+Every AI crawler can reach the site: your content can surface in AI search (ChatGPT, Claude, Perplexity), and it is also open to training use. That is a choice, and you make it from the matrix below.
+✓
+Rule hygiene
+The rule set is a reasonable size.
+Sitemap; compliance with Google's rules
+The sitemaps.org protocol and Google Search Central rules, checked criterion by criterion (source: the official documentation, 2026).
+
+7 URLs in 1 file declared in robots.txt.
+fully compliant
+100/100
+
+A
+Sitemap protocol (sitemaps.org)
+
+✓
+Sitemap reachable and valid XML
+1 of 1 file came through clean and validated.
+✓
+XML declaration and UTF-8 encoding
+Every file carries the XML declaration and UTF-8.
+✓
+Correct namespace (sitemaps.org/0.9)
+Every file declares the correct namespace.
+✓
+Entity escaping (&, <, > …)
+No unescaped special characters found.
+✓
+50,000 URL and 50 MB file limits
+Every file stays within the limits.
+✓
+URL format (absolute, 2,048 characters or fewer)
+Every URL is absolute and within the limit.
+✓
+No nested sitemap index
+The index structure is one level deep.
+✓
+Directory scope rule
+No scope violation, because the file sits at the root or robots.txt declares it.
+Google's rules
+
+✓
+Single domain
+Every URL belongs to the site's own domain.
+✓
+Trustworthy lastmod
+The lastmod values are valid and varied, which is the quality Google can actually use.
+i
+Use of changefreq and priority
+The file uses changefreq and priority. Google IGNORES both fields, so they do nothing except make the file bigger and can be removed.
+✓
+Served with the right content type
+The files are served with an XML content type.
+✓
+No conflict with robots.txt
+The URLs in the sitemap do not conflict with robots.txt.
+SEO health (sample inspection)
+
+✓
+Listed URLs reachable (sample)
+All 5 sampled URLs returned 200.
+✓
+No noindex conflict (sample)
+No sampled URL carries noindex.
+✓
+Canonical agreement (sample)
+Every sampled URL is its own canonical.
+✓
+URL hygiene (duplicate, insecure, parameters)
+No duplicate, insecure or parameterized URLs.
+Share Preview Open Graph and X card
+
+invenio-ultimate.pages.dev
+
+INVENIO — Free Movies, Series & Media Discovery
+
+Discover and stream trending movies, TV series, and world cinema on INVENIO—a fast, ad-free PWA media discovery hub with multi-provider HLS playback.
+
+This is how your link looks on Facebook, LinkedIn and WhatsApp.
+✓
+Your sharing tags are complete.
+X (Twitter) card: summary_large_image
+Content & Resources code-to-text ratio · keywords · resources
+Code & Text Ratio
+
+0%
+text / total
+Page size
+14.0 KB
+Text size
+0.0 KB
+4
+
+Scripts
+
+2
+
+CSS
+
+0
+
+Images
+
+DOM 54 nodes · 4 levels deep
+
+Keyword Density
+
+loading
+1·50%
+invenio
+1·50%
+2 words · 2 unique
+
+Technology & Infrastructure CDN/WAF · platform · analytics
+Infrastructure
+
+CDN / Proxy
+Cloudflare
+Firewall (WAF)
+Cloudflare WAF
+Server software
+cloudflare
+Platform & Technology
+
+CMS / Platform
+—
+Framework
+—
+Libraries
+—
+Analytics & Marketing Pixels
+
+No tracking or marketing pixel detected.
+
+Security Headers CSP · HSTS · cookie flags · SRI
+Security Headers
+
+C
+50 points
+9/12 tests passed
+72% of the sites tested scored below this grade.
+
+✕
+Content Security Policy (CSP)
+-25
+The policy is either missing or carries a value that loosens it, such as unsafe-inline. Move inline scripts into files and tighten the policy.
+
+✓
+Forced HTTPS (HSTS)
++5
+✕
+Framing protection
+-20
+Your page can be placed inside another site's frame. Add a frame-ancestors rule to your CSP.
+
+✓
+File type sniffing turned off
+✓
+Referrer policy
++5
+–
+Cookie flags
+(not applicable)
+✕
+Third-party file integrity (SRI)
+-5
+Scripts loaded from other hosts have no integrity hash. If the file changes at the source, your site will not notice.
+
+✓
+Cross-origin sharing (CORS)
+–
+Cross-origin protection (CORP)
+(not applicable)
+✓
+HTTPS redirect chain
+Code Modernity CSS/JS/HTML by year · Sitelab
+Code Modernity · Sitelab
+
+Full code report →
+A+
+85/100
+Modern
+CSS
+25.0/25
+JavaScript
+24.9/25
+HTML
+15.0/15
+Most recent trace: 2025 · 3 assets (your own code only)
+Domain & Server WHOIS · DNS · email security · IP
+Domain Information
+
+6 year old domain
+274 days left
+Registered
+2 Sept 2020
+Expires
+2 Sept 2027
+Registrar
+CloudFlare, Inc.
+This domain expires in under a year. That has no effect on rankings, but if it lapses, your site and email go dark at once. Turn on auto-renew or put a reminder on your calendar.
+
+Server & IP Location
+
+IP address
+172.66.47.111
+Country
+Canada (CA)
+City / Region
+Toronto / Ontario
+Provider
+Cloudflare, Inc.
+DNS Records
+
+A
+
+2
+
+AAAA
+
+2
+
+NS
+
+2
+
+MX
+
+0
+
+SPF none
+DMARC none
+DNSSEC none
+Resolved IP: 172.66.44.145, 172.66.47.111, 2606:4700:310c::ac42:2f6f, 2606:4700:310c::ac42:2c91
+
+NS: chris.ns.cloudflare.com, magdalena.ns.cloudflare.com
+
+Score History
+
+There isn't enough history for this URL yet. Every new analysis records that day's score; after a few crawls the trend appears here.
+
+Have your site checked regularly
+
+Once you sign up you can add your site to your panel. Our system re-crawls it at regular intervals, and you follow your score history and technical changes from there.
+
+Sign up free
+All checks problem categories first and expanded
+Content
+13/100
+4 to review
+⌄
+Issue
+H1 heading
+
+Defines the page's main topic.
+
+Issue
+Word count
+
+Warning
+Text-to-HTML ratio
+
+Warning
+Heading hierarchy
+
+Skipped levels break the structure.
+
+Info
+Contact details (NAP)
+
+Consistent phone, email and address is the basis of local trust.
+
+Info
+E-E-A-T signals
+
+Author, organization and contact details raise trust.
+
+Info
+Text browser dump
+
+The page rendered as a Lynx-style plain text document.
+
+Info
+Crawl view
+
+The text and structure a crawler extracts from the page.
+
+Info
+Map presence
+
+An embedded map supports physical presence and local trust.
+
+Info
+Title ↔ H1 consistency
+
+The two main topic signals are expected to agree.
+
+Info
+Content freshness
+
+Publication and update dates build trust.
+
+Info
+Policy pages
+
+Privacy, cookie and terms pages are a trust signal.
+
+Info
+Readability (Flesch)
+
+Info
+Keyword density
+
+Excessive repetition risks keyword stuffing.
+
+Info
+Heading outline
+
+Info
+Language of experience
+
+First-hand narration shows the experience side of E-E-A-T.
+
+Indexing
+91/100
+1 to review
+⌄
+Warning
+Soft 404 check
+
+Non-existent paths shouldn't return 200 - it pollutes the index.
+
+Info
+www redirect
+
+If www and non-www both resolve, that's duplicate content.
+
+Good
+Meta robots
+
+Good
+Sitemap
+
+Good
+robots.txt
+
+Good
+X-Robots-Tag
+
+Good
+Indexability
+
+Can Google put this page in its index?
+
+Good
+robots.txt validity
+
+Performance
+85/100
+1 to review
+⌄
+Warning
+Resource hints
+
+preload/preconnect/dns-prefetch speed up loading.
+
+Info
+Resource summary
+
+Number of JS, CSS and image files, and HTML size.
+
+Good
+Caching headers
+
+Good
+Compression
+
+Good
+Speed score
+
+Good
+Response time
+
+Good
+Render-blocking resources
+
+Synchronous scripts in the head delay the first paint.
+
+Good
+Timing breakdown (TTFB)
+
+Structured Data
+100/100
+⌄
+Info
+Microdata / RDFa
+
+Info
+Entity graph
+
+For AI answers and the Knowledge Graph.
+
+Info
+SERP rich preview data
+
+How stars, breadcrumbs, dates and prices appear in the SERP.
+
+Good
+JSON-LD blocks
+
+Good
+Rich result eligibility
+
+Which schemas earn a rich result in the SERP?
+
+Mobile
+100/100
+⌄
+Info
+AMP
+
+Good
+Viewport (mobile)
+
+International
+⌄
+Info
+hreflang
+
+See the detail in the Hreflang Checker →
+Good
+html lang
+
+Social
+100/100
+⌄
+Info
+Social profiles
+
+An active social presence feeds brand authority.
+
+Good
+Open Graph
+
+Good
+Twitter Card
+
+Security
+56/100
+2 to review
+⌄
+Issue
+Security header grade (OWASP)
+
+Warning
+HSTS
+
+Info
+Form security
+
+Submitting a form unencrypted means a browser warning and a data risk.
+
+Info
+Security headers
+
+Info
+Cookie flags
+
+Good
+HTTPS
+
+Good
+Server information leak
+
+Good
+TLS certificate
+
+Good
+Mixed content
+
+Links
+25/100
+3 to review
+⌄
+Warning
+Link hygiene
+
+Empty, javascript: and onclick links cause crawling and UX problems.
+
+Problem links (1)
+Warning
+Internal links
+
+Warning
+Link inventory
+
+Inventory of the internal and external links on the page.
+
+Info
+External links
+
+Dofollow/nofollow distribution and noopener safety.
+
+Info
+Anchor text quality
+
+AI Readiness
+0/100
+1 to review
+⌄
+Issue
+Raw content availability
+
+AI crawlers don't run JavaScript. Is the content in the raw HTML?
+
+Info
+llms.txt
+
+Info
+Answerability
+
+A self-contained opening plus structure increases AI citation.
+
+Good
+AI crawler access
+
+Which AI crawlers does robots.txt let in? OAI-SearchBot, Claude-SearchBot and PerplexityBot decide whether you appear in AI search.
+
+Meta / Tags
+81/100
+1 to review
+⌄
+Warning
+Meta description
+
+Affects your click-through rate in the SERP.
+
+Info
+Meta keywords
+
+Google doesn't use it; its presence is redundant.
+
+Info
+Canonical (HTTP header)
+
+Info
+Title pixel width
+
+Google truncates by pixels, not characters (~600px).
+
+Info
+Description pixel width
+
+Good
+Title tag
+
+The strongest on-page signal for clicks and relevance.
+
+Good
+Canonical tag
+
+Consolidates duplicate content signals.
+
+Good
+Author / publisher meta
+
+The content byline that carries E-E-A-T.
+
+Technical
+100/100
+⌄
+Info
+CDN / WAF
+
+Use of a proxy or firewall such as Cloudflare.
+
+Info
+Table usage
+
+Nested and layout tables are an accessibility and performance risk.
+
+Info
+Platform & technology
+
+CMS, e-commerce and framework fingerprint.
+
+Info
+Analytics & pixels
+
+GA/GTM/Meta/TikTok tracking plus consent handling.
+
+Info
+Cookie inventory
+
+Server-set cookie names plus third-party provider hosts (cookie policy detection).
+
+Good
+Character set (meta)
+
+Good
+Iframe usage
+
+Iframe content isn't always indexed.
+
+Good
+HTML5 doctype
+
+Good
+Favicon
+
+Google shows it beside your result in the SERP - brand recognition.
+
+Good
+DOM health
+
+A large, deep DOM and repeated ids affect crawling and speed.
+
+Good
+Redirect chain
+
+Good
+HTTP status code
+
+Good
+HTTP version (HTTP/2)
+
+Good
+Meta refresh
+
+Redirecting or refreshing via meta is bad for crawling and UX.
+
+Good
+URL structure
+
+Short, lowercase, hyphenated URLs are ideal for crawling and clicks.
+
+Good
+Charset (HTTP header)
+
+Good
+HTML structural health
+
+Uniqueness of html/head/body and script placement.
+
+Media
+⌄
+Info
+Image alt text
+
+Info
+External image sources
+
+Images from other origins are a speed and control risk.
+
+Info
+Image optimization
+
+Size, format and lazy loading affect CLS and speed.
+
+Analysed 01/12/2026, 15:27 · results are cached for 6 hours.
+
+What Is an SEO Analysis?
+An SEO analysis is a systematic audit of every signal that affects a page's visibility in search engines and, now, in AI answer engines: can the page be crawled properly, are the content and meta tags set up correctly, is the site fast, are the structured data and security layers in place? We have been running this audit at Türk SEM since 1999, and we've turned it into a public tool on the Türksemveri core: enter your address and 90 separate checks come together in a single report within seconds.
+
+What Does This Tool Check?
+Technical SEO and Indexing
+
+robots.txt, sitemap, indexability, redirect chains, HTTP version, canonical and www consistency: can Google crawl and index your page without trouble?
+
+Meta Tags and Content
+
+The length of your title and description and how they really look in Google, heading hierarchy, word count, image alt text and content structure.
+
+Core Web Vitals (Field + Lab)
+
+The real user data Google uses for ranking (CrUX) side by side with the PageSpeed lab measurement: where do your LCP, INP and CLS sit against the thresholds?
+
+Structured Data and Rich Results
+
+JSON-LD blocks, schema types, rich result eligibility and the entity graph: stars, FAQ boxes and Knowledge Graph signals.
+
+Security
+
+HTTPS, TLS certificate, HSTS, security headers (OWASP grade), cookie flags, mixed content and form security.
+
+Links and Site Structure
+
+Internal and external link distribution, anchor text quality, link hygiene and the page's linking health within the site as a whole.
+
+International and Multilingual
+
+html lang and hreflang audit: is your multilingual setup showing the right page in the right country? For the detail, the Hreflang Checker reads from this same crawl.
+
+AI Readiness (GEO)
+
+Content availability in the raw HTML, GPTBot / ClaudeBot / PerplexityBot permissions, llms.txt and answerable structure: can ChatGPT and similar engines see you?
+
+How to Do an SEO Audit, Step by Step
+Order matters. If Google can't reach a page, a better title won't save it. We look at every page in these six steps, and each one has its own section in the report above.
+
+1
+Start With Access
+
+Can Google crawl the page and add it to the index? A robots.txt block, a forgotten noindex, a canonical pointing somewhere else or a long redirect chain will cancel out everything else on the page.
+
+In the report: Indexing and Technical
+
+2
+Size Your Title Against the Search
+
+Google cuts titles off by pixels, not characters, at roughly 600 px on desktop. Lead with the keyword. Then make sure the H1 covers the same topic; when the two say different things, the page sends a weaker signal.
+
+In the report: Meta / Tags and Content
+
+3
+Judge Speed by Real Visitors
+
+A lab score is a single test run. For ranking, Google looks at what real visitors experience (CrUX data). The thresholds are 2.5 s for LCP, 200 ms for INP and 0.1 for CLS. If lab and field data disagree, go with the field.
+
+In the report: Core Web Vitals
+
+4
+Verify Your Structured Data and Identity
+
+Does every JSON-LD block parse, and does it fit the page type? Does your Organization schema list your social profiles under sameAs? Those links are how Google and AI assistants recognize your brand.
+
+In the report: Structured Data
+
+5
+Compare the Raw HTML With the Rendered Page
+
+Does your content only show up once JavaScript runs? The crawlers behind ChatGPT and Perplexity don't execute JavaScript, so anything missing from the raw HTML doesn't exist for them. Google sees it, just later.
+
+In the report: JS Render Test and AI Visibility
+
+6
+Prioritize, Fix, Re-Scan
+
+Fix whatever keeps you out of the index first, then whatever costs you clicks, and leave the fine-tuning for last. Re-scan after every release; Score History lists the checks that changed between two scans.
+
+In the report: Priority Insights and Score History
+
+How to Read Your SEO Score
+Scores run from 0 to 100. Anything 80 or above rates Good, 50 to 79 is Average, and below 50 is Poor. Each check comes back as good, warning or problem, and categories are weighted by importance, with indexing counting the most.
+
+Keep one thing in mind: a perfect score won't get you the top spot. It tells you the technical groundwork is clean. Rankings come down to how well your content answers the search, the links you earn and the competition you're up against.
+
+What a Free Check Can't Tell You
+This tool checks one page at a time. To crawl an entire site, use our Deep Crawl extension.
+
+No tool can tell you on its own why a competitor outranks you, which keyword is worth chasing or whether your content truly answers the search. That takes experience, and we've been doing this work since 1999. If you'd like us to look at your whole site, see our SEO services.
+
+Why It Goes This Deep
+
+It Looks Where Most Tools on the Market Never Do
+A single crawl puts your page through 90 separate analyzers, and the result is enriched by 16 distinct data sources. Everything below genuinely runs in this tool; none of it is a promise.
+
+One crawl, the whole platform
+
+Your site is crawled once; the result is written to a central snapshot, and every tool from the rank checker to the SSL inspector reads from that same record. No re-crawling in each tool.
+
+Field data and lab, side by side
+
+The real user data Google ranks with (CrUX) sits next to the PageSpeed lab measurement. Most tools show only one; when the two disagree, that disagreement is the actual diagnosis.
+
+AI visibility
+
+Is your content in the raw HTML, where do GPTBot and ClaudeBot permissions stand, is there an llms.txt, is the content answerable? Search is no longer only blue links.
+
+It also sees the page as a browser does
+
+Beyond the raw HTML, the page is rendered in a real browser: content that appears after JavaScript, cookies dropped before consent and storage keys all make it into the report.
+
+Security and infrastructure grade
+
+TLS certificate, HSTS, security headers, cookie flags, mixed content, plus your DNS records, SPF and DMARC, domain age and server location.
+
+The age of your code
+
+The features you use in CSS, JavaScript and HTML are dated against a baseline year and your site gets a modernity grade. Not a competitor comparison: the age of your own code.
+
+What Membership Opens Up
+
+You Stop Reading Reports and Start Reading Judgments
+The analysis here is public and singular: a snapshot of one page at one moment. Connect your site to the panel and the same core becomes a system that thinks about your site specifically.
+
+BrainEngine judgments
+
+Findings are not simply listed; the system crosses signals between areas and reaches a verdict: is the drop down to speed, to content, or to a Google update?
+
+TSMind commentary
+
+A language model reads the module's data and comments on that site specifically. The commentary is not regenerated while the data is unchanged; the sentence you read comes from your own numbers.
+
+Monthly memory
+
+Every crawl is written to the row for its own month. Two months are placed side by side so you see what genuinely changed: a line instead of a one-off snapshot.
+
+Search Console crossover
+
+Our own crawl merges with the data Google shows you: where does your click-through rate sit against the sector curve, and which keyword is waiting on the edge of page one?
+
+Deep crawl
+
+Not one page but the whole site: click depth, orphan pages, internal link distribution and a page-by-page list of problems.
+
+White-label report
+
+Take the two-month comparison as a PDF and present it to your own client under your own brand.
+
+Create a free account
+One Crawl, Every Tool
+The single crawl you run on this page feeds every tool on the platform: the result is stored centrally, and our analysis tools, the code modernity report and the Hreflang Checker all read from the same data, so you never re-crawl your site in each tool. The one exception is the live PageSpeed test: it's slow, so it runs in the background and adds itself to your report. You can read how visibility works in AI search on our AIO page.
+
+Frequently Asked Questions
+Is the SEO analysis tool free?
+How is the SEO score calculated?
+Where does the Core Web Vitals data come from?
+Is my analysis result stored?
+How often should I analyze my site?
+How do I do an SEO audit?
+Can I check a competitor's site?
+What's a good SEO score?
+Why does my score change from one scan to the next?
+Türk SEM
+A successful advertising agency serving Turkey's digital marketing sector.
+
++90 532 234 24 40
+Bilgi@turksem.com
+Weekdays: 10:00 - 18:00
+
+Book a meeting
+Services
+
+SEO
+SEO Agency
+Turkey SEO Agency
+Google Ads
+Web Design
+All Services
+Tools
+
+On Page SEO Checker
+Website Crawler
+Website Security Check
+BrainEngine
+SEO Tools
+Resources
+
+Blog
+Academy
+Chrome Extensions
+WordPress Plugins
+Mobile Apps
+Engineering
+Certification Programs
+Press Room
+Company
+
+About Us
+References
+Careers
+Our Partners
+Contact
+Read this page in another language:
+Türkçe
+English
+Deutsch
+Türk SEM is a Registered Trademark and All Rights Reserved. Our policies: Legal Notice, Privacy Policy, Cookie Policy, Terms of Use, Accessibility, Refunds and Returns
+
+Thanks for All Developments and Trainings, METU
+
+
+invenio-ultimate.pages.dev
