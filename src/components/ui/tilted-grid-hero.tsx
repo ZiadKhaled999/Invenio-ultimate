@@ -73,7 +73,7 @@ function measure(
   );
   const radius = width * arc(bend);
   if (!(h > 0) || !(radius > 0)) {
-    return { columns: 2, sweep: 0, unit: 0, limit: 0 };
+    return { columns: 2, sweep: 0, unit: 0, limit: 0, h: 0 };
   }
   const deg = (rad: number) => (rad * 180) / Math.PI;
   const unit = deg(h / radius);
@@ -88,6 +88,7 @@ function measure(
     sweep,
     unit: round(unit),
     limit: round(Math.min(sweep, limit)),
+    h,
   };
 }
 
@@ -198,7 +199,7 @@ export function TiltedGridHero({
   // Null until the observer has measured the hero. The band stays hidden
   // until then, so a first paint laid out for the wrong size never shows.
   const [layout, setLayout] = React.useState<
-    (ReturnType<typeof measure> & { bend: number }) | null
+    (ReturnType<typeof measure> & { bend: number; width: number }) | null
   >(null);
 
   // The image each tile shows, as a position in the run of images. It
@@ -222,12 +223,15 @@ export function TiltedGridHero({
       const next = {
         ...measure(width, height, tileHeight, aspectRatio, gap, bend),
         bend,
+        width,
       };
       setLayout((prev) =>
         prev?.columns === next.columns &&
         prev.sweep === next.sweep &&
         prev.unit === next.unit &&
-        prev.bend === next.bend
+        prev.bend === next.bend &&
+        prev.h === next.h &&
+        prev.width === next.width
           ? prev
           : next,
       );
@@ -244,33 +248,31 @@ export function TiltedGridHero({
     }
   }, [images]);
 
-  const { columns, sweep, unit, limit } =
-    layout ?? measure(1200, 560, tileHeight, aspectRatio, gap, requestedBend);
+  const fallback = measure(1200, 560, tileHeight, aspectRatio, gap, requestedBend);
+  const { columns, sweep, unit, h } = layout ?? fallback;
   const bend = layout ? layout.bend : requestedBend;
+  const width = layout ? layout.width : 1200;
 
-  // Every length is a multiple of the tile's height, which follows the
-  // hero's height until MAX_WIDTH caps it on narrow screens.
-  const u = (n: number) =>
-    `calc(${+n.toFixed(4)} * min(${tileHeight}cqh, ${+(
-      MAX_WIDTH / aspectRatio
-    ).toFixed(4)}cqw))`;
+  // Work in pixels from the measured hero rather than container-query units:
+  // cqw/cqh vary (or are unsupported) across browsers, which can break the
+  // row's spacing. Every length is a multiple of the tile height.
+  const u = (n: number) => `${+(n * h).toFixed(2)}px`;
 
-  const r = 100 * arc(bend);
-  const radius = `${+r.toFixed(3)}cqw`;
+  const radiusPx = arc(bend) * width;
+  const radius = `${+radiusPx.toFixed(2)}px`;
   // Out to the axis, round it, back in: a box sits on the cylinder at the
   // angle rotateY gives it.
   const turn = (deg: number) =>
     `translateZ(${radius}) rotateY(${+deg.toFixed(4)}deg) translateZ(-${radius})`;
 
-  // Beyond `limit` a tile is wholly off-screen, so it is hidden there. The
-  // loop's ends, where it wraps, fall inside that stretch, and so do tiles
-  // swinging round behind the camera.
-  const hide = +(((sweep - limit) / (2 * sweep || 1)) * 100).toFixed(4);
+  // Beyond `limit` a tile's body is off-screen, so the row is clipped by the
+  // band. No visibility windows: those are timing-dependent (negative
+  // delays, iteration boundaries) and could show a tile mid-wrap or hide one
+  // that is still in frame. The camera clamp guarantees every strip stays in
+  // front of the lens, so off-screen tiles simply clip.
   const css =
     `@keyframes ${orbit}{` +
-    `from{transform:${turn(-sweep)}}to{transform:${turn(sweep)}}` +
-    `0%,${hide}%,${100 - hide}%,100%{visibility:hidden}` +
-    `${hide + 0.001}%,${100 - hide - 0.001}%{visibility:visible}}` +
+    `from{transform:${turn(-sweep)}}to{transform:${turn(sweep)}}}` +
     // Pausing rather than removing the motion keeps the band whole: every
     // tile is already placed by its negative delay, so it freezes as a
     // finished still.
@@ -287,7 +289,7 @@ export function TiltedGridHero({
       ref={ref}
       className={cn('relative overflow-hidden', className)}
       {...props}
-      style={{ containerType: 'size', ...props.style }}
+      style={props.style}
     >
       <style>{css}</style>
 
@@ -298,7 +300,7 @@ export function TiltedGridHero({
           opacity: layout ? 1 : 0,
           // A shared vanishing point on the row's centre line, so the ends
           // grow evenly above and below it as they come toward the viewer.
-          perspective: `${+(r * CAMERA).toFixed(3)}cqw`,
+          perspective: `${+(radiusPx * CAMERA).toFixed(2)}px`,
           perspectiveOrigin: `50% ${axis}%`,
           maskImage: mask,
           WebkitMaskImage: mask,

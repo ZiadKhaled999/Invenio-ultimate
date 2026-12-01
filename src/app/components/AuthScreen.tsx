@@ -1,6 +1,7 @@
 import React, { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode, useCallback, useMemo } from 'react';
 import { useClerk, useUser } from '@clerk/react';
 import { PosterWall } from './PosterWall.js';
+import AnimatedText from '../../components/ui/animated-text.js';
 import { useSignIn, useSignUp } from '@clerk/react/legacy';
 import { AUTH_NOT_CONFIGURED_MESSAGE, isClerkEnabled } from '../lib/clerk.js';
 import { motion, AnimatePresence } from 'motion/react';
@@ -711,19 +712,32 @@ function LandingView({
 
       <main className="flex-1 w-full">
       {/* Hero Section with Poster Wall & Full Hero Scrim Coverage */}
-      <section aria-label="Hero" className="w-full min-h-[620px] sm:min-h-[720px] md:min-h-[840px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
+      <section aria-label="Hero" className="w-full min-h-[620px] sm:min-h-[720px] md:min-h-[840px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
         <PosterWall seed={trendingItems} />
-        <div className="relative z-20 flex w-full flex-1 flex-col items-center justify-between gap-8 max-w-7xl mx-auto px-4 pt-4 pb-10 sm:pt-8 sm:pb-14">
-          <h1 className="max-w-2xl text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight">
-            Entertainment for every moment
-          </h1>
+        <div className="relative z-20 flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-14 sm:py-20">
+          <div className="flex w-full max-w-2xl flex-col items-center gap-5 sm:gap-6">
+            <h1 className="max-w-2xl">
+              <AnimatedText
+                as="span"
+                text="Entertainment for every moment"
+                className="block text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-tight"
+                animationType="letters"
+                staggerDelay={0.025}
+                duration={0.6}
+              />
+            </h1>
 
-          <div className="flex w-full max-w-xl flex-col items-center gap-4 sm:gap-5">
-            <p className="text-base sm:text-lg text-zinc-300 max-w-xl mx-auto font-normal leading-relaxed">
-              No membership or payment required. Enter your email to start streaming.
-            </p>
+            <AnimatedText
+              as="p"
+              text="No membership or payment required. Enter your email to start streaming."
+              className="block max-w-xl text-base sm:text-lg text-zinc-300 font-normal leading-relaxed"
+              animationType="words"
+              delay={0.35}
+              staggerDelay={0.035}
+              duration={0.5}
+            />
 
-            <form onSubmit={submit} className="flex flex-col sm:flex-row gap-3 max-w-xl mx-auto w-full">
+            <form onSubmit={submit} className="flex flex-col sm:flex-row gap-3 pt-1 max-w-xl mx-auto w-full">
               <div className="flex-1 space-y-1 text-left">
                 <input
                   type="email"

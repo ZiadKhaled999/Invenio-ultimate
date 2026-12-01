@@ -54,14 +54,16 @@ function artFor(item: MediaItem): string {
 function buildImages(items: MediaItem[], seedStr: string): TiltedGridImage[] {
   const ids = new Set<string>();
   const keys = new Set<string>();
+  const srcs = new Set<string>();
   const out: TiltedGridImage[] = [];
 
   for (const item of seededShuffle(items, seedStr)) {
     const src = artFor(item);
-    if (!src || ids.has(item.id)) continue;
+    if (!src || ids.has(item.id) || srcs.has(src)) continue;
     const key = titleKey(item.title);
     if (key && keys.has(key)) continue;
     ids.add(item.id);
+    srcs.add(src);
     if (key) keys.add(key);
     out.push({ src, alt: item.title });
     if (out.length >= MAX_TILES) break;
