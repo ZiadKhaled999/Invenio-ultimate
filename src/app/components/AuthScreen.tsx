@@ -622,19 +622,45 @@ function LandingView({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 
+  const [isCompact, setIsCompact] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const lastScrollYRef = useRef(0);
+
   useEffect(() => {
+    const scrollContainer = headerRef.current?.closest('.overflow-y-auto') as HTMLElement | null;
+
+    const getScrollTop = () => {
+      const elTop = scrollContainer ? scrollContainer.scrollTop : 0;
+      const winTop = window.scrollY || document.documentElement.scrollTop || 0;
+      return Math.max(elTop, winTop);
+    };
+
     const handleScroll = () => {
-      const header = document.querySelector('header');
-      if (header) {
-        if (window.scrollY > 50) {
-          header.classList.add('header-scrolled');
-        } else {
-          header.classList.remove('header-scrolled');
-        }
+      const currentY = getScrollTop();
+      const lastY = lastScrollYRef.current;
+
+      if (currentY <= 40) {
+        setIsCompact(false);
+        lastScrollYRef.current = currentY;
+        return;
+      }
+
+      const delta = currentY - lastY;
+      if (delta > 6) {
+        setIsCompact(true);
+        lastScrollYRef.current = currentY;
+      } else if (delta < -6) {
+        setIsCompact(false);
+        lastScrollYRef.current = currentY;
       }
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+
+    scrollContainer?.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    return () => {
+      scrollContainer?.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+    };
   }, []);
   const [trendingItems, setTrendingItems] = useState<MediaItem[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -678,7 +704,7 @@ function LandingView({
   };
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="min-h-full flex flex-col bg-[#000000] text-white relative pb-28 sm:pb-8 overflow-x-hidden" style={{ position: 'relative', overflow: 'hidden', isolation: 'isolate' }}>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="min-h-full flex flex-col bg-[#000000] text-white relative pb-28 sm:pb-8 overflow-x-clip" style={{ position: 'relative', overflowX: 'clip', isolation: 'isolate' }}>
       
 
 
@@ -686,33 +712,86 @@ function LandingView({
       {/* Old background removed, now handled by PosterWall */}
 
       {/* Header */}
-      <header className="w-full sticky top-0 z-50 transition-all duration-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between transition-all duration-300">
-          <a href="/" aria-label="INVENIO Home" className="flex items-center space-x-2">
-            <img src="/invenio-logo-CV1SI3oe.png" alt="INVENIO" width="128" height="32" className="h-7 sm:h-8 w-auto object-contain transition-transform duration-300" />
+      <header ref={headerRef} className="fixed top-4 left-0 right-0 z-50 flex items-center justify-center pointer-events-none">
+        <div
+          className={`pointer-events-auto relative flex items-center overflow-hidden rounded-full backdrop-blur-2xl backdrop-saturate-200 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isCompact
+              ? 'w-[152px] sm:w-[172px] h-11 sm:h-12 px-4 sm:px-5 bg-white/[0.06] border border-white/25 shadow-[0_12px_36px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.3)]'
+              : 'w-[90%] h-14 sm:h-[62px] px-5 sm:px-8 bg-white/[0.08] border border-white/20 shadow-[0_14px_44px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.25)]'
+          }`}
+        >
+          {/* Left spacer: grows to center logo when compact */}
+          <div
+            aria-hidden="true"
+            className={`basis-0 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCompact ? 'grow' : 'grow-0'
+            }`}
+          />
+
+          <a
+            href="/"
+            aria-label="INVENIO Home"
+            onClick={(e) => {
+              e.preventDefault();
+              const scrollContainer = headerRef.current?.closest('.overflow-y-auto') as HTMLElement | null;
+              scrollContainer?.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105"
+          >
+            <img
+              src="/invenio-logo-CV1SI3oe.png"
+              alt="INVENIO"
+              width="128"
+              height="32"
+              className={`w-auto object-contain transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isCompact ? 'h-5 sm:h-6' : 'h-7 sm:h-8'
+              }`}
+            />
           </a>
-          <div className="flex items-center gap-4 sm:gap-6">
-            <nav aria-label="Primary Navigation" className="hidden sm:flex items-center gap-5 text-xs sm:text-sm font-semibold text-zinc-300">
-              <a href="/movies" onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
-                Movies
-              </a>
-              <a href="/tv" onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
-                TV Series
-              </a>
-              <a href="/search" onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
-                Search
-              </a>
-            </nav>
-            <button onClick={onSignIn} className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-[0_2px_12px_rgba(229,9,20,0.4)]">
-              Sign In
-            </button>
+
+          {/* Right spacer: balances left spacer when compact, pushes controls right when expanded */}
+          <div
+            aria-hidden="true"
+            className="grow basis-0 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          />
+
+          <div
+            aria-hidden={isCompact}
+            className={`flex items-center overflow-hidden transition-all ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCompact
+                ? 'max-w-0 opacity-0 scale-90 blur-[4px] pointer-events-none duration-300'
+                : 'max-w-[460px] opacity-100 scale-100 blur-0 pointer-events-auto duration-500 delay-75'
+            }`}
+          >
+            <div className="flex items-center gap-4 sm:gap-6 shrink-0 whitespace-nowrap pl-2">
+              <nav aria-label="Primary Navigation" className="hidden sm:flex items-center gap-5 text-xs sm:text-sm font-semibold text-zinc-200/90">
+                <a href="/movies" tabIndex={isCompact ? -1 : undefined} onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
+                  Movies
+                </a>
+                <a href="/tv" tabIndex={isCompact ? -1 : undefined} onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
+                  TV Series
+                </a>
+                <a href="/search" tabIndex={isCompact ? -1 : undefined} onClick={(e) => { e.preventDefault(); onGetStarted(email || ''); }} className="hover:text-white transition-colors">
+                  Search
+                </a>
+              </nav>
+              <button
+                type="button"
+                tabIndex={isCompact ? -1 : undefined}
+                onClick={onSignIn}
+                className="px-5 py-2 bg-[#E50914] hover:bg-[#C11119] text-white text-xs font-bold rounded-full transition-colors cursor-pointer shadow-[0_2px_14px_rgba(229,9,20,0.45)]"
+              >
+                Sign In
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
       <main className="flex-1 w-full">
       {/* Hero Section with Poster Wall & Full Hero Scrim Coverage */}
-      <section aria-label="Hero" className="w-full min-h-[620px] sm:min-h-[720px] md:min-h-[840px] -mt-16 sm:-mt-20 pt-16 sm:pt-20 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
+      <section aria-label="Hero" className="w-full min-h-[620px] sm:min-h-[720px] md:min-h-[840px] pt-20 sm:pt-24 flex flex-col justify-center items-center relative z-10 text-center overflow-hidden" style={{ position: 'relative' }}>
         <PosterWall seed={trendingItems} />
         <div className="relative z-20 flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-14 sm:py-20">
           <div className="flex w-full max-w-2xl flex-col items-center gap-5 sm:gap-6">
