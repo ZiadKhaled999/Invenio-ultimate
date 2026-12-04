@@ -164,7 +164,9 @@ export function useSearch(
       selectedGenre === 'all' || 
       selectedGenre === 'series' || 
       selectedGenre === 'movie' || 
+      selectedGenre === 'anime' ||
       selectedGenre === 'kdrama' ||
+      selectedGenre.startsWith('anime-') ||
       selectedGenre.startsWith('genre-')
     ) {
       setItems(baseItems);

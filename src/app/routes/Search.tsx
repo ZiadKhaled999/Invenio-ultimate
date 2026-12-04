@@ -21,6 +21,11 @@ interface SearchRouteProps {
   query: string;
   items: MediaItem[];
   loading: boolean;
+  loadingMore?: boolean;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  contentType?: 'all' | 'movie' | 'series' | 'anime';
+  onContentTypeChange?: (type: 'all' | 'movie' | 'series' | 'anime') => void;
   onPlay: (item: MediaItem) => void;
   onOpenDetails: (item: MediaItem) => void;
   onToggleWatchlist: (item: MediaItem) => void;
@@ -34,6 +39,11 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   query,
   items,
   loading,
+  loadingMore = false,
+  hasMore = false,
+  onLoadMore,
+  contentType: controlledContentType,
+  onContentTypeChange,
   onPlay,
   onOpenDetails,
   onToggleWatchlist,
@@ -43,11 +53,27 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const [contentType, setContentType] = useState<'all' | 'movie' | 'series' | 'anime'>('all');
+  const [localContentType, setLocalContentType] = useState<'all' | 'movie' | 'series' | 'anime'>('all');
+  const contentType = controlledContentType ?? localContentType;
+  const setContentType = (next: 'all' | 'movie' | 'series' | 'anime') => {
+    setLocalContentType(next);
+    onContentTypeChange?.(next);
+  };
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [releaseDecade, setReleaseDecade] = useState<string>('all');
   const [ratingFilter, setRatingFilter] = useState<'all' | 'family' | 'mature'>('all');
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    if (!onLoadMore || !query.trim() || loading || loadingMore || !hasMore) return;
+    const onScroll = () => {
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 400) {
+        onLoadMore();
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [onLoadMore, query, loading, loadingMore, hasMore]);
 
   const genreOptions = useMemo(() => {
     if (audience === 'kids') {
@@ -435,6 +461,11 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                     />
                   ))}
                 </div>
+                {loadingMore && (
+                  <div className="flex flex-col items-center justify-center py-6 gap-2">
+                    <LoaderOne size="sm" />
+                  </div>
+                )}
               </div>
             )}
           </div>

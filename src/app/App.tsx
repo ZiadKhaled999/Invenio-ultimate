@@ -85,6 +85,7 @@ export function App() {
   const [liveRouteParams, setLiveRouteParams] = useState<{ category?: string; league?: string }>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [searchContentType, setSearchContentType] = useState<'all' | 'movie' | 'series' | 'anime'>('all');
 
   // Fallback safety timeout so app NEVER hangs indefinitely if Clerk loading is delayed/unreachable
   useEffect(() => {
@@ -286,9 +287,11 @@ export function App() {
   const contentCountryISO = getContentCountryISO(settings);
   const contentLanguages = useMemo(() => [contentLanguageISO], [contentLanguageISO]);
 
+  const effectiveSearchCategory = isSearchOpen ? searchContentType : selectedCategory;
+
   const { items, loading, loadingMore, hasMore, loadMore } = useSearch(
     searchQuery,
-    selectedCategory,
+    effectiveSearchCategory,
     audience,
     contentLanguages,
     contentCountryISO
@@ -1309,6 +1312,11 @@ export function App() {
             query={searchQuery}
             items={items}
             loading={loading}
+            loadingMore={loadingMore}
+            hasMore={hasMore}
+            onLoadMore={loadMore}
+            contentType={searchContentType}
+            onContentTypeChange={setSearchContentType}
             onPlay={handlePlayMedia}
             onOpenDetails={handleOpenDetails}
             onToggleWatchlist={toggleWatchlist}

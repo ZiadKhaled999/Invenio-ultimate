@@ -618,6 +618,159 @@ export class AniListProvider implements MediaProvider {
     };
   }
 
+  private static readonly ANIME_GENRE_MAP: Record<string, string> = {
+    'anime-action': 'Action',
+    'anime-fantasy': 'Fantasy',
+    'anime-sci-fi': 'Sci-Fi',
+    'anime-comedy': 'Comedy',
+    'anime-drama': 'Drama',
+    'anime-romance': 'Romance',
+    'anime-mystery': 'Mystery',
+  };
+
+  private static readonly DEFAULT_SEARCH_FORMATS = ['TV', 'TV_SHORT', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'];
+
+  private async searchKitsuSupplement(
+    query: string,
+    page: number,
+    formatFilter?: string[]
+  ): Promise<{ aniIds: number[]; malIds: number[]; fallbackItems: AniListSearchMatch[] }> {
+    const offset = Math.max(0, (page - 1) * 20);
+    const cacheKey = `kitsu:search:${query.toLowerCase()}:${page}:${(formatFilter || []).join(',')}`;
+    const cached = getUpCache<{ aniIds: number[]; malIds: number[]; fallbackItems: AniListSearchMatch[] }>(cacheKey);
+    if (cached) return cached;
+
+    try {
+      const url = `${KITSU_BASE}/anime?filter[text]=${encodeURIComponent(query)}&include=mappings&page[limit]=20&page[offset]=${offset}`;
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(4000),
+        headers: { Accept: 'application/vnd.api+json' },
+      });
+      if (!res.ok) return { aniIds: [], malIds: [], fallbackItems: [] };
+
+      const json = (await res.json()) as {
+        data?: Array<{
+          id: string;
+          attributes?: {
+            canonicalTitle?: string | null;
+            titles?: Record<string, string | null> | null;
+            abbreviatedTitles?: string[] | null;
+            synopsis?: string | null;
+            startDate?: string | null;
+            averageRating?: string | null;
+            subtype?: string | null;
+            nsfw?: boolean | null;
+            posterImage?: { large?: string | null; original?: string | null; medium?: string | null } | null;
+            coverImage?: { large?: string | null; original?: string | null } | null;
+            episodeCount?: number | null;
+            youtubeVideoId?: string | null;
+          };
+          relationships?: {
+            mappings?: { data?: Array<{ id: string; type: string }> };
+          };
+        }>;
+        included?: Array<{
+          id: string;
+          type: string;
+          attributes?: { externalSite?: string | null; externalId?: string | null };
+        }>;
+      };
+
+      const mappingsById = new Map<string, { site: string; extId: string }>();
+      for (const inc of json.included || []) {
+        if (inc.type === 'mappings' && inc.attributes?.externalSite && inc.attributes?.externalId) {
+          mappingsById.set(inc.id, {
+            site: inc.attributes.externalSite.toLowerCase(),
+            extId: String(inc.attributes.externalId).trim(),
+          });
+        }
+      }
+
+      const aniIds: number[] = [];
+      const malIds: number[] = [];
+      const fallbackItems: AniListSearchMatch[] = [];
+      const wantMoviesOnly = Boolean(formatFilter && formatFilter.length === 1 && formatFilter[0] === 'MOVIE');
+      const wantSeriesOnly = Boolean(formatFilter && !formatFilter.includes('MOVIE'));
+
+      for (const entry of json.data || []) {
+        const attr = entry.attributes;
+        if (!attr || attr.nsfw) continue;
+        const subtype = String(attr.subtype || '').toUpperCase();
+        if (subtype === 'MUSIC') continue;
+        const isMovie = subtype === 'MOVIE';
+        if (wantMoviesOnly && !isMovie) continue;
+        if (wantSeriesOnly && isMovie) continue;
+
+        let aniId: number | undefined;
+        let malId: number | undefined;
+        for (const ref of entry.relationships?.mappings?.data || []) {
+          const mapped = mappingsById.get(ref.id);
+          if (!mapped || !/^\d+$/.test(mapped.extId)) continue;
+          const num = parseInt(mapped.extId, 10);
+          if (num <= 0) continue;
+          if (mapped.site.startsWith('anilist')) aniId = num;
+          else if (mapped.site.startsWith('myanimelist')) malId = num;
+        }
+
+        if (aniId) aniIds.push(aniId);
+        if (malId) malIds.push(malId);
+
+        // Prepare a MAL-backed fallback item in case AniList batch doesn't return it
+        if (!aniId && malId) {
+          const title = (attr.titles?.en || attr.canonicalTitle || attr.titles?.en_jp || 'Untitled Anime').trim();
+          const poster =
+            safeHttpsUrl(attr.posterImage?.large) ||
+            safeHttpsUrl(attr.posterImage?.original) ||
+            safeHttpsUrl(attr.posterImage?.medium);
+          const banner =
+            safeHttpsUrl(attr.coverImage?.original) ||
+            safeHttpsUrl(attr.coverImage?.large) ||
+            poster;
+          const yearMatch = typeof attr.startDate === 'string' ? attr.startDate.match(/^(\d{4})/) : null;
+          const ratingNum = attr.averageRating ? parseFloat(attr.averageRating) : NaN;
+          const matchTitles = [
+            attr.canonicalTitle,
+            attr.titles?.en,
+            attr.titles?.en_jp,
+            attr.titles?.ja_jp,
+            ...(Array.isArray(attr.abbreviatedTitles) ? attr.abbreviatedTitles : []),
+          ].filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
+
+          fallbackItems.push({
+            id: `mal-${malId}`,
+            provider: 'anilist',
+            title,
+            poster,
+            banner,
+            backdrop: safeHttpsUrl(attr.coverImage?.original) || safeHttpsUrl(attr.coverImage?.large),
+            overview: cleanAnimeText(attr.synopsis),
+            year: yearMatch ? parseInt(yearMatch[1], 10) : undefined,
+            releaseDate: typeof attr.startDate === 'string' ? attr.startDate : undefined,
+            type: isMovie ? 'movie' : 'series',
+            rating: !isNaN(ratingNum) && ratingNum > 0 ? Math.round((ratingNum / 10) * 10) / 10 : undefined,
+            genre: ['Animation'],
+            genreIds: [16],
+            adult: false,
+            originalLanguage: 'ja',
+            originCountry: 'JP',
+            isAnime: true,
+            episodesCount: typeof attr.episodeCount === 'number' && attr.episodeCount > 0 ? attr.episodeCount : undefined,
+            trailerKey: attr.youtubeVideoId || undefined,
+            trailerUrl: attr.youtubeVideoId ? `https://www.youtube.com/watch?v=${attr.youtubeVideoId}` : undefined,
+            _matchTitles: matchTitles,
+            _popularity: 0,
+          });
+        }
+      }
+
+      const out = { aniIds, malIds, fallbackItems };
+      setUpCache(cacheKey, out, 5 * 60 * 1000);
+      return out;
+    } catch {
+      return { aniIds: [], malIds: [], fallbackItems: [] };
+    }
+  }
+
   async search(
     query: string,
     page = 1,
@@ -638,10 +791,15 @@ export class AniListProvider implements MediaProvider {
           ? ['TV', 'TV_SHORT', 'ONA', 'OVA', 'SPECIAL']
           : undefined;
 
+    const genreName = AniListProvider.ANIME_GENRE_MAP[cleanType];
+    const cacheKey = `ani:search:${q.toLowerCase()}:${page}:${cleanType}:${audience}`;
+    const cached = getUpCache<AniListSearchMatch[]>(cacheKey);
+    if (cached) return cached;
+
     const searchQuery = `
-      query ($search: String, $page: Int, $perPage: Int, $formats: [MediaFormat], $sort: [MediaSort]) {
+      query ($search: String, $page: Int, $perPage: Int, $formats: [MediaFormat], $sort: [MediaSort], $statusIn: [MediaStatus], $genres: [String]) {
         Page(page: $page, perPage: $perPage) {
-          media(search: $search, type: ANIME, isAdult: false, format_in: $formats, sort: $sort) {
+          media(search: $search, type: ANIME, isAdult: false, format_in: $formats, sort: $sort, status_in: $statusIn, genre_in: $genres) {
             id
             idMal
             title { english romaji native }
@@ -665,23 +823,116 @@ export class AniListProvider implements MediaProvider {
       }
     `;
 
+    let sort: string[] = q ? ['SEARCH_MATCH', 'POPULARITY_DESC'] : ['TRENDING_DESC', 'POPULARITY_DESC'];
+    let statusIn: string[] | undefined;
+    if (!q) {
+      if (cleanType === 'anime-upcoming') {
+        statusIn = ['NOT_YET_RELEASED'];
+        sort = ['POPULARITY_DESC', 'TRENDING_DESC'];
+      } else if (cleanType === 'anime-most-liked') {
+        sort = ['SCORE_DESC', 'POPULARITY_DESC'];
+      } else if (cleanType === 'anime-top10') {
+        sort = ['POPULARITY_DESC'];
+      }
+    }
+
     const variables: Record<string, unknown> = {
       page: Math.max(1, page),
-      perPage: 20,
-      sort: q ? ['SEARCH_MATCH', 'POPULARITY_DESC'] : ['TRENDING_DESC', 'POPULARITY_DESC'],
+      perPage: q ? 40 : 25,
+      formats: formatFilter || AniListProvider.DEFAULT_SEARCH_FORMATS,
+      sort,
     };
     if (q) variables.search = q;
-    if (formatFilter) variables.formats = formatFilter;
+    if (statusIn) variables.statusIn = statusIn;
+    if (genreName) variables.genres = [genreName];
 
-    const data = await this.queryAniList<{ Page?: { media?: AniListMediaRaw[] } }>(searchQuery, variables, 5500);
-    const list = Array.isArray(data?.Page?.media) ? data!.Page!.media! : [];
-    const mapped = list
-      .filter((m) => m && m.id && !m.isAdult)
-      .map((m) => this.mapAniListToMedia(m));
+    // Run AniList GraphQL and Kitsu full-text + mappings in parallel for text searches
+    const [aniData, kitsuSup] = await Promise.all([
+      this.queryAniList<{ Page?: { media?: AniListMediaRaw[] } }>(searchQuery, variables, 5500),
+      q.length >= 2
+        ? this.searchKitsuSupplement(q, page, formatFilter)
+        : Promise.resolve({ aniIds: [] as number[], malIds: [] as number[], fallbackItems: [] as AniListSearchMatch[] }),
+    ]);
 
-    return isKids
+    const primaryList = Array.isArray(aniData?.Page?.media) ? aniData!.Page!.media! : [];
+    const seenAniIds = new Set<number>();
+    const seenMalIds = new Set<number>();
+    const combinedRaw: AniListMediaRaw[] = [];
+
+    for (const m of primaryList) {
+      if (!m?.id || m.isAdult) continue;
+      seenAniIds.add(m.id);
+      if (m.idMal) seenMalIds.add(m.idMal);
+      combinedRaw.push(m);
+    }
+
+    // Batch-resolve any Kitsu-discovered AniList/MAL IDs missing from AniList's top page
+    const missingAniIds = kitsuSup.aniIds.filter((id) => !seenAniIds.has(id)).slice(0, 20);
+    const missingMalIds = kitsuSup.malIds.filter((id) => !seenMalIds.has(id)).slice(0, 20);
+
+    if (missingAniIds.length > 0 || missingMalIds.length > 0) {
+      const resolveQuery = `
+        query ($ids: [Int], $malIds: [Int], $formats: [MediaFormat]) {
+          byId: Page(page: 1, perPage: 20) {
+            media(id_in: $ids, type: ANIME, isAdult: false, format_in: $formats) {
+              id idMal title { english romaji native } synonyms description(asHtml: false)
+              coverImage { extraLarge large color } bannerImage format episodes duration
+              seasonYear startDate { year month day } averageScore popularity genres countryOfOrigin isAdult
+              trailer { id site thumbnail }
+            }
+          }
+          byMal: Page(page: 1, perPage: 20) {
+            media(idMal_in: $malIds, type: ANIME, isAdult: false, format_in: $formats) {
+              id idMal title { english romaji native } synonyms description(asHtml: false)
+              coverImage { extraLarge large color } bannerImage format episodes duration
+              seasonYear startDate { year month day } averageScore popularity genres countryOfOrigin isAdult
+              trailer { id site thumbnail }
+            }
+          }
+        }
+      `;
+      const extraData = await this.queryAniList<{
+        byId?: { media?: AniListMediaRaw[] };
+        byMal?: { media?: AniListMediaRaw[] };
+      }>(
+        resolveQuery,
+        {
+          ids: missingAniIds.length > 0 ? missingAniIds : [-1],
+          malIds: missingMalIds.length > 0 ? missingMalIds : [-1],
+          formats: formatFilter || AniListProvider.DEFAULT_SEARCH_FORMATS,
+        },
+        4000
+      );
+
+      for (const m of [...(extraData?.byId?.media || []), ...(extraData?.byMal?.media || [])]) {
+        if (!m?.id || m.isAdult || seenAniIds.has(m.id)) continue;
+        seenAniIds.add(m.id);
+        if (m.idMal) seenMalIds.add(m.idMal);
+        combinedRaw.push(m);
+      }
+    }
+
+    const mapped: AniListSearchMatch[] = combinedRaw.map((m) => this.mapAniListToMedia(m));
+
+    // Append any remaining MAL-mapped Kitsu items that still weren't resolved via AniList batch
+    const seenTitleYear = new Set<string>(
+      mapped.map((item) => `${item.type}:${normalizeMatchTitle(item.title)}:${item.year || ''}`)
+    );
+    for (const fb of kitsuSup.fallbackItems) {
+      const rawMal = parseInt(fb.id.replace('mal-', ''), 10);
+      if (!isNaN(rawMal) && seenMalIds.has(rawMal)) continue;
+      const key = `${fb.type}:${normalizeMatchTitle(fb.title)}:${fb.year || ''}`;
+      if (seenTitleYear.has(key)) continue;
+      seenTitleYear.add(key);
+      mapped.push(fb);
+    }
+
+    const finalList = isKids
       ? (filterForAudience(mapped, 'kids', { requireStrictUncertified: true }) as AniListSearchMatch[])
       : mapped;
+
+    setUpCache(cacheKey, finalList, 5 * 60 * 1000);
+    return finalList;
   }
 
   private parseNumericId(rawId: string): number | null {
