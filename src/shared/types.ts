@@ -80,6 +80,7 @@ export interface CrewMember {
 
 export interface PersonCredit {
   id: string;
+  provider?: string;
   title: string;
   poster?: string;
   banner?: string;

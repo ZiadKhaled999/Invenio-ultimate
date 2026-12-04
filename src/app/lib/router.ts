@@ -294,6 +294,9 @@ export function parseLocationToRoute(loc: {
     }
 
     if (id) {
+      if (!params.get('provider') && provider === 'tmdb' && id.toLowerCase().startsWith('anilist-')) {
+        provider = 'anilist';
+      }
       if (isWatch) {
         const sRaw = params.get('s');
         const eRaw = params.get('e');

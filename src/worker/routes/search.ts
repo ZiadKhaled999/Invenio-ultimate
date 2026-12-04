@@ -2,7 +2,90 @@ import type { Express, Request, Response } from 'express';
 import { enabledProviders, getProvider } from '../providers/registry.js';
 import { cachedResponse } from '../lib/cache.js';
 import { filterForAudience, isExplicitNsfwQuery } from '../lib/maturity.js';
+import { normalizeMatchTitle, type AniListSearchMatch } from '../providers/anilist.js';
+import { isAnimeMedia } from '../../shared/anime.js';
 import { MediaItem, MaturityAudience } from '../../shared/types.js';
+
+function stripInternalSearchFields(item: AniListSearchMatch | MediaItem): MediaItem {
+  const { _matchTitles, _popularity, ...clean } = item as AniListSearchMatch;
+  void _matchTitles;
+  void _popularity;
+  return clean;
+}
+
+function mergeTmdbAndAniList(
+  query: string,
+  tmdbItems: MediaItem[],
+  aniItems: AniListSearchMatch[]
+): MediaItem[] {
+  if (aniItems.length === 0) return tmdbItems;
+  if (tmdbItems.length === 0) return aniItems.map(stripInternalSearchFields);
+
+  const qNorm = normalizeMatchTitle(query);
+
+  // Build normalized lookup of TMDB results so identical anime already on TMDB aren't duplicated
+  const tmdbNormalized = tmdbItems.map((item) => ({
+    item,
+    normTitle: normalizeMatchTitle(item.title || ''),
+  }));
+
+  const uniqueAniExactOrPrefix: MediaItem[] = [];
+  const uniqueAniRest: MediaItem[] = [];
+
+  for (const ani of aniItems) {
+    const candidateNorms = Array.from(
+      new Set(
+        [ani.title, ...(ani._matchTitles || [])]
+          .map((t) => normalizeMatchTitle(t || ''))
+          .filter(Boolean)
+      )
+    );
+
+    const matchedTmdb = tmdbNormalized.find(({ item, normTitle }) => {
+      if (!normTitle || !candidateNorms.includes(normTitle)) return false;
+      if (item.type !== ani.type) return false;
+      if (ani.year && item.year && Math.abs(ani.year - item.year) <= 1) return true;
+      return isAnimeMedia(item);
+    });
+
+    if (matchedTmdb) {
+      // Mark matched TMDB anime entry cleanly so downstream player routes to AnimeEmbed
+      if (matchedTmdb.item.isAnime === undefined) {
+        matchedTmdb.item.isAnime = true;
+      }
+      continue;
+    }
+
+    const cleanAni = stripInternalSearchFields(ani);
+    const isStrongMatch =
+      qNorm.length >= 2 &&
+      candidateNorms.some((t) => t === qNorm || t.startsWith(qNorm));
+
+    if (isStrongMatch) {
+      uniqueAniExactOrPrefix.push(cleanAni);
+    } else {
+      uniqueAniRest.push(cleanAni);
+    }
+  }
+
+  // Keep TMDB exact/strong matches first (e.g. mainstream films/shows like "Inception"),
+  // then surface strong unique AniList matches (OVAs, specials, sequels missing from TMDB),
+  // followed by remaining TMDB results and remaining unique AniList items.
+  const tmdbTopMatches: MediaItem[] = [];
+  const tmdbOther: MediaItem[] = [];
+  for (const entry of tmdbNormalized) {
+    const isTmdbStrong =
+      qNorm.length >= 2 &&
+      (entry.normTitle === qNorm || entry.normTitle.startsWith(qNorm));
+    if (isTmdbStrong) {
+      tmdbTopMatches.push(entry.item);
+    } else {
+      tmdbOther.push(entry.item);
+    }
+  }
+
+  return [...tmdbTopMatches, ...uniqueAniExactOrPrefix, ...tmdbOther, ...uniqueAniRest];
+}
 
 export function registerSearchRoute(app: Express): void {
   app.get('/api/search', async (req: Request, res: Response) => {
@@ -48,6 +131,7 @@ export function registerSearchRoute(app: Express): void {
           providerName === 'movie' ||
           providerName === 'series' ||
           providerName === 'kdrama' ||
+          providerName === 'anime' ||
           providerName.startsWith('genre-') ||
           !getProvider(providerName)
         ) {
@@ -55,27 +139,58 @@ export function registerSearchRoute(app: Express): void {
           effectiveProvider = 'all';
         }
 
+        const trimmedQ = q.trim();
+        const isAnimeFilter = typeFilter === 'anime' || typeFilter.startsWith('anime-');
+        const shouldIncludeAniList =
+          trimmedQ.length > 0 &&
+          (typeFilter === 'all' ||
+            typeFilter === 'movie' ||
+            typeFilter === 'series' ||
+            isAnimeFilter);
+
         if (effectiveProvider === 'all' || !effectiveProvider) {
-          // Direct fast TMDB search with page and type support
           const tmdbProvider = getProvider('tmdb');
-          if (tmdbProvider) {
-            items = await tmdbProvider.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []);
+          const anilistProvider = shouldIncludeAniList ? getProvider('anilist') : undefined;
+
+          if (tmdbProvider || anilistProvider) {
+            const [tmdbItems, aniItems] = await Promise.all([
+              tmdbProvider && !isAnimeFilter
+                ? tmdbProvider.search(q, page, typeFilter, audience, languages, countryIso).catch(() => [])
+                : Promise.resolve([] as MediaItem[]),
+              anilistProvider
+                ? (anilistProvider
+                    .search(trimmedQ, page, typeFilter, audience, languages, countryIso)
+                    .catch(() => []) as Promise<AniListSearchMatch[]>)
+                : Promise.resolve([] as AniListSearchMatch[]),
+            ]);
+
+            if (isAnimeFilter && tmdbProvider && aniItems.length < 10) {
+              const tmdbFallbackAnime = await tmdbProvider
+                .search(q, page, 'all', audience, languages, countryIso)
+                .then((list) => list.filter((item) => isAnimeMedia(item)))
+                .catch(() => []);
+              items = mergeTmdbAndAniList(trimmedQ, tmdbFallbackAnime, aniItems);
+            } else {
+              items = mergeTmdbAndAniList(trimmedQ, tmdbItems, aniItems);
+            }
           } else {
-            // Fallback if TMDB is not found
             const results = await Promise.all(
-              enabledProviders().map((p) => p.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []))
+              enabledProviders().map((p) =>
+                p.search(q, page, typeFilter, audience, languages, countryIso).catch(() => [])
+              )
             );
-            items = results.flat();
+            items = results.flat().map(stripInternalSearchFields);
           }
         } else {
           const p = getProvider(effectiveProvider);
           if (p) {
-            items = await p.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []);
+            const raw = await p.search(q, page, typeFilter, audience, languages, countryIso).catch(() => []);
+            items = raw.map(stripInternalSearchFields);
           }
         }
 
         // Non-TMDB providers ignore the audience argument, so filter strictly here too.
-        items = filterForAudience(items, audience, q ? { requireStrictUncertified: true } : undefined);
+        items = filterForAudience(items, audience, trimmedQ ? { requireStrictUncertified: true } : undefined);
 
         const seen = new Set<string>();
         const deduped = items.filter((item) => {

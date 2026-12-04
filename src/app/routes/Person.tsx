@@ -87,15 +87,19 @@ export const PersonRoute: React.FC<PersonRouteProps> = ({
   };
 
   const openCredit = (credit: PersonCredit) => {
+    const inferredProvider =
+      credit.provider ||
+      (String(credit.id).toLowerCase().startsWith('anilist-') ? 'anilist' : 'tmdb');
     const mediaItem: MediaItem = {
       id: credit.id,
-      provider: 'tmdb',
+      provider: inferredProvider,
       title: credit.title,
       poster: credit.poster,
       banner: credit.banner,
       year: credit.year,
       type: credit.type,
       rating: credit.rating,
+      ...(inferredProvider === 'anilist' ? { isAnime: true } : {}),
     };
     openDetails(mediaItem);
   };

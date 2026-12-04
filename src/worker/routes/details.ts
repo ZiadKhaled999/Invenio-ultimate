@@ -88,7 +88,10 @@ export function registerDetailsRoute(app: Express): void {
         }
 
         const details = await p.details(id, season);
-        const enriched = await enrichWithTmdbCredits(details as MediaDetails);
+        const enriched =
+          providerName === 'anilist'
+            ? (details as MediaDetails)
+            : await enrichWithTmdbCredits(details as MediaDetails);
         return new Response(JSON.stringify(enriched), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },

@@ -5,11 +5,20 @@ import { cachedResponse } from '../lib/cache.js';
 export function registerPersonRoute(app: Express): void {
   app.get('/api/person/:id', async (req: Request, res: Response) => {
     try {
-      const { id } = req.params;
+      const id = String(req.params.id || '').trim();
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+        res.status(400).json({ error: 'Invalid person ID', code: 'BAD_REQUEST', status: 400 });
+        return;
+      }
       const reqUrl = req.originalUrl || req.url;
 
       const response = await cachedResponse(reqUrl, 3600, async () => {
-        const p = getProvider('tmdb');
+        const lowerId = id.toLowerCase();
+        const providerName =
+          lowerId.startsWith('anilist-staff-') || lowerId.startsWith('anilist-char-')
+            ? 'anilist'
+            : 'tmdb';
+        const p = getProvider(providerName);
         if (!p || typeof p.person !== 'function') {
           return new Response(
             JSON.stringify({ error: 'Person provider not available', code: 'NOT_FOUND', status: 404 }),
