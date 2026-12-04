@@ -24,6 +24,7 @@ import { fetchDetails, fetchStreams } from '../lib/api.js';
 import { saveWatchProgress } from '../../utils/storage.js';
 import { episodeKeyFor, resumeKeyFor } from '../lib/playbackKeys.js';
 import { buildBingeapiFallback } from '../lib/embedFallback.js';
+import { isAnimeMedia } from '../../shared/anime.js';
 import { getProfileData, saveProfileData, slimMedia, type ProfileData } from '../lib/profiles.js';
 import { enqueueSync } from '../lib/syncEngine.js';
 import { LoaderOne } from '../../components/ui/loader.js';
@@ -193,11 +194,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const shouldRotateLandscape = isPhone && isPortrait && !orientationLocked && (isCssFullscreen || isSelfNativeFs);
   const isFullscreenActive = isNativeFullscreen || isCssFullscreen;
 
-  const clampSeasonEp = (v: number | undefined | null, fallback: number) => {
+  const clampSeasonEp = (v: number | undefined | null, fallback: number, max = 10000) => {
     const n = v ?? fallback;
     if (!Number.isFinite(n)) return fallback;
     const i = Math.floor(n);
-    if (i < 0 || i > 99) return fallback;
+    if (i < 0 || i > max) return fallback;
     return i;
   };
 
@@ -215,7 +216,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   // TV Series & Episode Navigation State
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [activeSeason, setActiveSeason] = useState<number>(() =>
-    clampSeasonEp(initialEpisode?.seasonNumber, 1) === 0 ? 1 : clampSeasonEp(initialEpisode?.seasonNumber, 1)
+    clampSeasonEp(initialEpisode?.seasonNumber, 1, 200) === 0 ? 1 : clampSeasonEp(initialEpisode?.seasonNumber, 1, 200)
   );
   const [activeEpisode, setActiveEpisode] = useState<Episode | null>(initialEpisode || null);
   const [seasonsCount, setSeasonsCount] = useState<number>(media.seasonsCount || 1);
@@ -586,11 +587,33 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
+  const buildStreamHint = () => {
+    const src = mediaDetails || media;
+    const detectedAnime = isAnimeMedia(src) || isAnimeMedia(media);
+    const isLiveActionNonAnime =
+      !detectedAnime &&
+      Boolean(src.originalLanguage) &&
+      src.originalLanguage!.toLowerCase() !== 'ja' &&
+      !src.genreIds?.includes(16) &&
+      !(src.genre || []).some((g) => g.toLowerCase() === 'animation' || g.toLowerCase() === 'anime');
+    return {
+      title: src.title || media.title,
+      year: src.year || media.year,
+      type: src.type || media.type,
+      isAnime: detectedAnime ? true : isLiveActionNonAnime ? false : undefined,
+      animeChecked: detectedAnime || isLiveActionNonAnime ? true : undefined,
+      logo: detectedAnime ? (mediaDetails?.logo || media.logo) : undefined,
+      originalLanguage: src.originalLanguage,
+      originCountry: src.originCountry,
+      genreIds: src.genreIds,
+    };
+  };
+
   // Handle selecting an episode
   const handleSelectEpisode = async (ep: Episode, seasonNum = activeSeason) => {
     const seq = ++reqSeqRef.current;
-    const validSeason = clampSeasonEp(seasonNum, activeSeason);
-    const epNum = clampSeasonEp(ep.episodeNumber ?? ep.number, 0);
+    const validSeason = clampSeasonEp(seasonNum, activeSeason, 200);
+    const epNum = clampSeasonEp(ep.episodeNumber ?? ep.number, 0, 10000);
     setActiveEpisode(ep);
     setIsLoadingStream(true);
     setErrorMsg(null);
@@ -600,11 +623,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         media.id,
         validSeason,
         epNum,
-        {
-          title: media.title,
-          year: media.year,
-          type: media.type,
-        }
+        buildStreamHint()
       );
       if (reqSeqRef.current !== seq) return;
       if (res?.streams && res.streams.length > 0) {
@@ -628,18 +647,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setTriedStreamIndices(new Set());
     try {
       const s = isSeries ? activeSeason : undefined;
-      const e = isSeries ? clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 1) : undefined;
-      const res = await fetchStreams(media.provider, media.id, s, e, {
-        title: media.title,
-        year: media.year,
-        type: media.type,
-      });
+      const e = isSeries ? clampSeasonEp(activeEpisode?.episodeNumber ?? activeEpisode?.number, 1, 10000) : undefined;
+      const res = await fetchStreams(media.provider, media.id, s, e, buildStreamHint());
       if (reqSeqRef.current !== seq) return;
       if (res?.streams && res.streams.length > 0) {
         setCurrentStreams(res.streams);
         setSelectedStreamIndex(0);
       } else {
-        const fallback = buildBingeapiFallback(media, activeEpisode);
+        const enrichedMedia = mediaDetails
+          ? { ...media, ...mediaDetails, isAnime: isAnimeMedia(mediaDetails) }
+          : media;
+        const fallback = buildBingeapiFallback(enrichedMedia, activeEpisode);
         if (fallback) {
           setCurrentStreams([fallback]);
           setSelectedStreamIndex(0);
@@ -649,7 +667,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }
     } catch {
       if (reqSeqRef.current !== seq) return;
-      const fallback = buildBingeapiFallback(media, activeEpisode);
+      const enrichedMedia = mediaDetails
+        ? { ...media, ...mediaDetails, isAnime: isAnimeMedia(mediaDetails) }
+        : media;
+      const fallback = buildBingeapiFallback(enrichedMedia, activeEpisode);
       if (fallback) {
         setCurrentStreams([fallback]);
         setSelectedStreamIndex(0);
@@ -943,6 +964,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {isLoadingStream || isLoadingStreams ? (
             <div className="absolute inset-0 bg-black/95 z-20 flex flex-col items-center justify-center p-8">
               <div className="flex flex-col items-center gap-4">
+                {(mediaDetails?.logo || media.logo) && (
+                  <img
+                    src={mediaDetails?.logo || media.logo}
+                    alt={media.title}
+                    className="max-h-16 sm:max-h-20 max-w-[240px] object-contain drop-shadow-[0_6px_28px_rgba(229,9,20,0.45)] animate-scaleUp select-none pointer-events-none"
+                  />
+                )}
                 <LoaderOne size="lg" />
                 <p className="text-sm font-semibold text-slate-300">Loading stream...</p>
               </div>

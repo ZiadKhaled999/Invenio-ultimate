@@ -28,7 +28,11 @@ export function registerSearchRoute(app: Express): void {
         return;
       }
 
-      const isTrendingFeed = providerName === 'trending' || category === 'trending';
+      const isTrendingFeed =
+        providerName === 'trending' ||
+        category === 'trending' ||
+        providerName === 'anime-trending' ||
+        category === 'anime-trending';
       const ttlSeconds = isTrendingFeed ? 120 : 300;
 
       const response = await cachedResponse(reqUrl, ttlSeconds, async () => {

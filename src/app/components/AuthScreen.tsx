@@ -193,13 +193,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
 
 function MockHeader({ rightLabel, onRight }: { rightLabel: string; onRight: () => void }) {
   return (
-    <header className="w-full border-b border-slate-200 bg-white/80 backdrop-blur-md sticky top-0 z-50">
+    <header className="w-full border-b border-slate-200 bg-white/95 backdrop-blur-md sticky top-0 z-50 text-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <img src="/invenio-logo-CV1SI3oe.png" alt="Invenio" className="h-7 sm:h-8 object-contain" />
         </div>
         <div className="flex items-center space-x-4 sm:space-x-6">
-          <button onClick={onRight} className="text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer">
+          <button onClick={onRight} className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
             {rightLabel}
           </button>
         </div>
@@ -712,9 +712,9 @@ function LandingView({
       {/* Old background removed, now handled by PosterWall */}
 
       {/* Header */}
-      <header ref={headerRef} className="fixed top-4 left-0 right-0 z-50 flex items-center justify-center pointer-events-none">
+      <header ref={headerRef} className="fixed top-4 left-0 right-0 z-50 flex items-center justify-center bg-transparent pointer-events-none">
         <div
-          className={`pointer-events-auto relative flex items-center overflow-hidden rounded-full backdrop-blur-2xl backdrop-saturate-200 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`pointer-events-auto relative flex items-center overflow-hidden rounded-[25px] backdrop-blur-2xl backdrop-saturate-200 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isCompact
               ? 'w-[152px] sm:w-[172px] h-11 sm:h-12 px-4 sm:px-5 bg-white/[0.06] border border-white/25 shadow-[0_12px_36px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.3)]'
               : 'w-[90%] h-14 sm:h-[62px] px-5 sm:px-8 bg-white/[0.08] border border-white/20 shadow-[0_14px_44px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.25)]'

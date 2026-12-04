@@ -37,6 +37,8 @@ export interface MediaItem {
   originalLanguage?: string;
   /** Origin country code (e.g. "JP", "EG", "DE"). */
   originCountry?: string;
+  /** True for Japanese anime titles (Animation + JP origin). */
+  isAnime?: boolean;
 }
 
 export interface Episode {
@@ -188,6 +190,12 @@ export interface StreamHint {
   type?: MediaType;
   imdbId?: string;
   languages?: string[];
+  isAnime?: boolean;
+  animeChecked?: boolean;
+  logo?: string;
+  originalLanguage?: string;
+  originCountry?: string;
+  genreIds?: number[];
 }
 
 export interface StreamInfo {
@@ -289,3 +297,99 @@ export interface ProviderInfo {
   displayName: string;
   enabled: boolean;
 }
+
+export type LiveChannelCategory =
+  | 'All channels'
+  | '24/7'
+  | 'Sports'
+  | 'News'
+  | 'Entertainment'
+  | 'Kids'
+  | 'Locals';
+
+export interface LiveProgram {
+  title: string;
+  description?: string;
+  start: number;
+  end: number;
+  progress?: number;
+  minutesLeft?: number;
+  episodeLabel?: string;
+}
+
+export interface LiveChannel {
+  id: string;
+  name: string;
+  logo?: string;
+  category: Exclude<LiveChannelCategory, 'All channels'>;
+  audience: MaturityAudience;
+  epgId?: string;
+  groupTitle?: string;
+  sourceLabels: string[];
+  currentProgram?: LiveProgram | null;
+  nextProgram?: LiveProgram | null;
+}
+
+export interface LiveCategoryCount {
+  id: LiveChannelCategory;
+  label: string;
+  count: number;
+}
+
+export interface LiveChannelsResponse {
+  channels: LiveChannel[];
+  categories: LiveCategoryCount[];
+  totalCount: number;
+  audience: MaturityAudience;
+  cached: boolean;
+}
+
+export interface LiveEpgResponse {
+  channelId: string;
+  date: string;
+  current: LiveProgram | null;
+  next: LiveProgram | null;
+}
+
+export interface SportsTeam {
+  id: string;
+  name: string;
+  shortName: string;
+  abbreviation: string;
+  logo?: string;
+  record?: string;
+  score?: string;
+  color?: string;
+}
+
+export interface SportsGame {
+  id: string;
+  leagueId: string;
+  leagueName: string;
+  leagueShort: string;
+  status: 'live' | 'scheduled' | 'final';
+  statusDetail: string;
+  startTime: string;
+  venue?: string;
+  broadcast?: string;
+  home: SportsTeam;
+  away: SportsTeam;
+  channelId?: string;
+}
+
+export interface SportsLeagueSummary {
+  id: string;
+  name: string;
+  shortName: string;
+  logo?: string;
+  liveCount: number;
+  totalCount: number;
+}
+
+export interface LiveSportsResponse {
+  leagues: SportsLeagueSummary[];
+  featured: SportsGame[];
+  gamesByLeague: Record<string, SportsGame[]>;
+  updatedAt: number;
+}
+

@@ -6,6 +6,7 @@ import { MultiStyleRow } from '../components/MultiStyleRow.js';
 import { GlassmorphicSelect } from '../components/GlassmorphicSelect.js';
 import { fetchSearch, fetchCollections } from '../lib/api.js';
 import { filterForAudience } from '../lib/maturity.js';
+import { isAnimeMedia } from '../../shared/anime.js';
 import { getCollectionAsMediaItems } from '../lib/collections.js';
 import { useProfileCollections } from '../hooks/useProfileCollections.js';
 import { useTranslation } from '../i18n/index.js';
@@ -30,6 +31,8 @@ interface HomeProps {
   contentLanguages?: string[];
   countryIso?: string;
   settingsVersion?: number;
+  homeMode?: 'movies' | 'anime';
+  onHomeModeChange?: (mode: 'movies' | 'anime') => void;
 }
 
 // In-memory cache across navigation to eliminate loading loops/glitches
@@ -72,6 +75,22 @@ const RAW_KIDS_ROWS = [
   { id: 'search:peppa pig', title: 'Playtime Stories', type: 'landscape' as const },
 ];
 
+const RAW_ANIME_ROWS = [
+  { id: 'anime-upcoming', key: 'home.anime_upcoming', type: 'upcoming' as const },
+  { id: 'anime-series', key: 'home.anime_series', type: 'landscape' as const },
+  { id: 'anime-top10', key: 'home.anime_top10', type: 'top10' as const },
+  { id: 'anime-most-liked', key: 'home.anime_most_liked', type: 'landscape' as const },
+  { id: 'anime-movies', key: 'home.anime_movies', type: 'poster' as const },
+  { id: 'anime-action', key: 'home.anime_action', type: 'landscape' as const },
+  { id: 'anime-fantasy', key: 'home.anime_fantasy', type: 'landscape' as const },
+  { id: 'anime-sci-fi', key: 'home.anime_sci_fi', type: 'landscape' as const },
+  { id: 'anime-comedy', key: 'home.anime_comedy', type: 'poster' as const },
+  { id: 'anime-drama', key: 'home.anime_drama', type: 'landscape' as const },
+  { id: 'anime-romance', key: 'home.anime_romance', type: 'landscape' as const },
+  { id: 'anime-mystery', key: 'home.anime_mystery', type: 'landscape' as const },
+  { id: 'anime-ghibli', key: 'home.ghibli', type: 'landscape' as const },
+];
+
 const ADULT_ONLY_ROWS = new Set<string>([]);
 
 export const HomeRoute: React.FC<HomeProps> = ({
@@ -91,10 +110,13 @@ export const HomeRoute: React.FC<HomeProps> = ({
   contentLanguages = [],
   countryIso = '',
   settingsVersion = 0,
+  homeMode = 'movies',
+  onHomeModeChange,
 }) => {
   const { t } = useTranslation();
   const isKids = audience === 'kids';
-  const cacheKey = `${audience}-${isKids}-${countryIso}-${contentLanguages.join(',')}`;
+  const isAnimeMode = homeMode === 'anime';
+  const cacheKey = `${homeMode}-${audience}-${isKids}-${countryIso}-${contentLanguages.join(',')}`;
 
   const [rowItems, setRowItems] = useState<Record<string, MediaItem[]>>(() => {
     return genreRowsCache.get(cacheKey) || {};
@@ -114,18 +136,23 @@ export const HomeRoute: React.FC<HomeProps> = ({
 
   const homeRowsDefs = useMemo(() => RAW_HOME_ROWS.map(r => ({ ...r, title: r.key ? t(r.key) : ((r as any).title || '') })), [t]);
   const kidsHomeRowsDefs = useMemo(() => RAW_KIDS_ROWS.map(r => ({ ...r, title: (r as any).key ? t((r as any).key) : ((r as any).title || '') })), [t]);
+  const animeRowsDefs = useMemo(() => RAW_ANIME_ROWS.map(r => ({ ...r, title: t(r.key) })), [t]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadAllGenreRows() {
-      // Only show full loader if not already present in memory cache
-      if (!genreRowsCache.has(cacheKey)) {
+      const cached = genreRowsCache.get(cacheKey);
+      if (cached) {
+        setRowItems(cached);
+        setLoadingRows(false);
+      } else {
+        setRowItems({});
         setLoadingRows(true);
       }
       const results: Record<string, MediaItem[]> = {};
 
-      const currentDefs = isKids ? RAW_KIDS_ROWS : RAW_HOME_ROWS;
+      const currentDefs = isAnimeMode ? RAW_ANIME_ROWS : isKids ? RAW_KIDS_ROWS : RAW_HOME_ROWS;
 
       try {
         await Promise.all(
@@ -197,29 +224,27 @@ export const HomeRoute: React.FC<HomeProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [audience, isKids, countryIso, contentLanguages.join(','), settingsVersion]);
+  }, [cacheKey, audience, isKids, isAnimeMode, countryIso, contentLanguages.join(','), settingsVersion]);
 
-  // Dedicated deterministic trending feed for the billboard (4 movies + 4 TV shows, region-aware, continuously refreshed)
+  // Dedicated deterministic trending feed for the billboard (Movies+TV OR 8 trending anime in Anime Mode)
   useEffect(() => {
     let cancelled = false;
     let lastFetchedAt = 0;
+    const trendingFeedId = isAnimeMode ? 'anime-trending' : 'trending';
 
     const loadTrending = () => {
       lastFetchedAt = Date.now();
-      fetchSearch('', 'trending', 1, 'trending', audience, contentLanguages, countryIso)
+      fetchSearch('', trendingFeedId, 1, trendingFeedId, audience, contentLanguages, countryIso)
         .then((res) => {
           if (!cancelled && res && res.items) {
             const next = filterForAudience(res.items, audience);
-            setTrendingSlides((prev) => {
-              const prevKey = prev.map((i) => i.id).join(',');
-              const nextKey = next.map((i) => i.id).join(',');
-              return prevKey === nextKey ? prev : next;
-            });
+            setTrendingSlides(next);
           }
         })
         .catch((err) => console.warn('Failed to load trending slides:', err));
     };
 
+    setTrendingSlides([]);
     loadTrending();
     const interval = setInterval(loadTrending, 180_000);
     const onVisibility = () => {
@@ -233,26 +258,29 @@ export const HomeRoute: React.FC<HomeProps> = ({
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [audience, countryIso, contentLanguages.join(','), settingsVersion]);
+  }, [audience, isAnimeMode, countryIso, contentLanguages.join(','), settingsVersion]);
 
   const isAllView = selectedProvider === 'all';
 
   // Only show Continue Watching for titles the user opened but did not finish.
+  // In Anime Mode, filter Continue Watching exclusively to anime titles.
   const activeContinueWatching = useMemo(
     () => continueWatching.filter((item) => {
       const currentTime = (item as any).currentTime ?? 0;
       const duration = (item as any).duration ?? 0;
-      return !(duration > 0 && currentTime / duration >= 0.9);
+      if (duration > 0 && currentTime / duration >= 0.9) return false;
+      if (isAnimeMode) return isAnimeMedia(item);
+      return true;
     }),
-    [continueWatching]
+    [continueWatching, isAnimeMode]
   );
 
   const visibleRows = useMemo(
     () => {
-      const defs = isKids ? kidsHomeRowsDefs : homeRowsDefs;
+      const defs = isAnimeMode ? animeRowsDefs : isKids ? kidsHomeRowsDefs : homeRowsDefs;
       return defs.filter((row) => !ADULT_ONLY_ROWS.has(row.id));
     },
-    [isKids, homeRowsDefs, kidsHomeRowsDefs]
+    [isAnimeMode, isKids, animeRowsDefs, homeRowsDefs, kidsHomeRowsDefs]
   );
 
   const getSelectedCategoryName = () => {
@@ -339,15 +367,75 @@ export const HomeRoute: React.FC<HomeProps> = ({
     return result;
   }, [items, activeSort, hideWatched, selectedYear, selectedRating, selectedLength, selectedLanguage, audience]);
 
-  // Get billboard items for home feed slideshow (8 trending slides: 4 movies + 4 TV shows)
+  // Get billboard items for home feed slideshow (8 trending slides)
   const billboardItems = trendingSlides.length > 0
     ? trendingSlides
-    : (isKids ? (rowItems['genre-animation'] || rowItems['genre-disney'] || []) : []);
+    : isAnimeMode
+      ? (rowItems['anime-series'] || rowItems['anime-movies'] || [])
+      : (isKids ? (rowItems['genre-animation'] || rowItems['genre-disney'] || []) : []);
+
+  const topHeaderControls = (
+    <>
+      {/* Centered glassmorphism Movies / Anime mode switcher on the same horizontal line as Feedback */}
+      <div
+        className="absolute top-4 sm:top-6 left-1/2 -translate-x-1/2 z-30 inline-flex items-center p-1 rounded-full bg-white/10 backdrop-blur-2xl border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
+        role="tablist"
+        aria-label="Home content mode"
+        data-testid="home-mode-switcher"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isAnimeMode}
+          onClick={() => onHomeModeChange?.('movies')}
+          data-testid="mode-tab-movies"
+          className={`px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-300 cursor-pointer whitespace-nowrap ${
+            !isAnimeMode
+              ? 'bg-[#E50914] text-white shadow-[0_2px_14px_rgba(229,9,20,0.5)]'
+              : 'text-white/75 hover:text-white'
+          }`}
+        >
+          {t('home.mode_movies')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isAnimeMode}
+          onClick={() => onHomeModeChange?.('anime')}
+          data-testid="mode-tab-anime"
+          className={`px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-300 cursor-pointer whitespace-nowrap ${
+            isAnimeMode
+              ? 'bg-[#E50914] text-white shadow-[0_2px_14px_rgba(229,9,20,0.5)]'
+              : 'text-white/75 hover:text-white'
+          }`}
+        >
+          {t('home.mode_anime')}
+        </button>
+      </div>
+
+      {/* Feedback — glass button at the top right of the hero */}
+      <button
+        type="button"
+        onClick={() => setShowFeedback(true)}
+        className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold backdrop-blur-md shadow-lg transition-all active:scale-95 cursor-pointer"
+        aria-label="Feedback"
+      >
+        <MessageSquare className="w-4 h-4" />
+        <span className="hidden sm:inline">Feedback</span>
+      </button>
+    </>
+  );
 
   if (loadingRows && isAllView) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh] select-none">
+      <div className="relative flex items-center justify-center min-h-[60vh] select-none w-full" data-testid="home-route">
+        {topHeaderControls}
         <LoaderOne size="lg" />
+        <FeedbackSheet
+          isOpen={showFeedback}
+          onClose={() => setShowFeedback(false)}
+          profileId={profileId}
+        />
       </div>
     );
   }
@@ -366,24 +454,18 @@ export const HomeRoute: React.FC<HomeProps> = ({
       )}
 
       {/* Hero Billboard slideshow - only on the main feed homepage */}
-      {isAllView && billboardItems.length > 0 && (
-        <div className="relative w-full">
-          <NetflixBillboard
-            items={billboardItems}
-            onPlay={onPlay}
-            onOpenDetails={onOpenDetails}
-            onToggleWatchlist={onToggleWatchlist}
-            isInWatchlist={isInWatchlist}
-          />
-          {/* Feedback — glass button at the top right of the hero */}
-          <button
-            type="button"
-            onClick={() => setShowFeedback(true)}
-            className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold backdrop-blur-md shadow-lg transition-all active:scale-95 cursor-pointer"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Feedback</span>
-          </button>
+      {isAllView && (
+        <div className="relative w-full min-h-[76px]">
+          {billboardItems.length > 0 && (
+            <NetflixBillboard
+              items={billboardItems}
+              onPlay={onPlay}
+              onOpenDetails={onOpenDetails}
+              onToggleWatchlist={onToggleWatchlist}
+              isInWatchlist={isInWatchlist}
+            />
+          )}
+          {topHeaderControls}
         </div>
       )}
 

@@ -139,6 +139,7 @@ export function slimMedia<T extends MediaItem>(m: T): T {
   if (src.releaseDate !== undefined) slim.releaseDate = src.releaseDate;
   if (src.originalLanguage !== undefined) slim.originalLanguage = src.originalLanguage;
   if (src.originCountry !== undefined) slim.originCountry = src.originCountry;
+  if (typeof src.isAnime === 'boolean') slim.isAnime = src.isAnime;
   if (src.runtime !== undefined) slim.runtime = src.runtime;
   // ContinueWatching progress fields if present
   if (typeof src.currentTime === 'number' && Number.isFinite(src.currentTime)) {

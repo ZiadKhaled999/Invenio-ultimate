@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Film, Tv, Filter, ArrowLeft } from 'lucide-react';
+import { Search, X, Film, Tv, Filter, ArrowLeft, Sparkles } from 'lucide-react';
 import type { MediaItem, MaturityAudience } from '../types.js';
 import { filterForAudience } from '../lib/maturity.js';
+import { isAnimeMedia } from '../../shared/anime.js';
 import { MediaCard } from '../components/MediaCard.js';
 import { CollectionFolderCard } from '../components/CollectionFolderCard.js';
 import { GlassmorphicSelect } from '../components/GlassmorphicSelect.js';
@@ -42,7 +43,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const [contentType, setContentType] = useState<'all' | 'movie' | 'series'>('all');
+  const [contentType, setContentType] = useState<'all' | 'movie' | 'series' | 'anime'>('all');
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [releaseDecade, setReleaseDecade] = useState<string>('all');
   const [ratingFilter, setRatingFilter] = useState<'all' | 'family' | 'mature'>('all');
@@ -90,6 +91,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
     { value: 'all', label: t('filter.all'), icon: null },
     { value: 'movie', label: t('nav.films'), icon: Film },
     { value: 'series', label: t('nav.series'), icon: Tv },
+    { value: 'anime', label: t('home.mode_anime'), icon: Sparkles },
   ], [t]);
 
   const ratingOptions = useMemo(() => [
@@ -101,7 +103,9 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
   const filteredItems = useMemo(() => {
     let result = filterForAudience([...items], audience);
 
-    if (contentType !== 'all') {
+    if (contentType === 'anime') {
+      result = result.filter(item => isAnimeMedia(item));
+    } else if (contentType !== 'all') {
       result = result.filter(item => item.type === contentType);
     }
 
@@ -274,7 +278,7 @@ export const SearchRoute: React.FC<SearchRouteProps> = ({
                 {contentTypeOptions.map((opt) => (
                   <button
                     key={opt.value}
-                    onClick={() => setContentType(opt.value as 'all' | 'movie' | 'series')}
+                    onClick={() => setContentType(opt.value as 'all' | 'movie' | 'series' | 'anime')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
                       contentType === opt.value
                         ? 'bg-white text-black font-extrabold shadow-sm'

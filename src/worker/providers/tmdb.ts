@@ -1,5 +1,7 @@
 import type { MediaProvider } from './types.js';
 import type { MediaItem, MediaDetails, StreamInfo, StreamHint, MaturityAudience, PersonDetails, PersonCredit } from '../../shared/types.js';
+import { isAnimeCategory, isAnimeMedia } from '../../shared/anime.js';
+import { buildAnimeEmbedStreams, resolveAnimeIds, sanitizeAnimeLogoUrl } from '../lib/anime.js';
 import { appendParams, filterForAudience, isExplicitNsfwQuery, KIDS_HARD_BLOCKED_GENRE_IDS, tmdbKidsParams, tmdbKidsTvParams } from '../lib/maturity.js';
 import { NotFoundError } from '../lib/errors.js';
 
@@ -600,8 +602,25 @@ export class TMDBProvider implements MediaProvider {
             certificationResults[0]?.rating ||
             undefined;
 
+          const studios = Array.isArray(data.production_companies)
+            ? data.production_companies.map((c: any) => c.name).filter(Boolean)
+            : undefined;
+          const countries = Array.isArray(data.production_countries)
+            ? data.production_countries.map((c: any) => c.name || c.iso_3166_1).filter(Boolean)
+            : (Array.isArray(data.origin_country) ? data.origin_country : undefined);
+          const originalLanguage = data.original_language ? data.original_language.toUpperCase() : undefined;
+          const isAnime = isAnimeMedia({
+            genreIds: mapped.genreIds,
+            genre: mapped.genre,
+            originalLanguage: data.original_language || mapped.originalLanguage,
+            originCountry: mapped.originCountry,
+            countries,
+            studios,
+          });
+
           return {
             ...mapped,
+            isAnime,
             logo,
             trailerKey: trailerKey || mapped.trailerKey,
             trailerUrl: trailerUrl || mapped.trailerUrl,
@@ -612,9 +631,9 @@ export class TMDBProvider implements MediaProvider {
             firstAired: formatDate(data.first_air_date || data.release_date),
             lastAired: formatDate(data.last_air_date),
             networks: Array.isArray(data.networks) ? data.networks.map((n: any) => n.name).filter(Boolean) : undefined,
-            studios: Array.isArray(data.production_companies) ? data.production_companies.map((c: any) => c.name).filter(Boolean) : undefined,
-            countries: Array.isArray(data.production_countries) ? data.production_countries.map((c: any) => c.name || c.iso_3166_1).filter(Boolean) : (Array.isArray(data.origin_country) ? data.origin_country : undefined),
-            originalLanguage: data.original_language ? data.original_language.toUpperCase() : undefined,
+            studios,
+            countries,
+            originalLanguage,
             episodeLength: runtimeMin ? `${Math.floor(runtimeMin / 60) > 0 ? `${Math.floor(runtimeMin / 60)}h ` : ''}${runtimeMin % 60}m` : undefined,
             runtime: runtimeMin,
             cast: data.credits?.cast?.slice(0, 6).map((c: any) => c.name) || [],
@@ -653,6 +672,99 @@ export class TMDBProvider implements MediaProvider {
     const rawId = id.replace('tmdb-movie-', '').replace('tmdb-tv-', '').replace('tmdb-', '').trim();
     if (!rawId || !/^\d+$/.test(rawId)) {
       return [];
+    }
+
+    const key = this.apiKey;
+    let confirmedAnime = hint?.isAnime === true || isAnimeMedia(hint);
+    let resolvedLogo = sanitizeAnimeLogoUrl(hint?.logo);
+    let resolvedTitle = hint?.title;
+    let resolvedOrigTitle = hint?.originalTitle;
+    let resolvedYear = hint?.year;
+
+    const explicitlyNonAnime = hint?.animeChecked === true && hint?.isAnime === false;
+
+    // Verify anime origin & TMDB logo when not explicitly ruled out (e.g. search, watchlist, deep links)
+    if (!explicitlyNonAnime && (!confirmedAnime || !resolvedLogo || !resolvedTitle)) {
+      if (key) {
+        try {
+          const mediaEndpoint = isTv ? 'tv' : 'movie';
+          const res = await fetch(
+            `https://api.themoviedb.org/3/${mediaEndpoint}/${rawId}?api_key=${key}&append_to_response=images`,
+            { signal: AbortSignal.timeout(4500) }
+          );
+          if (res.ok) {
+            const data = (await res.json()) as Record<string, any>;
+            const genreIds = Array.isArray(data.genres)
+              ? data.genres.map((g: any) => g.id).filter((n: any) => typeof n === 'number')
+              : undefined;
+            const genreNames = Array.isArray(data.genres)
+              ? data.genres.map((g: any) => g.name).filter(Boolean)
+              : undefined;
+            const studios = Array.isArray(data.production_companies)
+              ? data.production_companies.map((c: any) => c.name).filter(Boolean)
+              : undefined;
+            const countries = Array.isArray(data.production_countries)
+              ? data.production_countries.map((c: any) => c.iso_3166_1 || c.name).filter(Boolean)
+              : Array.isArray(data.origin_country)
+                ? data.origin_country
+                : undefined;
+
+            if (!confirmedAnime) {
+              confirmedAnime = isAnimeMedia({
+                genreIds,
+                genre: genreNames,
+                originalLanguage: data.original_language,
+                originCountry: data.origin_country,
+                countries,
+                studios,
+              });
+            }
+
+            resolvedTitle = resolvedTitle || data.title || data.name || undefined;
+            resolvedOrigTitle = resolvedOrigTitle || data.original_title || data.original_name || undefined;
+            const rel = data.release_date || data.first_air_date;
+            if (!resolvedYear && typeof rel === 'string' && /^\d{4}/.test(rel)) {
+              resolvedYear = parseInt(rel.slice(0, 4), 10);
+            }
+
+            if (!resolvedLogo && data.images && Array.isArray(data.images.logos) && data.images.logos.length > 0) {
+              const engLogo = data.images.logos.find((l: any) => l.iso_639_1 === 'en');
+              const chosenLogo = engLogo || data.images.logos[0];
+              if (chosenLogo?.file_path) {
+                resolvedLogo = sanitizeAnimeLogoUrl(`https://image.tmdb.org/t/p/w500${chosenLogo.file_path}`);
+              }
+            }
+          }
+        } catch {
+          // Non-fatal metadata check fallback
+        }
+      }
+    }
+
+    if (confirmedAnime) {
+      if (!resolvedLogo && key) {
+        resolvedLogo = sanitizeAnimeLogoUrl(await this.fetchLogoForItem(rawId, isTv, key));
+      }
+
+      const animeIds = await resolveAnimeIds({
+        rawTmdbId: rawId,
+        isTv,
+        season,
+        episode,
+        title: resolvedTitle,
+        originalTitle: resolvedOrigTitle,
+        year: resolvedYear,
+      });
+
+      if (animeIds) {
+        const animeStreams = buildAnimeEmbedStreams(animeIds, {
+          logoUrl: resolvedLogo,
+          title: resolvedTitle,
+        });
+        if (animeStreams.length > 0) {
+          return animeStreams;
+        }
+      }
     }
 
     const color = 'ff0006';
@@ -898,6 +1010,186 @@ export class TMDBProvider implements MediaProvider {
           }
         }
 
+        if (isAnimeCategory(cleanType)) {
+          const today = new Date().toISOString().slice(0, 10);
+          const since90 = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const since180 = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const since365 = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+          const fetchResults = async (url: string): Promise<any[]> => {
+            try {
+              const r = await fetch(url);
+              if (!r.ok) return [];
+              const d = (await r.json()) as { results?: any[] };
+              return Array.isArray(d.results) ? d.results : [];
+            } catch {
+              return [];
+            }
+          };
+
+          const withKids = (url: string, isTv: boolean) =>
+            isKids ? appendParams(url, isTv ? tmdbKidsTvParams() : tmdbKidsParams()) : url;
+
+          const interleaveAnime = (tvList: any[], movieList: any[], forceAnime = true): MediaItem[] => {
+            const seen = new Set<string>();
+            const out: MediaItem[] = [];
+            const mappedTv = tvList.map((raw) => {
+              const m = this.mapTMDBToMedia({ ...raw, media_type: 'tv' });
+              return forceAnime ? { ...m, isAnime: true } : m;
+            });
+            const mappedMov = movieList.map((raw) => {
+              const m = this.mapTMDBToMedia({ ...raw, media_type: 'movie' });
+              return forceAnime ? { ...m, isAnime: true } : m;
+            });
+            const max = Math.max(mappedTv.length, mappedMov.length);
+            for (let i = 0; i < max; i++) {
+              if (mappedTv[i] && !seen.has(mappedTv[i].id)) {
+                seen.add(mappedTv[i].id);
+                out.push(mappedTv[i]);
+              }
+              if (mappedMov[i] && !seen.has(mappedMov[i].id)) {
+                seen.add(mappedMov[i].id);
+                out.push(mappedMov[i]);
+              }
+            }
+            return filterForAudience(out, audience);
+          };
+
+          const enrichLogos = async (items: MediaItem[], limit = 15): Promise<MediaItem[]> => {
+            const enriched = await Promise.all(
+              items.slice(0, limit).map(async (item) => {
+                const rawId = item.id.split('-').pop() || '';
+                const logo = await this.fetchLogoForItem(rawId, item.type === 'series', key);
+                return { ...item, isAnime: true, logo };
+              })
+            );
+            return [...enriched, ...items.slice(limit)];
+          };
+
+          if (cleanType === 'anime-trending') {
+            const [tvPop, tvRecent, moviePop, movieRecent] = await Promise.all([
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=popularity.desc&page=1`, true)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&air_date.gte=${since180}&air_date.lte=${today}&sort_by=popularity.desc&page=1`, true)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=popularity.desc&page=1`, false)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16&with_original_language=ja&primary_release_date.gte=${since365}&primary_release_date.lte=${today}&sort_by=popularity.desc&page=1`, false)),
+            ]);
+
+            const scoreAnimePool = (sources: { list: any[]; weight: number }[], mediaType: 'movie' | 'tv') => {
+              const map = new Map<number, { raw: any; score: number }>();
+              for (const src of sources) {
+                src.list.forEach((raw, idx) => {
+                  if (!raw?.id || (!raw.backdrop_path && !raw.poster_path)) return;
+                  const s = Math.max(1, src.weight - idx * 1.5) + (raw.backdrop_path ? 10 : 0);
+                  const existing = map.get(raw.id);
+                  if (existing) {
+                    existing.score += s;
+                  } else {
+                    map.set(raw.id, { raw: { ...raw, media_type: mediaType }, score: s });
+                  }
+                });
+              }
+              return filterForAudience(
+                Array.from(map.values())
+                  .sort((a, b) => b.score - a.score)
+                  .map((e) => ({ ...this.mapTMDBToMedia(e.raw), isAnime: true })),
+                audience
+              );
+            };
+
+            const rankedTv = scoreAnimePool(
+              [{ list: tvRecent, weight: 46 }, { list: tvPop, weight: 38 }],
+              'tv'
+            );
+            const rankedMovies = scoreAnimePool(
+              [{ list: movieRecent, weight: 40 }, { list: moviePop, weight: 32 }],
+              'movie'
+            );
+
+            // Hero slider of 8 most trending anime (series-forward + standout films)
+            const balanced: MediaItem[] = [];
+            const used = new Set<string>();
+            const topTv = rankedTv.slice(0, 6);
+            const topMov = rankedMovies.slice(0, 2);
+            for (let i = 0; i < Math.max(topTv.length, topMov.length); i++) {
+              if (topTv[i] && !used.has(topTv[i].id)) {
+                used.add(topTv[i].id);
+                balanced.push(topTv[i]);
+              }
+              if (topMov[i] && !used.has(topMov[i].id)) {
+                used.add(topMov[i].id);
+                balanced.push(topMov[i]);
+              }
+            }
+            for (const extra of [...rankedTv.slice(6), ...rankedMovies.slice(2)]) {
+              if (balanced.length >= 8) break;
+              if (!used.has(extra.id)) {
+                used.add(extra.id);
+                balanced.push(extra);
+              }
+            }
+            if (balanced.length > 0) {
+              return enrichLogos(balanced.slice(0, 8), 8);
+            }
+          } else if (cleanType === 'anime-upcoming') {
+            const [tvNext, tvRecent, movieFuture] = await Promise.all([
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&first_air_date.gte=${today}&sort_by=popularity.desc&page=${page}`, true)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&air_date.gte=${since90}&sort_by=popularity.desc&page=${page}`, true)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16&with_original_language=ja&primary_release_date.gte=${today}&sort_by=popularity.desc&page=${page}`, false)),
+            ]);
+            const tvPool = tvNext.length >= 4 ? tvNext : [...tvNext, ...tvRecent];
+            const combined = interleaveAnime(tvPool, movieFuture);
+            if (combined.length > 0) return enrichLogos(combined);
+          } else if (cleanType === 'anime-series') {
+            const tvList = await fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=popularity.desc&page=${page}`, true));
+            const items = filterForAudience(
+              tvList.map((raw) => ({ ...this.mapTMDBToMedia({ ...raw, media_type: 'tv' }), isAnime: true })),
+              audience
+            );
+            if (items.length > 0) return enrichLogos(items);
+          } else if (cleanType === 'anime-movies') {
+            const movieList = await fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=popularity.desc&page=${page}`, false));
+            const items = filterForAudience(
+              movieList.map((raw) => ({ ...this.mapTMDBToMedia({ ...raw, media_type: 'movie' }), isAnime: true })),
+              audience
+            );
+            if (items.length > 0) return enrichLogos(items);
+          } else if (cleanType === 'anime-top10') {
+            const [tvList, movieList] = await Promise.all([
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=popularity.desc&vote_count.gte=100&page=${page}`, true)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=popularity.desc&vote_count.gte=100&page=${page}`, false)),
+            ]);
+            const items = interleaveAnime(tvList, movieList);
+            if (items.length > 0) return enrichLogos(items);
+          } else if (cleanType === 'anime-most-liked') {
+            const [tvList, movieList] = await Promise.all([
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=vote_average.desc&vote_count.gte=250&page=${page}`, true)),
+              fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16&with_original_language=ja&sort_by=vote_average.desc&vote_count.gte=250&page=${page}`, false)),
+            ]);
+            const items = interleaveAnime(tvList, movieList);
+            if (items.length > 0) return enrichLogos(items);
+          } else if (cleanType === 'anime-ghibli') {
+            const ghibliList = await fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_companies=10342&sort_by=popularity.desc&page=${page}`, false));
+            const items = filterForAudience(
+              ghibliList.map((raw) => ({ ...this.mapTMDBToMedia({ ...raw, media_type: 'movie' }), isAnime: true })),
+              audience
+            );
+            if (items.length > 0) return enrichLogos(items);
+          } else {
+            const animeSubGenre = cleanType.replace(/^anime-/, '');
+            const gConf = GENRE_NAME_TO_TMDB_ID[animeSubGenre];
+            if (gConf) {
+              const tvGenre = gConf.tvId ?? gConf.id;
+              const movGenre = gConf.id;
+              const [tvList, movieList] = await Promise.all([
+                fetchResults(withKids(`https://api.themoviedb.org/3/discover/tv?api_key=${key}&with_genres=16,${tvGenre}&with_original_language=ja&sort_by=popularity.desc&page=${page}`, true)),
+                fetchResults(withKids(`https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_genres=16,${movGenre}&with_original_language=ja&sort_by=popularity.desc&page=${page}`, false)),
+              ]);
+              const items = interleaveAnime(tvList, movieList);
+              if (items.length > 0) return enrichLogos(items);
+            }
+          }
+        }
+
         if (cleanType === 'all' && countryIso) {
           endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${key}&with_origin_country=${encodeURIComponent(countryIso.toUpperCase())}&sort_by=popularity.desc&page=${page}`;
         } else if (cleanType === 'movie') {
@@ -977,8 +1269,8 @@ export class TMDBProvider implements MediaProvider {
           }
         }
 
-        // Apply language filter to discover endpoints (not kdrama)
-        if (languageFilter && cleanType !== 'kdrama' && cleanType !== 'k-drama') {
+        // Apply language filter to discover endpoints (not kdrama / anime feeds)
+        if (languageFilter && cleanType !== 'kdrama' && cleanType !== 'k-drama' && !isAnimeCategory(cleanType)) {
           endpoint = appendParams(endpoint, { with_original_language: languageFilter });
         }
 
@@ -1198,16 +1490,76 @@ export class TMDBProvider implements MediaProvider {
         overview: 'Barbie and Ken are having the time of their lives in the colorful and seemingly perfect world of Barbie Land.',
         trailerKey: 'pBk4NYhWNMM',
         trailerUrl: 'https://www.youtube.com/watch?v=pBk4NYhWNMM'
-      }
+      },
+      // Anime fallbacks
+      {
+        id: 'tmdb-tv-37854',
+        title: 'One Piece',
+        poster: 'https://image.tmdb.org/t/p/w500/cMD9Ygz11zjJzAovURpO75Qg7rT.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/2rmK7mnchw9Xr3XdiTFSxTTLXqv.jpg',
+        year: 1999,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.7,
+        genre: ['Animation', 'Action', 'Adventure', 'Comedy'],
+        genreIds: [16, 10759, 35],
+        originalLanguage: 'ja',
+        originCountry: 'JP',
+        isAnime: true,
+        overview: 'Monkey D. Luffy sets sail with his Straw Hat Pirates in search of the legendary treasure One Piece.',
+      },
+      {
+        id: 'tmdb-tv-1429',
+        title: 'Attack on Titan',
+        poster: 'https://image.tmdb.org/t/p/w500/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/rqbCbjB19amtOtFQbb3K2lgm2zv.jpg',
+        year: 2013,
+        type: 'series',
+        provider: 'tmdb',
+        rating: 8.7,
+        genre: ['Animation', 'Sci-Fi', 'Action', 'Drama'],
+        genreIds: [16, 10765, 10759, 18],
+        originalLanguage: 'ja',
+        originCountry: 'JP',
+        isAnime: true,
+        overview: 'Humanity fights for survival behind giant walls against colossal man-eating Titans.',
+      },
+      {
+        id: 'tmdb-movie-372058',
+        title: 'Your Name.',
+        poster: 'https://image.tmdb.org/t/p/w500/q719jXXEzOoYaps6babgKnONONX.jpg',
+        banner: 'https://image.tmdb.org/t/p/w1280/dIWwZW7dJJtqC6CgWzYkNVKIUm8.jpg',
+        year: 2016,
+        type: 'movie',
+        provider: 'tmdb',
+        rating: 8.5,
+        genre: ['Animation', 'Romance', 'Drama'],
+        genreIds: [16, 10749, 18],
+        originalLanguage: 'ja',
+        originCountry: 'JP',
+        isAnime: true,
+        overview: 'Two teenagers mysteriously swap bodies across distance and time.',
+      },
     ];
+
+    if (isAnimeCategory(cleanType)) {
+      const animeFb = allFallbacks.filter((item) => item.isAnime);
+      if (cleanType === 'anime-movies') {
+        return animeFb.filter((item) => item.type === 'movie');
+      }
+      if (cleanType === 'anime-series') {
+        return animeFb.filter((item) => item.type === 'series');
+      }
+      return animeFb;
+    }
 
     if (cleanType === 'trending') {
       const fbMovies = allFallbacks
-        .filter(item => item.type === 'movie')
+        .filter(item => item.type === 'movie' && !item.isAnime)
         .sort((a, b) => (b.year || 0) - (a.year || 0))
         .slice(0, 4);
       const fbSeries = allFallbacks
-        .filter(item => item.type === 'series')
+        .filter(item => item.type === 'series' && !item.isAnime)
         .sort((a, b) => (b.year || 0) - (a.year || 0))
         .slice(0, 4);
       const combined: MediaItem[] = [];
@@ -1329,6 +1681,27 @@ export class TMDBProvider implements MediaProvider {
       }
     }
 
+    const originalLanguage =
+      typeof item.original_language === 'string' && item.original_language.trim()
+        ? item.original_language.trim()
+        : undefined;
+    const originCountry =
+      Array.isArray(item.origin_country) && item.origin_country[0]
+        ? String(item.origin_country[0]).trim()
+        : Array.isArray(item.production_countries) && item.production_countries[0]?.iso_3166_1
+          ? String(item.production_countries[0].iso_3166_1).trim()
+          : undefined;
+    const studios = Array.isArray(item.production_companies)
+      ? item.production_companies.map((c: any) => c.name).filter(Boolean)
+      : undefined;
+    const isAnime = isAnimeMedia({
+      genreIds,
+      genre: genresMapped,
+      originalLanguage,
+      originCountry,
+      studios,
+    });
+
     return {
       id: `tmdb-${isTv ? 'tv' : 'movie'}-${item.id}`,
       title,
@@ -1342,6 +1715,9 @@ export class TMDBProvider implements MediaProvider {
       overview: item.overview,
       genre: genresMapped,
       genreIds: genreIds && genreIds.length > 0 ? genreIds : undefined,
+      originalLanguage,
+      originCountry,
+      ...(isAnime ? { isAnime: true } : {}),
       adult: item.adult === true,
       certification: typeof item.certification === 'string' ? item.certification : undefined,
     };

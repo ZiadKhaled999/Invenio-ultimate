@@ -12,6 +12,10 @@ import { registerPersonRoute } from './routes/person.js';
 import { registerDataRoute } from './routes/data.js';
 import { registerPublicListsRoute } from './routes/publicLists.js';
 import { registerSeoRoutes } from './routes/seo.js';
+import { registerLiveRoutes } from './routes/live.js';
+import { registerLivePlayRoute } from './routes/livePlay.js';
+import { registerLiveEpgRoute } from './routes/liveEpg.js';
+
 export function registerWorkerRoutes(app: Express): void {
   registerHealthRoute(app);
   registerProvidersRoute(app);
@@ -25,6 +29,9 @@ export function registerWorkerRoutes(app: Express): void {
   registerPersonRoute(app);
   registerDataRoute(app);
   registerPublicListsRoute(app);
+  registerLiveRoutes(app);
+  registerLivePlayRoute(app);
+  registerLiveEpgRoute(app);
   registerSeoRoutes(app);
 }
 

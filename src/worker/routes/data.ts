@@ -137,6 +137,7 @@ function slimMedia(m: any): any {
   if (m.releaseDate !== undefined) slim.releaseDate = m.releaseDate;
   if (m.originalLanguage !== undefined) slim.originalLanguage = m.originalLanguage;
   if (m.originCountry !== undefined) slim.originCountry = m.originCountry;
+  if (typeof m.isAnime === 'boolean') slim.isAnime = m.isAnime;
   if (m.runtime !== undefined) slim.runtime = m.runtime;
 
   // Continue watching fields (if present)

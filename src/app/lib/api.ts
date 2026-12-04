@@ -1,4 +1,14 @@
-import type { SearchResponse, MediaDetails, StreamsResponse, ProviderInfo, TasteResponse, MaturityAudience } from '../types.js';
+import type {
+  SearchResponse,
+  MediaDetails,
+  StreamsResponse,
+  ProviderInfo,
+  TasteResponse,
+  MaturityAudience,
+  LiveChannelsResponse,
+  LiveEpgResponse,
+  LiveSportsResponse,
+} from '../types.js';
 
 const FETCH_TIMEOUT = 10_000;
 
@@ -95,6 +105,12 @@ export async function fetchStreams(
     year?: number;
     type?: string;
     languages?: string[];
+    isAnime?: boolean;
+    animeChecked?: boolean;
+    logo?: string;
+    originalLanguage?: string;
+    originCountry?: string;
+    genreIds?: number[];
   }
 ): Promise<StreamsResponse> {
   const params = new URLSearchParams();
@@ -106,6 +122,14 @@ export async function fetchStreams(
   if (hint?.type) params.set('type', hint.type);
   if (hint?.languages && hint.languages.length > 0) {
     params.set('languages', hint.languages.join(','));
+  }
+  if (typeof hint?.isAnime === 'boolean') params.set('isAnime', hint.isAnime ? '1' : '0');
+  if (typeof hint?.animeChecked === 'boolean') params.set('animeChecked', hint.animeChecked ? '1' : '0');
+  if (hint?.logo && hint.logo.startsWith('https://')) params.set('logo', hint.logo);
+  if (hint?.originalLanguage) params.set('originalLanguage', hint.originalLanguage);
+  if (hint?.originCountry) params.set('originCountry', hint.originCountry);
+  if (hint?.genreIds && hint.genreIds.length > 0) {
+    params.set('genreIds', hint.genreIds.join(','));
   }
 
   const url = `/api/streams/${provider}/${id}${params.toString() ? `?${params.toString()}` : ''}`;
@@ -143,4 +167,68 @@ export async function fetchPersonDetails(id: string | number): Promise<import('.
   const res = await fetch(`/api/person/${encodeURIComponent(String(id))}`, { signal: timeoutSignal() });
   if (!res.ok) return null;
   return res.json();
+}
+
+export async function fetchLiveChannels(options?: {
+  audience?: MaturityAudience;
+  category?: string;
+  q?: string;
+  sort?: string;
+  limit?: number;
+}): Promise<LiveChannelsResponse> {
+  const params = new URLSearchParams();
+  if (options?.audience) params.set('audience', options.audience);
+  if (options?.category) params.set('category', options.category);
+  if (options?.q) params.set('q', options.q);
+  if (options?.sort) params.set('sort', options.sort);
+  if (options?.limit) params.set('limit', String(options.limit));
+  const qs = params.toString();
+  const res = await fetch(`/api/live/channels${qs ? `?${qs}` : ''}`, {
+    signal: timeoutSignal(15_000),
+  });
+  if (!res.ok) throw new Error('Failed to load live channels');
+  return res.json();
+}
+
+export async function fetchLiveEpg(channelId: string, date?: string): Promise<LiveEpgResponse> {
+  const params = new URLSearchParams({ channelId });
+  if (date) params.set('date', date);
+  const res = await fetch(`/api/live/epg?${params.toString()}`, {
+    signal: timeoutSignal(10_000),
+  });
+  if (!res.ok) throw new Error('Failed to fetch channel EPG');
+  return res.json();
+}
+
+export async function fetchLiveSports(audience: MaturityAudience = 'mature'): Promise<LiveSportsResponse> {
+  const params = new URLSearchParams({ audience });
+  const res = await fetch(`/api/live/sports?${params.toString()}`, {
+    signal: timeoutSignal(12_000),
+  });
+  if (!res.ok) throw new Error('Failed to fetch live sports');
+  return res.json();
+}
+
+/**
+ * Resolver-First URL builder: client NEVER embeds raw stream URLs.
+ * Browser & hls.js follow the HTTP 302 redirect from /api/live/play/:channelId.
+ */
+export function getLivePlayUrl(
+  channelId: string,
+  options?: {
+    audience?: MaturityAudience;
+    attempt?: number;
+    refresh?: boolean;
+    proxy?: boolean;
+  }
+): string {
+  const params = new URLSearchParams();
+  if (options?.audience) params.set('audience', options.audience);
+  if (options?.attempt !== undefined && options.attempt > 0) {
+    params.set('attempt', String(options.attempt));
+  }
+  if (options?.refresh) params.set('refresh', '1');
+  if (options?.proxy) params.set('proxy', '1');
+  const qs = params.toString();
+  return `/api/live/play/${encodeURIComponent(channelId)}${qs ? `?${qs}` : ''}`;
 }

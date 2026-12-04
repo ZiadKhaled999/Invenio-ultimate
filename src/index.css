@@ -108,51 +108,6 @@ div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-
     rgba(0,0,0,0.4);
 }
 
-/* Language button selector */
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) {
-  display: none !important;
-}
-
-/* Header background black with bottom shadow fading out */
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) {
-  background-color: #000000 !important;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.95);
-  transition: all 0.3s ease;
-}
-
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) {
-  background-color: #000000 !important;
-  backdrop-filter: none !important;
-  border: none !important;
-  transition: all 0.3s ease;
-}
-
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) img {
-  transform: scale(1.15);
-  transition: transform 0.3s ease;
-}
-
-/* Scroll handling */
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1).header-scrolled {
-  padding-top: 10px !important;
-}
-
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1).header-scrolled > div:nth-of-type(1) {
-  height: 48px !important;
-  max-width: 800px !important;
-  border-radius: 9999px !important;
-  background-color: rgba(0, 0, 0, 0.82) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6) !important;
-  padding-left: 20px !important;
-  padding-right: 20px !important;
-}
-
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1).header-scrolled > div:nth-of-type(1) img {
-  transform: scale(0.95) !important;
-}
 
 .player-landscape-fallback {
   position: fixed;

@@ -10,6 +10,15 @@ import {
   isClerkEnabled,
 } from './app/lib/clerk.js';
 
+// Suppress ResizeObserver loop completed with undelivered notifications warnings
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (e) => {
+    if (e.message && e.message.includes('ResizeObserver')) {
+      e.stopImmediatePropagation();
+    }
+  });
+}
+
 // Auto-register PWA service worker
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   registerSW({

@@ -25,7 +25,10 @@ interface LayoutProps {
   onOpenSettings?: () => void;
   onOpenLegal?: (doc: LegalDocId) => void;
   onOpenDocs?: (doc: DocsDocId) => void;
-  onNavigate?: (target: 'home' | 'search' | 'watchlist') => void;
+  onNavigate?: (target: 'home' | 'search' | 'watchlist' | 'live') => void;
+  onSelectTvShows?: () => void;
+  selectedCategory?: string;
+  showTopTabBar?: boolean;
   glassBackground?: boolean;
 }
 
@@ -47,6 +50,9 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenLegal,
   onOpenDocs,
   onNavigate,
+  onSelectTvShows,
+  selectedCategory = 'all',
+  showTopTabBar = true,
   glassBackground = false,
 }) => {
   const { t } = useTranslation();
@@ -233,6 +239,36 @@ export const Layout: React.FC<LayoutProps> = ({
           </svg>
         </button>
 
+        {/* LIVE TV Button */}
+        <button
+          onClick={() => {
+            if (onNavigate) {
+              onNavigate('live');
+            } else {
+              setActiveTab('live');
+              setIsSearchOpen(false);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`relative p-2 sm:p-2.5 rounded-full transition-all duration-300 active:scale-90 flex items-center justify-center ${
+            activeTab === 'live' && !isSearchOpen
+              ? 'text-red-400 bg-red-500/10 scale-110 shadow-inner'
+              : 'text-slate-400 hover:text-white hover:bg-white/5'
+          }`}
+          title={t('nav.live_tv') || 'Live TV'}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-6 h-6 sm:w-7 sm:h-7 transition-transform"
+          >
+            <rect x="2" y="6" width="20" height="14" rx="3" opacity=".35" />
+            <path d="M8.5 3.5l3.5 3 3.5-3M7 20h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+            <circle cx="17.5" cy="10" r="1.5" />
+          </svg>
+        </button>
+
         {/* SETTINGS Button */}
         {onOpenSettings && (
           <button
@@ -316,6 +352,13 @@ export const Layout: React.FC<LayoutProps> = ({
                   onNavigate
                     ? onNavigate('watchlist')
                     : (setActiveTab('watchlist'), setIsSearchOpen(false)),
+              },
+              {
+                label: t('nav.live_tv') || 'Live TV',
+                onClick: () =>
+                  onNavigate
+                    ? onNavigate('live')
+                    : (setActiveTab('live'), setIsSearchOpen(false)),
               },
             ],
           },

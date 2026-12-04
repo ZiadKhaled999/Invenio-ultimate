@@ -20,7 +20,8 @@ export type AppRoute =
   | { kind: 'legal'; doc: LegalDocId }
   | { kind: 'docs'; doc: DocsDocId }
   | { kind: 'profiles' }
-  | { kind: 'sharedList'; slug: string };
+  | { kind: 'sharedList'; slug: string }
+  | { kind: 'live'; category?: string; league?: string };
 
 export type MediaSnapshot = Pick<
   MediaItem,
@@ -37,6 +38,9 @@ export type MediaSnapshot = Pick<
   | 'rating'
   | 'genre'
   | 'genreIds'
+  | 'originalLanguage'
+  | 'originCountry'
+  | 'isAnime'
   | 'adult'
   | 'certification'
 >;
@@ -82,6 +86,9 @@ export function snapshotMedia(item: MediaItem): MediaSnapshot {
     rating: item.rating,
     genre: item.genre,
     genreIds: item.genreIds,
+    originalLanguage: item.originalLanguage,
+    originCountry: item.originCountry,
+    ...(typeof item.isAnime === 'boolean' ? { isAnime: item.isAnime } : {}),
     adult: item.adult,
     certification: item.certification,
   };
@@ -124,6 +131,9 @@ export function routeToPath(route: AppRoute): string {
       return base;
     }
     case 'watch': {
+      if (route.provider === 'live') {
+        return `/live/${encodeURIComponent(route.id)}/watch`;
+      }
       const seg = route.mediaType === 'series' ? 'tv' : 'movie';
       const base = `/${seg}/${encodeURIComponent(route.id)}/watch`;
       const params = new URLSearchParams();
@@ -147,6 +157,17 @@ export function routeToPath(route: AppRoute): string {
       return '/profiles';
     case 'sharedList':
       return `/l/${encodeURIComponent(route.slug)}`;
+    case 'live': {
+      const params = new URLSearchParams();
+      if (route.category && route.category !== 'All channels') {
+        params.set('category', route.category);
+      }
+      if (route.league) {
+        params.set('league', route.league);
+      }
+      const qs = params.toString();
+      return qs ? `/live?${qs}` : '/live';
+    }
   }
 }
 
@@ -225,6 +246,22 @@ export function parseLocationToRoute(loc: {
   }
   if (first === 'l' && rawSegments[1]) {
     return { kind: 'sharedList', slug: rawSegments[1] };
+  }
+  if (first === 'live') {
+    if (rawSegments.length >= 2 && rawSegments[1]) {
+      const channelId = rawSegments[1];
+      return {
+        kind: 'watch',
+        mediaType: 'movie',
+        provider: 'live',
+        id: channelId,
+      };
+    }
+    return {
+      kind: 'live',
+      category: params.get('category') || undefined,
+      league: params.get('league') || undefined,
+    };
   }
 
   // Details & Watch routes:

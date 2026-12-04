@@ -1,13 +1,16 @@
 import type { MediaItem, StreamInfo, Episode } from '../types.js';
+import { isAnimeMedia } from '../../shared/anime.js';
 
 /**
  * TMDB ids map directly onto BingeAPI embed URLs. Used when the stream API
  * returns nothing or fails entirely, so playback never dies on an empty list.
+ * Anime titles are routed to AnimeEmbed by the stream resolver and skipped here.
  */
 export function buildBingeapiFallback(
   media: MediaItem,
   episode?: Episode | null
 ): StreamInfo | null {
+  if (isAnimeMedia(media)) return null;
   const rawId = String(media.id)
     .replace(/^tmdb-(movie|tv)-/, '')
     .replace(/^tmdb-/, '')

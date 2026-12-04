@@ -12,6 +12,7 @@ const TRAILER_EMBED_HOSTS = [
 export const KNOWN_EMBED_HOSTS: readonly string[] = [
   ...TRAILER_EMBED_HOSTS,
   'bingeapi.st',
+  'animeembed.com',
 ];
 
 /** https-only, exact-host or subdomain match. */

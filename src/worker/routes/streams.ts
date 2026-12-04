@@ -3,14 +3,22 @@ import type { MediaType, StreamHint } from '../../shared/types.js';
 import { getProvider } from '../providers/registry.js';
 import { cachedResponse } from '../lib/cache.js';
 
-function parseSeasonEpisode(value: unknown): number | undefined | null {
+function parseSeasonEpisode(value: unknown, max: number): number | undefined | null {
   if (value === undefined || value === null || value === '') return undefined;
   const s = Array.isArray(value) ? (value[0] as string) : (value as string);
   // Must be a plain integer string
   if (typeof s !== 'string' || !/^\d+$/.test(s.trim())) return null;
   const n = parseInt(s.trim(), 10);
-  if (!Number.isInteger(n) || n < 0 || n > 99) return null;
+  if (!Number.isInteger(n) || n < 0 || n > max) return null;
   return n;
+}
+
+function parseBoolParam(value: unknown): boolean | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim().toLowerCase();
+  if (v === '1' || v === 'true') return true;
+  if (v === '0' || v === 'false') return false;
+  return undefined;
 }
 
 function parseHint(query: Request['query']): StreamHint | undefined {
@@ -25,7 +33,36 @@ function parseHint(query: Request['query']): StreamHint | undefined {
     ? query.languages.split(',').map((l) => l.trim().slice(0, 12)).filter(Boolean).slice(0, 5)
     : undefined;
 
-  if (!rawTitle && !rawOrig && !rawYear && !type && (!rawLangs || rawLangs.length === 0)) {
+  const isAnime = parseBoolParam(query.isAnime);
+  const animeChecked = parseBoolParam(query.animeChecked);
+  const rawLogo = typeof query.logo === 'string' ? query.logo.trim().slice(0, 512) : '';
+  const logo = rawLogo.startsWith('https://') ? rawLogo : undefined;
+  const originalLanguage =
+    typeof query.originalLanguage === 'string' ? query.originalLanguage.trim().slice(0, 16) : '';
+  const originCountry =
+    typeof query.originCountry === 'string' ? query.originCountry.trim().slice(0, 16) : '';
+  const genreIds =
+    typeof query.genreIds === 'string'
+      ? query.genreIds
+          .split(',')
+          .map((g) => parseInt(g.trim(), 10))
+          .filter((n) => Number.isInteger(n) && n > 0 && n < 100000)
+          .slice(0, 20)
+      : undefined;
+
+  if (
+    !rawTitle &&
+    !rawOrig &&
+    !rawYear &&
+    !type &&
+    (!rawLangs || rawLangs.length === 0) &&
+    isAnime === undefined &&
+    animeChecked === undefined &&
+    !logo &&
+    !originalLanguage &&
+    !originCountry &&
+    (!genreIds || genreIds.length === 0)
+  ) {
     return undefined;
   }
 
@@ -35,6 +72,12 @@ function parseHint(query: Request['query']): StreamHint | undefined {
     year: rawYear && rawYear >= 1880 && rawYear <= 2100 ? rawYear : undefined,
     type,
     languages: rawLangs && rawLangs.length > 0 ? rawLangs : undefined,
+    isAnime,
+    animeChecked,
+    logo,
+    originalLanguage: originalLanguage || undefined,
+    originCountry: originCountry || undefined,
+    genreIds: genreIds && genreIds.length > 0 ? genreIds : undefined,
   };
 }
 
@@ -42,10 +85,10 @@ export function registerStreamsRoute(app: Express): void {
   app.get('/api/streams/:provider/:id', async (req: Request, res: Response) => {
     try {
       const { provider: providerName, id } = req.params;
-      const season = parseSeasonEpisode(req.query.season);
-      const episode = parseSeasonEpisode(req.query.episode);
+      const season = parseSeasonEpisode(req.query.season, 200);
+      const episode = parseSeasonEpisode(req.query.episode, 10000);
       if (season === null || episode === null) {
-        res.status(400).json({ error: 'Invalid season/episode (must be integers 0..99)', code: 'BAD_REQUEST', status: 400 });
+        res.status(400).json({ error: 'Invalid season/episode', code: 'BAD_REQUEST', status: 400 });
         return;
       }
       const hint = parseHint(req.query);

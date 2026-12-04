@@ -8,6 +8,7 @@ import { PlayerRoute } from './routes/Player.js';
 import { WatchlistRoute } from './routes/Watchlist.js';
 import { PersonRoute } from './routes/Person.js';
 import { PublicListRoute } from './routes/PublicListRoute.js';
+import { LiveRoute } from './routes/Live.js';
 import { useSearch } from './hooks/useSearch.js';
 import { useProfileCollections } from './hooks/useProfileCollections.js';
 import { fetchDetails, fetchStreams, fetchCollectionDetails } from './lib/api.js';
@@ -26,6 +27,7 @@ import { getSettings, getContentLanguageISO, getContentCountryISO, subscribeToSe
 import { runMigrationIfNeeded } from './lib/migrateToCloud.js';
 import { hydrateFromCloud } from './lib/hydrateFromCloud.js';
 import { buildBingeapiFallback } from './lib/embedFallback.js';
+import { isAnimeCategory, isAnimeMedia } from '../shared/anime.js';
 import { useAnalytics } from './hooks/useAnalytics.js';
 import {
   ensureInitialHistoryState,
@@ -79,6 +81,8 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<string>('home');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [homeMode, setHomeMode] = useState<'movies' | 'anime'>('movies');
+  const [liveRouteParams, setLiveRouteParams] = useState<{ category?: string; league?: string }>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
 
@@ -384,6 +388,13 @@ export function App() {
       setPlayingMedia(media);
       setPlayingEpisode(episode || null);
       setStreams([]);
+
+      // Live TV uses Resolver-First playback directly in LivePlayer (/api/live/play/:channelId)
+      if (media.provider === 'live') {
+        setIsLoadingStreams(false);
+        return;
+      }
+
       setIsLoadingStreams(true);
 
       // Used both when the API returns no streams and when the request throws.
@@ -394,6 +405,14 @@ export function App() {
         setStreams([fallback]);
         return true;
       };
+
+      const detectedAnime = isAnimeMedia(media);
+      const isLiveActionNonAnime =
+        !detectedAnime &&
+        Boolean(media.originalLanguage) &&
+        media.originalLanguage!.toLowerCase() !== 'ja' &&
+        !media.genreIds?.includes(16) &&
+        !(media.genre || []).some((g) => g.toLowerCase() === 'animation' || g.toLowerCase() === 'anime');
 
       try {
         const res = await fetchStreams(
@@ -406,6 +425,12 @@ export function App() {
             year: media.year,
             type: media.type,
             languages: contentLanguages,
+            isAnime: detectedAnime ? true : isLiveActionNonAnime ? false : undefined,
+            animeChecked: detectedAnime || isLiveActionNonAnime ? true : undefined,
+            logo: detectedAnime ? media.logo : undefined,
+            originalLanguage: media.originalLanguage,
+            originCountry: media.originCountry,
+            genreIds: media.genreIds,
           }
         );
         const found = res?.streams ?? [];
@@ -550,7 +575,11 @@ export function App() {
         setIsSearchOpen(false);
         setSharedListSlug(null);
         setActiveTab('home');
-        setSelectedCategory(route.category || 'all');
+        const nextCat = route.category || 'all';
+        setSelectedCategory(nextCat);
+        if (isAnimeCategory(nextCat)) {
+          setHomeMode('anime');
+        }
         return;
       }
 
@@ -567,6 +596,23 @@ export function App() {
         setIsSearchOpen(false);
         setSharedListSlug(null);
         setActiveTab('watchlist');
+        return;
+      }
+
+      if (route.kind === 'live') {
+        setPlayingMedia(null);
+        setPlayingEpisode(null);
+        setActiveLegalDoc(null);
+        setActiveDocsDoc(null);
+        setShowSettings(false);
+        setShowProfileSelector(false);
+        setSelectedPersonId(null);
+        setSelectedDetailsItem(null);
+        setDetailsData(null);
+        setIsSearchOpen(false);
+        setSharedListSlug(null);
+        setLiveRouteParams({ category: route.category, league: route.league });
+        setActiveTab('live');
         return;
       }
 
@@ -822,6 +868,12 @@ export function App() {
         canonicalPath: '/search',
         robots: 'noindex, follow',
       });
+    } else if (activeTab === 'live') {
+      updateDocumentSeo({
+        title: 'Live TV — Channels & Live Sports | INVENIO',
+        description: 'Watch free live FAST channels, news, entertainment, kids TV, and live sports scoreboards on INVENIO.',
+        canonicalPath: '/live',
+      });
     } else if (activeTab === 'watchlist') {
       updateDocumentSeo({
         title: 'Watchlist — INVENIO',
@@ -873,7 +925,7 @@ export function App() {
     }
   };
 
-  const handleDockNavigate = (target: 'home' | 'search' | 'watchlist') => {
+  const handleDockNavigate = (target: 'home' | 'search' | 'watchlist' | 'live') => {
     setPlayingMedia(null);
     setPlayingEpisode(null);
     setSelectedDetailsItem(null);
@@ -900,6 +952,10 @@ export function App() {
       setActiveTab('watchlist');
       setIsSearchOpen(false);
       pushAppRoute({ kind: 'watchlist' });
+    } else if (target === 'live') {
+      setActiveTab('live');
+      setIsSearchOpen(false);
+      pushAppRoute({ kind: 'live' });
     }
   };
 
@@ -1103,11 +1159,30 @@ export function App() {
         streams={streams}
         isLoadingStreams={isLoadingStreams}
         initialEpisode={playingEpisode}
+        audience={audience}
+        onSwitchLiveChannel={(ch) => {
+          const nextMedia: MediaItem = {
+            id: ch.id,
+            provider: 'live',
+            title: ch.name,
+            poster: ch.logo || '',
+            logo: ch.logo || '',
+            type: 'movie',
+          };
+          setPlayingMedia(nextMedia);
+          replaceAppRoute(
+            { kind: 'watch', mediaType: 'movie', provider: 'live', id: ch.id },
+            { media: nextMedia }
+          );
+        }}
         onBack={() =>
-          navigateBackOrFallback(() => {
-            setPlayingMedia(null);
-            setPlayingEpisode(null);
-          })
+          navigateBackOrFallback(
+            () => {
+              setPlayingMedia(null);
+              setPlayingEpisode(null);
+            },
+            playingMedia.provider === 'live' ? { kind: 'live' } : { kind: 'home', category: 'all' }
+          )
         }
         profileId={activeProfile?.id ?? null}
       />
@@ -1188,6 +1263,17 @@ export function App() {
         onOpenLegal={handleOpenLegal}
         onOpenDocs={handleOpenDocs}
         onNavigate={handleDockNavigate}
+        onSelectTvShows={() => {
+          setPlayingMedia(null);
+          setSelectedDetailsItem(null);
+          setIsSearchOpen(false);
+          setSharedListSlug(null);
+          setActiveTab('home');
+          setSelectedCategory('series');
+          pushAppRoute({ kind: 'home', category: 'series' });
+        }}
+        selectedCategory={selectedCategory}
+        showTopTabBar={!selectedDetailsItem}
         glassBackground={selectedCategory === 'movie' || selectedCategory === 'series' || !!selectedDetailsItem}
       >
         {selectedDetailsItem ? (
@@ -1230,6 +1316,18 @@ export function App() {
             audience={audience}
             onSearchChange={handleSearchQueryChange}
             onClose={() => navigateBackOrFallback(() => setIsSearchOpen(false))}
+          />
+        ) : activeTab === 'live' ? (
+          <LiveRoute
+            audience={audience}
+            profileId={activeProfile?.id ?? null}
+            initialCategory={liveRouteParams.category}
+            initialLeague={liveRouteParams.league}
+            onPlayChannel={(media) => void handlePlayMedia(media)}
+            onRouteStateChange={(st) => {
+              setLiveRouteParams(st);
+              replaceAppRoute({ kind: 'live', category: st.category, league: st.league });
+            }}
           />
         ) : activeTab === 'watchlist' ? (
           <WatchlistRoute
@@ -1275,6 +1373,14 @@ export function App() {
             contentLanguages={contentLanguages}
             countryIso={contentCountryISO}
             settingsVersion={settingsVersion}
+            homeMode={homeMode}
+            onHomeModeChange={(nextMode) => {
+              setHomeMode(nextMode);
+              if (selectedCategory !== 'all') {
+                setSelectedCategory('all');
+                replaceAppRoute({ kind: 'home', category: 'all' });
+              }
+            }}
           />
         )}
       </Layout>

@@ -456,6 +456,25 @@ export async function resolveSeoForPath(
     };
   }
 
+  if (first === 'live') {
+    const title = 'Live TV — Free Channels, News, Sports & 24/7 Streams | INVENIO';
+    const description =
+      'Watch free live TV channels, 24/7 marathon streams, breaking news, live sports scoreboards, kids channels, and local broadcasts on INVENIO.';
+    return {
+      title,
+      description,
+      canonicalUrl: `${origin}/live`,
+      robots: segments.length > 1 ? 'noindex, follow' : 'index, follow, max-image-preview:large',
+      ogType: 'website',
+      ogImage,
+      ogImageAlt: 'Live TV on INVENIO',
+      bodyHtml: buildPreRenderedShell({
+        h1: 'Live TV — Free Channels, Sports & 24/7 Streams on INVENIO',
+        lead: 'Stream hundreds of free live FAST channels across News, Sports, Entertainment, Kids, 24/7 marathons, and Locals with real-time EPG guides.',
+      }),
+    };
+  }
+
   if (first === 'browse' && segments[1]) {
     const cat = segments[1];
     const label = cat.charAt(0).toUpperCase() + cat.slice(1);

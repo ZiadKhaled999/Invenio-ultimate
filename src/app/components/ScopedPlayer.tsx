@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, ExternalLink } from 'lucide-react';
 import { isAllowedEmbedUrl } from '../../shared/embed-hosts.js';
 import {
   getFullscreenElement,
@@ -70,6 +70,43 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
   onEndedRef.current = onEnded;
 
   const allowed = isAllowedEmbedUrl(embedUrl);
+
+  const isAnimeEmbed = (() => {
+    try {
+      const h = new URL(embedUrl).hostname.toLowerCase();
+      return h === 'animeembed.com' || h.endsWith('.animeembed.com');
+    } catch {
+      return false;
+    }
+  })();
+
+  const [sandboxBlockedMsg, setSandboxBlockedMsg] = useState<string | null>(() => {
+    if (!isAnimeEmbed || typeof window === 'undefined') return null;
+    try {
+      if (window.origin === 'null') {
+        return 'Disable sandbox to use this player.';
+      }
+      if (window.self !== window.top) {
+        try {
+          if (window.frameElement && (window.frameElement as HTMLIFrameElement).hasAttribute('sandbox')) {
+            return 'Disable sandbox to use this player.';
+          }
+        } catch {
+          // Cross-origin parent frame; verify inherited sandbox flag below.
+        }
+        try {
+          document.domain = document.domain;
+        } catch (err) {
+          if (err && (err as DOMException).name === 'SecurityError') {
+            return 'Disable sandbox to use this player.';
+          }
+        }
+      }
+    } catch {
+      return 'Disable sandbox to use this player.';
+    }
+    return null;
+  });
 
   const requestAutoFullscreen = React.useCallback(async () => {
     if (managedFullscreen) return;
@@ -143,20 +180,76 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
   // A new embed URL (e.g. next episode) gets its own resume seek.
   useEffect(() => {
     seekSentRef.current = false;
-  }, [embedUrl]);
+    setSandboxBlockedMsg((prev) => {
+      if (!isAnimeEmbed) return null;
+      return prev;
+    });
+  }, [embedUrl, isAnimeEmbed]);
 
-  // BingeAPI exposes a postMessage API: commands in, playback events out.
-  // This is the only way to get an exact position out of a cross-origin embed.
+  // BingeAPI and AnimeEmbed expose postMessage APIs for exact resume seek & progress sync.
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const data = event.data;
-      if (!data || data.source !== 'bingeapi_player') return;
+      if (!data || typeof data !== 'object') return;
+      let host = '';
       try {
-        const host = new URL(event.origin).hostname.toLowerCase();
-        if (host !== 'bingeapi.st' && !host.endsWith('.bingeapi.st')) return;
+        host = new URL(event.origin).hostname.toLowerCase();
       } catch {
         return;
       }
+
+      // AnimeEmbed SDK protocol (channel === 'animeembed', version === 1)
+      if (data.channel === 'animeembed' && data.version === 1) {
+        if (host !== 'animeembed.com' && !host.endsWith('.animeembed.com')) return;
+        const evName = typeof data.event === 'string' ? data.event : '';
+        const payload = data.data && typeof data.data === 'object' ? data.data : {};
+
+        if (evName === 'ready') {
+          setSandboxBlockedMsg(null);
+          if (!seekSentRef.current) {
+            seekSentRef.current = true;
+            const seconds = initialPositionRef.current;
+            if (seconds > 0) {
+              try {
+                iframeRef.current?.contentWindow?.postMessage(
+                  {
+                    channel: 'animeembed',
+                    version: 1,
+                    requestId: 'ae-seek',
+                    command: 'seek',
+                    data: { time: seconds },
+                  },
+                  event.origin
+                );
+              } catch {
+                /* noop */
+              }
+            }
+          }
+        } else if (evName === 'progress') {
+          setSandboxBlockedMsg(null);
+          const curTime =
+            typeof payload.currentTime === 'number'
+              ? payload.currentTime
+              : typeof payload.time === 'number'
+                ? payload.time
+                : null;
+          const dur = typeof payload.duration === 'number' ? payload.duration : null;
+          if (dur !== null && dur > 0) onDurationRef.current?.(dur);
+          if (curTime !== null && curTime >= 0) onTimeRef.current?.(curTime);
+        } else if (evName === 'ended') {
+          onEndedRef.current?.();
+        } else if (evName === 'error') {
+          const msg = typeof payload.message === 'string' ? payload.message : '';
+          if (msg.toLowerCase().includes('sandbox')) {
+            setSandboxBlockedMsg(msg);
+          }
+        }
+        return;
+      }
+
+      if (data.source !== 'bingeapi_player') return;
+      if (host !== 'bingeapi.st' && !host.endsWith('.bingeapi.st')) return;
 
       const info = typeof data.info === 'number' ? data.info : null;
 
@@ -212,7 +305,7 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
         src={embedUrl}
         className="w-full h-full border-0 bg-black"
         referrerPolicy="strict-origin-when-cross-origin"
-        allow="autoplay; fullscreen"
+        allow="autoplay; fullscreen; picture-in-picture"
         allowFullScreen
         onLoad={() => {
           if (!managedFullscreen) {
@@ -222,6 +315,30 @@ export const ScopedPlayer: React.FC<ScopedPlayerProps> = ({
         }}
         data-testid="player-iframe"
       />
+
+      {sandboxBlockedMsg && isAnimeEmbed && typeof window !== 'undefined' && (
+        <div
+          className="absolute inset-0 z-20 flex flex-wrap items-center justify-center gap-3 bg-black/85 backdrop-blur-md p-6 animate-fadeIn"
+          data-testid="player-sandbox-notice"
+        >
+          <a
+            href={window.location.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E50914] hover:bg-[#ff1b26] text-white text-xs sm:text-sm font-bold shadow-[0_6px_24px_rgba(229,9,20,0.45)] transition-all active:scale-95"
+          >
+            <ExternalLink className="w-4 h-4" />
+            <span>Open in New Tab</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => setSandboxBlockedMsg(null)}
+            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Touch-optimized Close Button (minimum 44px target) */}
       <button

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { MediaDetails, MediaItem, Episode, VideoItem, MaturityAudience, MediaList, MovieCollection } from '../types.js';
 import { filterForAudience } from '../lib/maturity.js';
+import { isAnimeMedia } from '../../shared/anime.js';
 import { findCollectionForMedia } from '../lib/collections.js';
 import { fetchCollectionDetails } from '../lib/api.js';
 import { LoaderOne } from '../../components/ui/loader.js';
@@ -695,7 +696,10 @@ export const DetailsRoute: React.FC<DetailsRouteProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchedTitlesKey, watchedEpisodesKey, notInterestedKey, ratingsKey]);
 
-  const activeDetails = details;
+  const activeDetails = useMemo(
+    () => (details ? { ...details, isAnime: isAnimeMedia(details) } : null),
+    [details]
+  );
   const isSeries = activeDetails?.type === 'series';
 
   // Movie rating categories for the standard vertical bar chart
